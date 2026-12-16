@@ -41,6 +41,20 @@ namespace ProjectW.MilestonePrototype
         public static float SecondsPerDay(int speed) =>
             BaseSecondsPerDay / Math.Max(1, speed);
 
+        public static int NextAutomaticSpeed(int speed, bool paused, out bool nextPaused)
+        {
+            nextPaused = false;
+            if (paused) return 1;
+            if (speed == 1) return 2;
+            if (speed == 2) return 4;
+            if (speed == 4) return 8;
+            nextPaused = true;
+            return 8;
+        }
+
+        public static float DayProgress01(float elapsedSeconds, int speed) =>
+            Math.Max(0f, Math.Min(1f, elapsedSeconds / SecondsPerDay(speed)));
+
         public static bool IsStakeholderPlanVisible(StakeholderRequestState request) =>
             request != null && request.PlanningStarted;
 

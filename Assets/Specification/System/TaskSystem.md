@@ -2,12 +2,12 @@
 
 ## Document Control
 
-- Version: 8.4
+- Version: 8.5
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Define FULL AUTO as end-to-end operational play, including staffing schedules,
-  stakeholder plans, proposals, routine mail, and blocking decisions.
+- Rationale: Consolidate automatic time control into the next-day button and visualize each
+  simulated day while retaining end-to-end automatic operations.
 - Idea references: `IDEA.md` items 1, 2, 4, and 8
 
 ## Scope
@@ -203,13 +203,16 @@ Completion immediately refreshes dependent states. A newly unlocked Task can be 
 ## Day and Assignment Rules
 
 - One turn advances the calendar by one day.
-- Real-time operation advances one day every 30 unscaled seconds at `1×`. The command bar provides
-  pause, `1×`, `2×`, `4×`, and `8×`; the resulting day durations are 30, 30, 15, 7.5, and 3.75
-  seconds respectively. Manual next-day and next-event actions remain available.
+- Real-time operation advances one day every 30 unscaled seconds at `1×`. With AUTO selected, the
+  next-day button cycles `1× → 2× → 4× → 8× → pause → 1×`; the resulting running day durations
+  are 30, 15, 7.5, and 3.75 seconds. Enabling AUTO always starts at `1×` and zero day progress.
+- While AUTO is selected, the next-day button contains a continuously updated `0..100%` day
+  progress bar. It freezes while paused and is hidden when AUTO is clear. With AUTO clear, the same
+  button returns to manual next-day or next-event behavior and no real-time day advancement occurs.
 - `FULL AUTO` is enabled by default and owns end-to-end operations: organization style, crew
   recovery modes, deadline focus flags, daily staffing, weekly field items, ordinary actionable
   mail, boss incidents, critical choices, stakeholder request planning, and proposal creation,
-  submission, revision, acceptance, and execution. It may be disabled without changing speed.
+  submission, revision, acceptance, and execution.
 - Automatic stakeholder planning selects scope, options, interpretations, and provisional workers,
   then submits or resubmits the plan. Automatic proposals preserve one payroll reserve, select the
   strongest risk-adjusted positive-return candidate, and never bypass normal approval or cost rules.
@@ -758,8 +761,10 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
   staffing gaps without navigating to another page.
 - Dashboard panels use KPI cards plus normalized progress, delay, workforce, availability, revenue,
   and cost bars. Every chart also includes a text value so meaning does not depend on color alone.
-- The command bar always exposes AUTO state, pause/play, the four supported speed choices, and the
-  countdown to the next automatic day.
+- The command bar places a checkbox-style AUTO control immediately left of the next-day button.
+  When selected, that button shows the current `1×`, `2×`, `4×`, `8×`, or paused state, cycles to
+  the next state when pressed, and contains the current day's progress bar. AUTO clear hides the
+  bar and restores the manual next-day action.
 - With FULL AUTO enabled, a newly arrived Stakeholder Request is opened, planned, staffed, and
   submitted without input. A rejected plan is revised/resubmitted, and accepted work enters the
   normal execution queue.

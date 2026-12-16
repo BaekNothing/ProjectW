@@ -75,6 +75,31 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(ProjectWUiProjection.SecondsPerDay(speed), Is.EqualTo(expectedSeconds));
         }
 
+        [TestCase(1, false, 2, false)]
+        [TestCase(2, false, 4, false)]
+        [TestCase(4, false, 8, false)]
+        [TestCase(8, false, 8, true)]
+        [TestCase(8, true, 1, false)]
+        public void AutomaticButtonCyclesSpeedPauseAndResumeAtOne(
+            int speed, bool paused, int expectedSpeed, bool expectedPaused)
+        {
+            int nextSpeed = ProjectWUiProjection.NextAutomaticSpeed(speed, paused, out bool nextPaused);
+
+            Assert.That(nextSpeed, Is.EqualTo(expectedSpeed));
+            Assert.That(nextPaused, Is.EqualTo(expectedPaused));
+        }
+
+        [TestCase(0f, 1, 0f)]
+        [TestCase(15f, 1, .5f)]
+        [TestCase(30f, 1, 1f)]
+        [TestCase(30f, 8, 1f)]
+        public void AutomaticDayProgressIsClampedToTheCurrentDay(
+            float elapsedSeconds, int speed, float expected)
+        {
+            Assert.That(ProjectWUiProjection.DayProgress01(elapsedSeconds, speed),
+                Is.EqualTo(expected));
+        }
+
         [Test]
         public void DashboardCombinesProgressDelayFinanceAndWorkforce()
         {

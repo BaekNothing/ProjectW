@@ -19,7 +19,6 @@ namespace ProjectW.MilestonePrototype
         private const int VisibleBannerLimit = 3;
         private const float NotificationBannerSeconds = 6f;
         private const string AutomationKey = "projectw.simulation.automation.v1";
-        private const string SimulationSpeedKey = "projectw.simulation.speed.v1";
 
         private UIDocument document;
         private PanelSettings panelSettings;
@@ -39,10 +38,8 @@ namespace ProjectW.MilestonePrototype
         private Button planNavigationButton;
         private Button notificationButton;
         private Button automationButton;
-        private Button speed1Button;
-        private Button speed2Button;
-        private Button speed4Button;
-        private Button speed8Button;
+        private VisualElement nextDayProgressTrack;
+        private VisualElement nextDayProgressFill;
         private VisualElement notificationPanel;
         private VisualElement notificationToastHost;
         private MilestoneSimulation game;
@@ -81,7 +78,7 @@ namespace ProjectW.MilestonePrototype
             darkTheme = PlayerPrefs.GetInt(UiThemeKey, 0) == 1;
             reduceMotion = PlayerPrefs.GetInt(ReduceMotionKey, 0) == 1;
             automationEnabled = PlayerPrefs.GetInt(AutomationKey, 1) == 1;
-            simulationSpeed = NormalizeSimulationSpeed(PlayerPrefs.GetInt(SimulationSpeedKey, 1));
+            simulationSpeed = 1;
             lastAutomationUpdateAt = Time.unscaledTime;
             BuildDocument();
             BindShell();
@@ -131,14 +128,13 @@ namespace ProjectW.MilestonePrototype
             commandHint = Require<Label>("command-hint");
             nextDayButton = Require<Button>("next-day-button");
             skipEventButton = ActionButton("□ 다음 이벤트까지", "secondary");
-            nextDayButton.parent.Add(skipEventButton);
             BuildSimulationControls(nextDayButton.parent);
 
             Button startButton = Require<Button>("start-button");
             startButton.clicked += EnterDesktop;
             Require<Button>("title-options-button").clicked += ShowTitleOptions;
             Require<Button>("theme-button").clicked += ToggleTheme;
-            nextDayButton.clicked += AdvanceDay;
+            nextDayButton.clicked += HandleNextDayButton;
             root.RegisterCallback<PointerDownEvent>(DismissWorkerDetailOnPointerDown);
             AddPlanNavigation();
             skipEventButton.clicked += () =>
@@ -158,41 +154,46 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildSimulationControls(VisualElement commandBar)
         {
-            var controls = Box("button-row");
+            VisualElement commandCopy = commandHint.parent;
             automationButton = ActionButton(string.Empty, "secondary");
             automationButton.clicked += ToggleAutomation;
-            controls.Add(automationButton);
-            speed1Button = SimulationSpeedButton("1×", 1);
-            speed2Button = SimulationSpeedButton("2×", 2);
-            speed4Button = SimulationSpeedButton("4×", 4);
-            speed8Button = SimulationSpeedButton("8×", 8);
-            controls.Add(speed1Button);
-            controls.Add(speed2Button);
-            controls.Add(speed4Button);
-            controls.Add(speed8Button);
-            Button pause = ActionButton("일시정지", "secondary");
-            pause.clicked += () =>
-            {
-                simulationPaused = !simulationPaused;
-                pause.text = simulationPaused ? "재생" : "일시정지";
-                lastAutomationUpdateAt = Time.unscaledTime;
-                RefreshChrome();
-            };
-            controls.Add(pause);
-            commandBar.Add(controls);
+            nextDayProgressTrack = Box("progress-track");
+            nextDayProgressFill = Box("progress-fill");
+            nextDayProgressTrack.Add(nextDayProgressFill);
+            nextDayButton.Add(nextDayProgressTrack);
+
+            commandBar.Clear();
+            commandBar.Add(commandCopy);
+            commandBar.Add(skipEventButton);
+            commandBar.Add(automationButton);
+            commandBar.Add(nextDayButton);
             RefreshSimulationControls();
         }
 
-        private Button SimulationSpeedButton(string label, int speed)
+        private void HandleNextDayButton()
         {
-            Button button = ActionButton(label, "secondary");
-            button.clicked += () => SetSimulationSpeed(speed);
-            return button;
+            if (!automationEnabled)
+            {
+                AdvanceDay();
+                return;
+            }
+
+            simulationSpeed = ProjectWUiProjection.NextAutomaticSpeed(
+                simulationSpeed, simulationPaused, out simulationPaused);
+            lastAutomationUpdateAt = Time.unscaledTime;
+            lastCountdownSecond = -1;
+            RefreshSimulationControls();
+            RefreshChrome();
         }
 
         private void ToggleAutomation()
         {
             automationEnabled = !automationEnabled;
+            simulationPaused = false;
+            simulationSpeed = 1;
+            simulatedDayElapsed = 0f;
+            lastCountdownSecond = -1;
+            lastAutomationUpdateAt = Time.unscaledTime;
             PlayerPrefs.SetInt(AutomationKey, automationEnabled ? 1 : 0);
             PlayerPrefs.Save();
             if (automationEnabled) game.ResolveAutomaticDecisions();
@@ -200,29 +201,14 @@ namespace ProjectW.MilestonePrototype
             RefreshChrome();
         }
 
-        private void SetSimulationSpeed(int speed)
-        {
-            simulationSpeed = NormalizeSimulationSpeed(speed);
-            simulationPaused = false;
-            PlayerPrefs.SetInt(SimulationSpeedKey, simulationSpeed);
-            PlayerPrefs.Save();
-            lastAutomationUpdateAt = Time.unscaledTime;
-            RefreshSimulationControls();
-            RefreshChrome();
-        }
-
-        private static int NormalizeSimulationSpeed(int speed) =>
-            speed == 2 || speed == 4 || speed == 8 ? speed : 1;
-
         private void RefreshSimulationControls()
         {
             if (automationButton == null) return;
-            automationButton.text = automationEnabled ? "FULL AUTO" : "AUTO OFF";
+            automationButton.text = automationEnabled ? "☑ AUTO" : "□ AUTO";
             automationButton.EnableInClassList("is-selected", automationEnabled);
-            speed1Button?.EnableInClassList("is-selected", simulationSpeed == 1);
-            speed2Button?.EnableInClassList("is-selected", simulationSpeed == 2);
-            speed4Button?.EnableInClassList("is-selected", simulationSpeed == 4);
-            speed8Button?.EnableInClassList("is-selected", simulationSpeed == 8);
+            nextDayProgressTrack.style.display = automationEnabled
+                ? DisplayStyle.Flex
+                : DisplayStyle.None;
         }
 
         private void AddPlanNavigation()
@@ -435,27 +421,41 @@ namespace ProjectW.MilestonePrototype
         {
             dayLabel.text = $"DAY {game.Day:00} · {MilestoneSimulation.WeekdayName(game.CurrentWeekday)}요일";
             resourceLabel.text = $"RESOURCES  {game.Resources:N0}";
-            nextDayButton.SetEnabled(game.CanAdvanceDay);
-            nextDayButton.text = !game.CanAdvanceDay
-                ? "결정 필요"
-                : skipToNextEvent
-                    ? $"D{game.NextEventDay:00}까지  →"
-                    : "다음날로  →";
+            nextDayButton.SetEnabled(!game.IsLost && (automationEnabled || game.CanAdvanceDay));
+            nextDayButton.text = automationEnabled
+                ? simulationPaused ? "일시정지" : $"{simulationSpeed}×"
+                : !game.CanAdvanceDay
+                    ? "결정 필요"
+                    : skipToNextEvent
+                        ? $"D{game.NextEventDay:00}까지  →"
+                        : "다음날로  →";
             float remaining = Math.Max(0f,
                 ProjectWUiProjection.SecondsPerDay(simulationSpeed) - simulatedDayElapsed);
-            commandHint.text = !game.CanAdvanceDay
-                ? "미결정 항목을 처리하면 시간 진행을 재개합니다."
-                : simulationPaused
-                    ? $"자동 진행 일시정지 · {simulationSpeed}× · 수동 진행 가능"
-                    : $"다음 날까지 {remaining:0}초 · {simulationSpeed}× · " +
-                      (automationEnabled ? "배치·계획·제안 완전 자동" : "결정은 수동 처리") +
-                      (skipToNextEvent
-                          ? $" · 수동 버튼은 {game.NextEventSummary} D{game.NextEventDay:00}까지"
-                          : string.Empty);
+            commandHint.text = automationEnabled && simulationPaused
+                ? "자동 진행 일시정지 · 버튼을 누르면 1×로 재개합니다."
+                : !game.CanAdvanceDay
+                    ? "미결정 항목을 처리하면 시간 진행을 재개합니다."
+                    : automationEnabled
+                        ? $"다음 날까지 {remaining:0}초 · {simulationSpeed}× · 배치·계획·제안 완전 자동"
+                        : skipToNextEvent
+                            ? $"수동 진행 · {game.NextEventSummary} D{game.NextEventDay:00}까지"
+                            : "수동 진행 · 다음날로 버튼을 누르면 하루가 진행됩니다.";
             skipEventButton.text = skipToNextEvent
                 ? $"☑ 다음 이벤트까지 · {game.NextEventSummary} D{game.NextEventDay:00}"
                 : "□ 다음 이벤트까지";
             skipEventButton.EnableInClassList("is-selected", skipToNextEvent);
+            skipEventButton.SetEnabled(!automationEnabled && !game.IsLost);
+            UpdateNextDayProgress();
+        }
+
+        private void UpdateNextDayProgress()
+        {
+            if (nextDayProgressTrack == null || nextDayProgressFill == null) return;
+            nextDayProgressTrack.style.display = automationEnabled
+                ? DisplayStyle.Flex
+                : DisplayStyle.None;
+            nextDayProgressFill.style.width = Length.Percent(
+                ProjectWUiProjection.DayProgress01(simulatedDayElapsed, simulationSpeed) * 100f);
         }
 
         private void BuildOverview()
@@ -1644,10 +1644,16 @@ namespace ProjectW.MilestonePrototype
             float elapsed = Math.Max(0f, now - lastAutomationUpdateAt);
             lastAutomationUpdateAt = now;
             if (game == null || desktopScreen == null ||
-                desktopScreen.style.display != DisplayStyle.Flex || simulationPaused || game.IsLost)
+                desktopScreen.style.display != DisplayStyle.Flex || !automationEnabled || game.IsLost)
                 return;
 
-            if (automationEnabled) game.ResolveAutomaticDecisions();
+            if (simulationPaused)
+            {
+                UpdateNextDayProgress();
+                return;
+            }
+
+            game.ResolveAutomaticDecisions();
             if (!game.CanAdvanceDay)
             {
                 RefreshChrome();
@@ -1656,6 +1662,7 @@ namespace ProjectW.MilestonePrototype
             }
 
             simulatedDayElapsed += elapsed;
+            UpdateNextDayProgress();
             float duration = ProjectWUiProjection.SecondsPerDay(simulationSpeed);
             int countdown = (int)Math.Ceiling(Math.Max(0f, duration - simulatedDayElapsed));
             if (countdown != lastCountdownSecond)
