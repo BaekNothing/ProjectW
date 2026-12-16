@@ -237,6 +237,24 @@ namespace ProjectW.MilestonePrototype
         {
             int resolved = 0;
             SetCompetencyAutoAssignment(true);
+            OptimizeAutomaticStaffingPlan();
+
+            foreach (MailEvent mail in Mail.Where(item => item.ArrivalDay <= Day &&
+                         !string.IsNullOrEmpty(item.StakeholderRequestId)).ToList())
+            {
+                if (StakeholderState(mail.StakeholderRequestId) != null) continue;
+                if (OpenStakeholderRequest(mail.Id)) resolved++;
+            }
+
+            foreach (StakeholderRequestState request in StakeholderRequests)
+            {
+                if (request == null || request.PlanConfirmed || request.PlanFailed ||
+                    request.FitScore >= 0 || request.PendingPlanReviewDay > 0) continue;
+                if (BuildAndSubmitAutomaticStakeholderPlan(request.Id)) resolved++;
+            }
+
+            RefreshReadyMadeProposals(null);
+            if (SubmitBestAutomaticProposal()) resolved++;
 
             MailEvent incident = PendingIncidentOffer;
             if (incident != null && AcceptIncidentWork(incident.Id)) resolved++;
@@ -278,8 +296,162 @@ namespace ProjectW.MilestonePrototype
                 if (best != null && ChooseCriticalEvent(best.Id)) resolved++;
             }
 
-            if (resolved > 0) Log($"자동 운영: {resolved}건의 반복 결정을 처리했습니다.");
+            if (resolved > 0) Log($"완전 자동 운영: {resolved}건의 운영 결정을 처리했습니다.");
             return resolved;
+        }
+
+        private void OptimizeAutomaticStaffingPlan()
+        {
+            bool deadlinePressure = false;
+            foreach (WorkGroup group in Groups)
+            {
+                if (!IsWorkVisible(group) || group.State == WorkState.Complete ||
+                    group.State == WorkState.Failed) continue;
+                int remaining = group.HardDeadline - Day;
+                bool urgent = remaining <= 5;
+                bool allOut = remaining <= 2;
+                ConfigureWorkFocus(group.Id, urgent, allOut);
+                if (urgent) deadlinePressure = true;
+            }
+            SetOperationsStyle(deadlinePressure ? OperationsStyle.Deadline : OperationsStyle.Balanced);
+
+            for (int crewIndex = 0; crewIndex < Crew.Count; crewIndex++)
+            {
+                CrewMember member = Crew[crewIndex];
+                CrewOperatingPolicy policy = CrewPolicy(crewIndex);
+                bool recovery = member.InjuryDays > 0 ||
+                                member.Fatigue >= Math.Max(40, policy.FatigueLimit);
+                SetCrewOperatingMode(crewIndex,
+                    recovery ? CrewOperatingMode.Recovery : CrewOperatingMode.Starter);
+            }
+        }
+
+        private bool BuildAndSubmitAutomaticStakeholderPlan(string requestId)
+        {
+            StakeholderRequestState state = StakeholderState(requestId);
+            StakeholderRequestDefinition definition = StakeholderDefinition(requestId);
+            if (state == null || definition?.Tasks == null || state.PlanConfirmed || state.PlanFailed ||
+                state.PendingPlanReviewDay > 0 || !string.IsNullOrEmpty(state.PendingClarificationId))
+                return false;
+            if (!state.PlanningStarted && !StartStakeholderPlanning(requestId)) return false;
+
+            if (UsesCatalogPlanning(requestId)) BuildAutomaticCatalogPlan(requestId, definition);
+            else BuildAutomaticLegacyPlan(requestId, definition);
+            AssignAutomaticStakeholderWorkers(requestId);
+            return SubmitStakeholderPlan(requestId);
+        }
+
+        private void BuildAutomaticCatalogPlan(
+            string requestId, StakeholderRequestDefinition definition)
+        {
+            int selected = 0;
+            foreach (StakeholderTaskDefinition taskDefinition in definition.Tasks)
+            {
+                WorkTask task = AutomaticStakeholderTask(requestId, taskDefinition.Id);
+                if (task == null) continue;
+                SetStakeholderTaskIncluded(task.Id, taskDefinition.TargetIncluded);
+                if (taskDefinition.TargetIncluded) selected++;
+            }
+            if (selected < definition.MinimumSelectedTasks)
+            {
+                foreach (StakeholderTaskDefinition taskDefinition in definition.Tasks)
+                {
+                    if (selected >= definition.MinimumSelectedTasks) break;
+                    WorkTask task = AutomaticStakeholderTask(requestId, taskDefinition.Id);
+                    if (task == null || task.ScopeIncluded) continue;
+                    if (SetStakeholderTaskIncluded(task.Id, true)) selected++;
+                }
+            }
+
+            foreach (StakeholderTaskDefinition taskDefinition in definition.Tasks)
+            {
+                WorkTask task = AutomaticStakeholderTask(requestId, taskDefinition.Id);
+                if (task == null || !task.ScopeIncluded || taskDefinition.Options == null) continue;
+                foreach (StakeholderOptionDefinition option in taskDefinition.Options)
+                    SetStakeholderOption(task.Id, option.Id, false);
+                foreach (StakeholderOptionDefinition option in taskDefinition.Options)
+                    if (option.TargetIncluded) SetStakeholderOption(task.Id, option.Id, true);
+            }
+        }
+
+        private void BuildAutomaticLegacyPlan(
+            string requestId, StakeholderRequestDefinition definition)
+        {
+            foreach (WorkTask slot in Tasks)
+            {
+                if (slot.StakeholderRequestId != requestId) continue;
+                StakeholderTaskDefinition target = StakeholderTargetTaskDefinition(slot);
+                StakeholderTaskDefinition bestDefinition = null;
+                StakeholderInterpretationDefinition bestInterpretation = null;
+                int bestFit = -1;
+                foreach (StakeholderTaskDefinition candidate in definition.Tasks)
+                {
+                    if (candidate?.Interpretations == null) continue;
+                    foreach (StakeholderInterpretationDefinition interpretation in candidate.Interpretations)
+                    {
+                        if (interpretation == null || IsStakeholderTaskBlockInUse(requestId,
+                                candidate.Id, interpretation.Id, slot.Id)) continue;
+                        int fit = IntentFit(interpretation.IntentTags, target?.TargetIntentTags);
+                        if (fit <= bestFit) continue;
+                        bestFit = fit;
+                        bestDefinition = candidate;
+                        bestInterpretation = interpretation;
+                    }
+                }
+                if (bestDefinition != null && bestInterpretation != null)
+                    SelectStakeholderTaskBlock(slot.Id, bestDefinition.Id, bestInterpretation.Id);
+            }
+        }
+
+        private WorkTask AutomaticStakeholderTask(string requestId, string definitionId)
+        {
+            string suffix = "-" + definitionId;
+            foreach (WorkTask task in Tasks)
+                if (task.StakeholderRequestId == requestId && task.Id.EndsWith(suffix)) return task;
+            return null;
+        }
+
+        private void AssignAutomaticStakeholderWorkers(string requestId)
+        {
+            var plannedCounts = new int[Crew.Count];
+            foreach (WorkTask task in Tasks)
+            {
+                if (task.StakeholderRequestId != requestId ||
+                    UsesCatalogPlanning(requestId) && !task.ScopeIncluded) continue;
+                int bestWorker = -1;
+                float bestScore = float.MinValue;
+                for (int crewIndex = 0; crewIndex < Crew.Count; crewIndex++)
+                {
+                    if (!string.IsNullOrEmpty(StakeholderAssignmentBlockReason(task.Id, crewIndex)))
+                        continue;
+                    CrewMember member = Crew[crewIndex];
+                    float score = AssignmentEfficiencyMultiplier(task.Id, crewIndex) * 100f -
+                                  plannedCounts[crewIndex] * 20f - member.Fatigue * .25f;
+                    if (score <= bestScore) continue;
+                    bestScore = score;
+                    bestWorker = crewIndex;
+                }
+                if (bestWorker < 0 || !AssignStakeholderTask(task.Id, bestWorker)) continue;
+                plannedCounts[bestWorker]++;
+            }
+        }
+
+        private bool SubmitBestAutomaticProposal()
+        {
+            ReadyMadeProposal best = null;
+            int bestScore = int.MinValue;
+            int reserve = TotalPayroll();
+            foreach (ReadyMadeProposal proposal in ReadyMadeProposals)
+            {
+                if (proposal == null || proposal.ExpiresDay < Day ||
+                    Resources - proposal.CostCredits < reserve) continue;
+                int score = (proposal.RewardCredits - proposal.CostCredits) * 100 -
+                            (int)proposal.Risk * 20 - (int)proposal.TotalWork;
+                if (score <= bestScore) continue;
+                best = proposal;
+                bestScore = score;
+            }
+            return best != null && SubmitReadyMadeProposal(best.Id);
         }
 
         private static CriticalEventChoice BestAutomaticCriticalChoice(CriticalEventNode node)
@@ -2056,6 +2228,7 @@ namespace ProjectW.MilestonePrototype
 
             ApplyPayroll(report);
             Day++;
+            DeliverProposalResults(report);
             ResolveDueStakeholderClarifications(report);
             ResolveDueStakeholderPlanReviews(report);
             DeliverWeeklyFieldReport();
@@ -2969,9 +3142,9 @@ namespace ProjectW.MilestonePrototype
             CompetencyAutoAssignment = CompetencyAutoAssignment,
             HasAutoAssignmentPreference = true,
             Crunch = false,
-            ReadyMadeProposals = new ReadyMadeProposal[0],
-            NextProposalBatchDay = 0,
-            NextReadyProposalId = 0,
+            ReadyMadeProposals = ReadyMadeProposals.ToArray(),
+            NextProposalBatchDay = nextProposalBatchDay,
+            NextReadyProposalId = nextReadyProposalId,
             PendingMedicalResults = PendingMedicalResults,
             ActiveCriticalEventId = ActiveCriticalEventId,
             ActiveCriticalNodeId = ActiveCriticalNodeId,
@@ -3020,8 +3193,10 @@ namespace ProjectW.MilestonePrototype
                 ? snapshot.CompetencyAutoAssignment
                 : true;
             ReadyMadeProposals.Clear();
-            nextProposalBatchDay = 0;
-            nextReadyProposalId = 0;
+            if (snapshot.ReadyMadeProposals != null)
+                ReadyMadeProposals.AddRange(snapshot.ReadyMadeProposals);
+            nextProposalBatchDay = snapshot.NextProposalBatchDay;
+            nextReadyProposalId = snapshot.NextReadyProposalId;
             PendingMedicalResults = snapshot.PendingMedicalResults ?? new MedicalResult[0];
             ActiveCriticalEventId = snapshot.ActiveCriticalEventId;
             ActiveCriticalNodeId = snapshot.ActiveCriticalNodeId;

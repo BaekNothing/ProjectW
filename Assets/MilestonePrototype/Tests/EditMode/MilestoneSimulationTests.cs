@@ -32,6 +32,61 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void FullAutoBuildsStaffsAndSubmitsStakeholderPlan()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 17);
+
+            int resolved = game.ResolveAutomaticDecisions();
+            StakeholderRequestState request = game.StakeholderState("landing-brief");
+            List<WorkTask> tasks = game.Tasks.FindAll(task =>
+                task.StakeholderRequestId == "landing-brief" && task.ScopeIncluded);
+
+            Assert.That(resolved, Is.GreaterThan(0));
+            Assert.That(request, Is.Not.Null);
+            Assert.That(request.PlanningStarted, Is.True);
+            Assert.That(request.PendingPlanReviewDay, Is.GreaterThan(game.Day));
+            Assert.That(tasks.Count, Is.GreaterThanOrEqualTo(3));
+            Assert.That(tasks, Has.All.Matches<WorkTask>(task =>
+                task.PlannedCharacter >= 0 && !string.IsNullOrEmpty(task.SelectedTaskBlockId)));
+            Assert.That(game.StakeholderPlanProjectedFit(request.Id), Is.EqualTo(100));
+        }
+
+        [Test]
+        public void FullAutoCreatesAndSubmitsProfitableProposal()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 29);
+
+            game.ResolveAutomaticDecisions();
+
+            Assert.That(game.Groups.Exists(group =>
+                group.Id != null && group.Id.StartsWith("proposal-work-")), Is.True);
+            Assert.That(game.Mail.Exists(mail => mail.IsProposal), Is.True);
+            Assert.That(game.NextProposalBatchDay, Is.GreaterThan(game.Day));
+
+            var restored = new MilestoneSimulation(TaskSystemDataLoader.Load(), 30);
+            Assert.That(restored.Restore(game.CreateSnapshot()), Is.True);
+            Assert.That(restored.NextProposalBatchDay, Is.EqualTo(game.NextProposalBatchDay));
+        }
+
+        [Test]
+        public void FullAutoKeepsMultiDaySimulationUnblocked()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 41);
+            int startDay = game.Day;
+
+            for (int cycle = 0; cycle < 20 && !game.IsLost; cycle++)
+            {
+                game.ResolveAutomaticDecisions();
+                Assert.That(game.CanAdvanceDay, Is.True, $"FULL AUTO blocked on day {game.Day}");
+                game.AdvanceDay();
+            }
+
+            Assert.That(game.Day, Is.GreaterThan(startDay + 10));
+            Assert.That(game.Tasks.Exists(task => task.AssignedCharacter >= 0 ||
+                task.State == TaskState.Complete), Is.True);
+        }
+
+        [Test]
         public void StakeholderMailCreatesCatalogTasksWithoutAutomaticStaffing()
         {
             TaskSystemData data = TaskSystemDataLoader.Load();

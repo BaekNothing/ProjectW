@@ -217,7 +217,7 @@ namespace ProjectW.MilestonePrototype
         private void RefreshSimulationControls()
         {
             if (automationButton == null) return;
-            automationButton.text = automationEnabled ? "AUTO ON" : "AUTO OFF";
+            automationButton.text = automationEnabled ? "FULL AUTO" : "AUTO OFF";
             automationButton.EnableInClassList("is-selected", automationEnabled);
             speed1Button?.EnableInClassList("is-selected", simulationSpeed == 1);
             speed2Button?.EnableInClassList("is-selected", simulationSpeed == 2);
@@ -448,7 +448,7 @@ namespace ProjectW.MilestonePrototype
                 : simulationPaused
                     ? $"자동 진행 일시정지 · {simulationSpeed}× · 수동 진행 가능"
                     : $"다음 날까지 {remaining:0}초 · {simulationSpeed}× · " +
-                      (automationEnabled ? "반복 결정 자동 처리" : "결정은 수동 처리") +
+                      (automationEnabled ? "배치·계획·제안 완전 자동" : "결정은 수동 처리") +
                       (skipToNextEvent
                           ? $" · 수동 버튼은 {game.NextEventSummary} D{game.NextEventDay:00}까지"
                           : string.Empty);
@@ -496,7 +496,7 @@ namespace ProjectW.MilestonePrototype
             pageContent.Add(panels);
 
             var section = Section("인원 현황",
-                $"자동 배정 공백 {dashboard.StaffingGapCount}건 · AUTO {(automationEnabled ? "ON" : "OFF")}");
+                $"자동 배정 공백 {dashboard.StaffingGapCount}건 · {(automationEnabled ? "FULL AUTO" : "AUTO OFF")}");
             foreach (CrewMember crew in game.Crew)
             {
                 var row = Box("summary-row");

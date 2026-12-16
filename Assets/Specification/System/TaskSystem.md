@@ -2,12 +2,12 @@
 
 ## Document Control
 
-- Version: 8.3
+- Version: 8.4
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Present finite-catalog plans as an aligned responsive Task-card grid beneath a
-  non-circular top summary while retaining toggles, detail popups, and staffing previews.
+- Rationale: Define FULL AUTO as end-to-end operational play, including staffing schedules,
+  stakeholder plans, proposals, routine mail, and blocking decisions.
 - Idea references: `IDEA.md` items 1, 2, 4, and 8
 
 ## Scope
@@ -138,9 +138,9 @@ second competing core loop.
   mismatch never prevents assignment; it lowers output and adds dissatisfaction while work is performed.
 - Every worker remains visible in a dropdown-style assignment picker. The selected worker's compact
   summary appears to its right; selecting that summary opens the detailed fit preview.
-- Stakeholder-request Tasks are never filled by organization automatic assignment, learned
-  intervention rules, urgent preemption, or implicit fallback. Their staffing is the player's core
-  decision and requires explicit confirmation.
+- Stakeholder-request Tasks are never filled by the generic organization dispatcher, learned
+  intervention rules, urgent preemption, or implicit fallback. Manual mode requires player
+  confirmation; FULL AUTO uses the same explicit validated plan-slot operations on the player's behalf.
 - Once every required slot is valid and no clarification is pending, the player sends the plan.
   Review takes a randomly selected number of days inside the authored inclusive minimum/maximum
   range, whose minimum must be at least `1`. The submitted plan cannot be edited, clarified, or
@@ -206,11 +206,13 @@ Completion immediately refreshes dependent states. A newly unlocked Task can be 
 - Real-time operation advances one day every 30 unscaled seconds at `1×`. The command bar provides
   pause, `1×`, `2×`, `4×`, and `8×`; the resulting day durations are 30, 30, 15, 7.5, and 3.75
   seconds respectively. Manual next-day and next-event actions remain available.
-- `AUTO` is enabled by default and handles routine organization dispatch, weekly field items,
-  ordinary actionable mail, boss incident acceptance, proposal follow-up, and blocking critical
-  choices using deterministic operational heuristics. It may be disabled without changing speed.
-- Stakeholder request interpretation, scope/options, staffing, and plan submission remain explicit
-  player decisions. Automation must pause at those core choices instead of inventing a plan.
+- `FULL AUTO` is enabled by default and owns end-to-end operations: organization style, crew
+  recovery modes, deadline focus flags, daily staffing, weekly field items, ordinary actionable
+  mail, boss incidents, critical choices, stakeholder request planning, and proposal creation,
+  submission, revision, acceptance, and execution. It may be disabled without changing speed.
+- Automatic stakeholder planning selects scope, options, interpretations, and provisional workers,
+  then submits or resubmits the plan. Automatic proposals preserve one payroll reserve, select the
+  strongest risk-adjusted positive-return candidate, and never bypass normal approval or cost rules.
 - Day 1 is Monday. The seven-day week repeats Monday through Sunday.
 - The game calendar starts on October 1. A year is always 365 days, February always has 28 days,
   and leap years do not exist. Months otherwise use their standard lengths.
@@ -758,6 +760,13 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
   and cost bars. Every chart also includes a text value so meaning does not depend on color alone.
 - The command bar always exposes AUTO state, pause/play, the four supported speed choices, and the
   countdown to the next automatic day.
+- With FULL AUTO enabled, a newly arrived Stakeholder Request is opened, planned, staffed, and
+  submitted without input. A rejected plan is revised/resubmitted, and accepted work enters the
+  normal execution queue.
+- FULL AUTO periodically creates proposal candidates, submits the strongest affordable candidate,
+  answers revision requests, pays approved investment costs, and dispatches the resulting Tasks.
+- FULL AUTO adjusts crew recovery modes and Work urgency/all-out flags from fatigue and deadline
+  pressure before each simulated day. AUTO OFF preserves all existing manual controls.
 
 - An arrived Stakeholder Request mail first opens a request-only view. Task interpretations and
   worker slots appear only after the player selects `계획하기`, and no assignment starts before that.
@@ -784,7 +793,8 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
   incomplete.
 - Completing all required Tasks resolves one immutable `0..100` weighted stakeholder-fit score;
   hard-deadline failure resolves no score.
-- Stakeholder-request Tasks are not filled or replaced by automatic staffing systems.
+- Stakeholder-request Tasks remain excluded from the generic dispatcher. FULL AUTO fills their
+  provisional planning slots explicitly through the same validated planning operations as the UI.
 - A legacy campaign snapshot missing a newly authored Stakeholder Request mail receives that mail
   once on restore without losing existing campaign state.
 - The dashboard exposes the current state needed to make request-planning decisions without adding
@@ -819,17 +829,21 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
 - Reveal-day and mail-acceptance gates also block manual, learned, scheduled, and competency
   automatic assignment.
 - The final operation is invisible and unassignable through day 59, then becomes visible on day 60.
-- The Proposal desktop application and every ready-made/custom proposal flow are absent.
+- FULL AUTO generates ready-made proposal candidates and submits at most one candidate per authored
+  batch. Manual proposal presentation remains outside the current desktop navigation.
 - Generated side-mission hard-deadline failure deducts resources without setting campaign loss.
 - Task completion retains the completing assignee while leaving that worker free for new work.
 - Separately, the boss may initiate an inbound Work request. It opens an immediate decision popup
   and enters the Gantt only when accepted. Inbound requests are chance-driven and are never
   guaranteed by empty inventory.
 
-## Boss Requests
+## Boss Requests and Automatic Proposals
 
-- The player-authored and ready-made Proposal system is retired. No Proposal application, proposal
-  candidates, review queue, result mail, investment, or proposal save state is generated.
+- FULL AUTO periodically generates a data-driven ready-made proposal batch, chooses the strongest
+  affordable risk-adjusted return, and submits it. Candidate/batch state survives save and restore.
+- Submitted proposals retain the existing boss review, revision mail, investment cost, deadlines,
+  reward, and Work/Task execution rules. AUTO OFF does not generate or submit candidates, and the
+  current desktop does not expose a separate manual Proposal application.
 - Generated side missions remain optional Works created only through structured inbound boss
   requests and use the same Work/Task deadline, assignment, competency, progress, reward, and
   penalty rules as authored missions.
