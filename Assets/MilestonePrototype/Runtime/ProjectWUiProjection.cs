@@ -36,7 +36,7 @@ namespace ProjectW.MilestonePrototype
 
     public static class ProjectWUiProjection
     {
-        public const float BaseSecondsPerDay = 30f;
+        public const float BaseSecondsPerDay = 15f;
 
         public static float SecondsPerDay(int speed) =>
             BaseSecondsPerDay / Math.Max(1, speed);
@@ -54,6 +54,10 @@ namespace ProjectW.MilestonePrototype
 
         public static float DayProgress01(float elapsedSeconds, int speed) =>
             Math.Max(0f, Math.Min(1f, elapsedSeconds / SecondsPerDay(speed)));
+
+        public static bool ShouldAdvanceAutomatically(
+            bool automationEnabled, bool simulationPaused, bool popupVisible, bool isLost) =>
+            automationEnabled && !simulationPaused && !popupVisible && !isLost;
 
         public static bool IsStakeholderPlanVisible(StakeholderRequestState request) =>
             request != null && request.PlanningStarted;

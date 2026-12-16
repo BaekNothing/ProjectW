@@ -66,11 +66,11 @@ namespace ProjectW.MilestonePrototype.Tests
                 new WorkGroup { HardDeadline = deadline }, today), Is.EqualTo(expected));
         }
 
-        [TestCase(1, 30f)]
-        [TestCase(2, 15f)]
-        [TestCase(4, 7.5f)]
-        [TestCase(8, 3.75f)]
-        public void SimulationSpeedUsesThirtySecondBaseDay(int speed, float expectedSeconds)
+        [TestCase(1, 15f)]
+        [TestCase(2, 7.5f)]
+        [TestCase(4, 3.75f)]
+        [TestCase(8, 1.875f)]
+        public void SimulationSpeedUsesFifteenSecondBaseDay(int speed, float expectedSeconds)
         {
             Assert.That(ProjectWUiProjection.SecondsPerDay(speed), Is.EqualTo(expectedSeconds));
         }
@@ -90,14 +90,27 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [TestCase(0f, 1, 0f)]
-        [TestCase(15f, 1, .5f)]
-        [TestCase(30f, 1, 1f)]
+        [TestCase(7.5f, 1, .5f)]
+        [TestCase(15f, 1, 1f)]
         [TestCase(30f, 8, 1f)]
         public void AutomaticDayProgressIsClampedToTheCurrentDay(
             float elapsedSeconds, int speed, float expected)
         {
             Assert.That(ProjectWUiProjection.DayProgress01(elapsedSeconds, speed),
                 Is.EqualTo(expected));
+        }
+
+        [TestCase(true, false, false, false, true)]
+        [TestCase(true, true, false, false, false)]
+        [TestCase(true, false, true, false, false)]
+        [TestCase(true, false, false, true, false)]
+        [TestCase(false, false, false, false, false)]
+        public void AutomaticTimeStopsForPausePopupLossOrAutoOff(
+            bool automationEnabled, bool simulationPaused, bool popupVisible, bool isLost,
+            bool expected)
+        {
+            Assert.That(ProjectWUiProjection.ShouldAdvanceAutomatically(
+                automationEnabled, simulationPaused, popupVisible, isLost), Is.EqualTo(expected));
         }
 
         [Test]

@@ -60,6 +60,7 @@ namespace ProjectW.MilestonePrototype
         private bool workerDetailPopupVisible;
         private bool automationEnabled;
         private bool simulationPaused;
+        private bool automaticPopupPaused;
         private int simulationSpeed = 1;
         private float simulatedDayElapsed;
         private float lastAutomationUpdateAt;
@@ -419,11 +420,13 @@ namespace ProjectW.MilestonePrototype
 
         private void RefreshChrome()
         {
+            bool popupPaused = automationEnabled && HasOpenPopup();
             dayLabel.text = $"DAY {game.Day:00} · {MilestoneSimulation.WeekdayName(game.CurrentWeekday)}요일";
             resourceLabel.text = $"RESOURCES  {game.Resources:N0}";
-            nextDayButton.SetEnabled(!game.IsLost && (automationEnabled || game.CanAdvanceDay));
+            nextDayButton.SetEnabled(!game.IsLost && !popupPaused &&
+                (automationEnabled || game.CanAdvanceDay));
             nextDayButton.text = automationEnabled
-                ? simulationPaused ? "일시정지" : $"{simulationSpeed}×"
+                ? simulationPaused || popupPaused ? "일시정지" : $"{simulationSpeed}×"
                 : !game.CanAdvanceDay
                     ? "결정 필요"
                     : skipToNextEvent
@@ -431,7 +434,9 @@ namespace ProjectW.MilestonePrototype
                         : "다음날로  →";
             float remaining = Math.Max(0f,
                 ProjectWUiProjection.SecondsPerDay(simulationSpeed) - simulatedDayElapsed);
-            commandHint.text = automationEnabled && simulationPaused
+            commandHint.text = popupPaused
+                ? "팝업 확인 중 · 자동 진행 일시정지"
+                : automationEnabled && simulationPaused
                 ? "자동 진행 일시정지 · 버튼을 누르면 1×로 재개합니다."
                 : !game.CanAdvanceDay
                     ? "미결정 항목을 처리하면 시간 진행을 재개합니다."
@@ -1644,10 +1649,17 @@ namespace ProjectW.MilestonePrototype
             float elapsed = Math.Max(0f, now - lastAutomationUpdateAt);
             lastAutomationUpdateAt = now;
             if (game == null || desktopScreen == null ||
-                desktopScreen.style.display != DisplayStyle.Flex || !automationEnabled || game.IsLost)
+                desktopScreen.style.display != DisplayStyle.Flex)
                 return;
 
-            if (simulationPaused)
+            bool popupVisible = HasOpenPopup();
+            if (automaticPopupPaused != popupVisible)
+            {
+                automaticPopupPaused = popupVisible;
+                RefreshChrome();
+            }
+            if (!ProjectWUiProjection.ShouldAdvanceAutomatically(
+                    automationEnabled, simulationPaused, popupVisible, game.IsLost))
             {
                 UpdateNextDayProgress();
                 return;
@@ -1676,6 +1688,10 @@ namespace ProjectW.MilestonePrototype
             game.AdvanceDay();
             SaveAndRefresh(activePage);
         }
+
+        private bool HasOpenPopup() =>
+            modalHost != null &&
+            modalHost.Q<VisualElement>(className: "modal-overlay") != null;
 
         private void DismissWorkerDetailOnPointerDown(PointerDownEvent pointerEvent)
         {

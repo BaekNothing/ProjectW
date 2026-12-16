@@ -2,12 +2,11 @@
 
 ## Document Control
 
-- Version: 8.5
+- Version: 8.6
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Consolidate automatic time control into the next-day button and visualize each
-  simulated day while retaining end-to-end automatic operations.
+- Rationale: Shorten the real-time day and pause automatic time while blocking popups are open.
 - Idea references: `IDEA.md` items 1, 2, 4, and 8
 
 ## Scope
@@ -203,12 +202,14 @@ Completion immediately refreshes dependent states. A newly unlocked Task can be 
 ## Day and Assignment Rules
 
 - One turn advances the calendar by one day.
-- Real-time operation advances one day every 30 unscaled seconds at `1×`. With AUTO selected, the
+- Real-time operation advances one day every 15 unscaled seconds at `1×`. With AUTO selected, the
   next-day button cycles `1× → 2× → 4× → 8× → pause → 1×`; the resulting running day durations
-  are 30, 15, 7.5, and 3.75 seconds. Enabling AUTO always starts at `1×` and zero day progress.
+  are 15, 7.5, 3.75, and 1.875 seconds. Enabling AUTO always starts at `1×` and zero day progress.
 - While AUTO is selected, the next-day button contains a continuously updated `0..100%` day
   progress bar. It freezes while paused and is hidden when AUTO is clear. With AUTO clear, the same
   button returns to manual next-day or next-event behavior and no real-time day advancement occurs.
+- Any blocking popup automatically freezes automatic time and day progress. The button reports a
+  paused state while the popup is open, then resumes at the selected speed when the popup closes.
 - `FULL AUTO` is enabled by default and owns end-to-end operations: organization style, crew
   recovery modes, deadline focus flags, daily staffing, weekly field items, ordinary actionable
   mail, boss incidents, critical choices, stakeholder request planning, and proposal creation,
@@ -765,6 +766,8 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
   When selected, that button shows the current `1×`, `2×`, `4×`, `8×`, or paused state, cycles to
   the next state when pressed, and contains the current day's progress bar. AUTO clear hides the
   bar and restores the manual next-day action.
+- Opening any blocking popup freezes automatic time and the displayed day progress until the popup
+  closes; passive notification toasts do not interrupt time.
 - With FULL AUTO enabled, a newly arrived Stakeholder Request is opened, planned, staffed, and
   submitted without input. A rejected plan is revised/resubmitted, and accepted work enters the
   normal execution queue.
