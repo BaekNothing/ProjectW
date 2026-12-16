@@ -2,7 +2,7 @@
 
 ## Document Control
 
-- Version: 8.2
+- Version: 8.3
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
@@ -203,6 +203,14 @@ Completion immediately refreshes dependent states. A newly unlocked Task can be 
 ## Day and Assignment Rules
 
 - One turn advances the calendar by one day.
+- Real-time operation advances one day every 30 unscaled seconds at `1×`. The command bar provides
+  pause, `1×`, `2×`, `4×`, and `8×`; the resulting day durations are 30, 30, 15, 7.5, and 3.75
+  seconds respectively. Manual next-day and next-event actions remain available.
+- `AUTO` is enabled by default and handles routine organization dispatch, weekly field items,
+  ordinary actionable mail, boss incident acceptance, proposal follow-up, and blocking critical
+  choices using deterministic operational heuristics. It may be disabled without changing speed.
+- Stakeholder request interpretation, scope/options, staffing, and plan submission remain explicit
+  player decisions. Automation must pause at those core choices instead of inventing a plan.
 - Day 1 is Monday. The seven-day week repeats Monday through Sunday.
 - The game calendar starts on October 1. A year is always 365 days, February always has 28 days,
   and leap years do not exist. Months otherwise use their standard lengths.
@@ -742,6 +750,14 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
 | Operation | Patch builder includes and verifies gameplay JSON; update activation requires restart |
 
 ## Acceptance Criteria
+
+- The Operations overview is a live dashboard. Its first viewport exposes progress, projected delay
+  rate, earned/pipeline revenue, next payroll cost, forecast profit, active/total headcount, and
+  staffing gaps without navigating to another page.
+- Dashboard panels use KPI cards plus normalized progress, delay, workforce, availability, revenue,
+  and cost bars. Every chart also includes a text value so meaning does not depend on color alone.
+- The command bar always exposes AUTO state, pause/play, the four supported speed choices, and the
+  countdown to the next automatic day.
 
 - An arrived Stakeholder Request mail first opens a request-only view. Task interpretations and
   worker slots appear only after the player selects `계획하기`, and no assignment starts before that.

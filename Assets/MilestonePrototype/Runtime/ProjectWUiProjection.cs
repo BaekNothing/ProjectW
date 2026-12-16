@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace ProjectW.MilestonePrototype
 {
@@ -16,8 +17,30 @@ namespace ProjectW.MilestonePrototype
         }
     }
 
+    public sealed class DashboardProjection
+    {
+        public int ProgressPercent;
+        public int DelayRatePercent;
+        public int DelayedTaskCount;
+        public int IncompleteTaskCount;
+        public int EarnedRevenue;
+        public int PipelineRevenue;
+        public int ForecastCost;
+        public int ForecastProfit;
+        public int ActiveCrew;
+        public int AvailableCrew;
+        public int TotalCrew;
+        public int UtilizationPercent;
+        public int StaffingGapCount;
+    }
+
     public static class ProjectWUiProjection
     {
+        public const float BaseSecondsPerDay = 30f;
+
+        public static float SecondsPerDay(int speed) =>
+            BaseSecondsPerDay / Math.Max(1, speed);
+
         public static bool IsStakeholderPlanVisible(StakeholderRequestState request) =>
             request != null && request.PlanningStarted;
 
@@ -44,6 +67,69 @@ namespace ProjectW.MilestonePrototype
             if (work == null) return string.Empty;
             int remaining = work.HardDeadline - today;
             return remaining >= 0 ? $"D-{remaining}" : $"D+{-remaining}";
+        }
+
+        public static DashboardProjection Dashboard(MilestoneSimulation game)
+        {
+            if (game == null) throw new ArgumentNullException(nameof(game));
+
+            TaskScheduleEstimate[] estimates = game.BuildPrioritySchedule();
+            float requiredWork = 0f;
+            float completedWork = 0f;
+            int incomplete = 0;
+            int delayed = 0;
+            var activeCrew = new bool[game.Crew.Count];
+
+            foreach (WorkTask task in game.Tasks)
+            {
+                WorkGroup group = game.Groups.FirstOrDefault(item => item.Id == task.GroupId);
+                if (group == null || !game.IsWorkVisible(group) || task.State == TaskState.Failed ||
+                    !task.Required) continue;
+
+                requiredWork += Math.Max(0f, task.EffectiveRequiredWork);
+                completedWork += Math.Min(Math.Max(0f, task.Progress),
+                    Math.Max(0f, task.EffectiveRequiredWork));
+                if (task.State != TaskState.Complete)
+                {
+                    incomplete++;
+                    TaskScheduleEstimate estimate = estimates.FirstOrDefault(item => item.TaskId == task.Id);
+                    int completionDay = estimate == null ? game.Day : estimate.CompletionDay;
+                    if (completionDay > task.Deadline) delayed++;
+                }
+                if (task.AssignedCharacter >= 0 && task.AssignedCharacter < activeCrew.Length &&
+                    task.State != TaskState.Complete)
+                    activeCrew[task.AssignedCharacter] = true;
+            }
+
+            int active = 0;
+            for (int index = 0; index < activeCrew.Length; index++)
+                if (activeCrew[index]) active++;
+            int totalCrew = game.Crew.Count;
+            int earned = game.Groups.Where(group => group.RewardClaimed)
+                .Sum(group => Math.Max(0, group.RewardCredits));
+            int pipeline = game.Groups.Where(group => game.IsWorkVisible(group) &&
+                    group.State != WorkState.Complete && group.State != WorkState.Failed)
+                .Sum(group => Math.Max(0, group.RewardCredits));
+            int payroll = game.TotalPayroll();
+
+            return new DashboardProjection
+            {
+                ProgressPercent = requiredWork <= 0f ? 0 :
+                    Math.Max(0, Math.Min(100, (int)(completedWork * 100f / requiredWork + .5f))),
+                DelayRatePercent = incomplete == 0 ? 0 :
+                    Math.Max(0, Math.Min(100, delayed * 100 / incomplete)),
+                DelayedTaskCount = delayed,
+                IncompleteTaskCount = incomplete,
+                EarnedRevenue = earned,
+                PipelineRevenue = pipeline,
+                ForecastCost = payroll,
+                ForecastProfit = pipeline - payroll,
+                ActiveCrew = active,
+                AvailableCrew = game.Crew.Count(member => member.Available),
+                TotalCrew = totalCrew,
+                UtilizationPercent = totalCrew == 0 ? 0 : active * 100 / totalCrew,
+                StaffingGapCount = game.StaffingGapCount()
+            };
         }
     }
 }

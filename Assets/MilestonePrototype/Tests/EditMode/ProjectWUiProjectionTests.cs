@@ -65,5 +65,29 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(ProjectWUiProjection.WorkDeadlineLabel(
                 new WorkGroup { HardDeadline = deadline }, today), Is.EqualTo(expected));
         }
+
+        [TestCase(1, 30f)]
+        [TestCase(2, 15f)]
+        [TestCase(4, 7.5f)]
+        [TestCase(8, 3.75f)]
+        public void SimulationSpeedUsesThirtySecondBaseDay(int speed, float expectedSeconds)
+        {
+            Assert.That(ProjectWUiProjection.SecondsPerDay(speed), Is.EqualTo(expectedSeconds));
+        }
+
+        [Test]
+        public void DashboardCombinesProgressDelayFinanceAndWorkforce()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 1);
+
+            DashboardProjection dashboard = ProjectWUiProjection.Dashboard(game);
+
+            Assert.That(dashboard.TotalCrew, Is.EqualTo(MilestoneSimulation.TeamSize));
+            Assert.That(dashboard.ProgressPercent, Is.InRange(0, 100));
+            Assert.That(dashboard.DelayRatePercent, Is.InRange(0, 100));
+            Assert.That(dashboard.ForecastCost, Is.EqualTo(game.TotalPayroll()));
+            Assert.That(dashboard.ForecastProfit,
+                Is.EqualTo(dashboard.PipelineRevenue - dashboard.ForecastCost));
+        }
     }
 }

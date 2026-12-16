@@ -18,6 +18,8 @@ namespace ProjectW.MilestonePrototype
         private const int NotificationHistoryLimit = 50;
         private const int VisibleBannerLimit = 3;
         private const float NotificationBannerSeconds = 6f;
+        private const string AutomationKey = "projectw.simulation.automation.v1";
+        private const string SimulationSpeedKey = "projectw.simulation.speed.v1";
 
         private UIDocument document;
         private PanelSettings panelSettings;
@@ -36,6 +38,11 @@ namespace ProjectW.MilestonePrototype
         private Button skipEventButton;
         private Button planNavigationButton;
         private Button notificationButton;
+        private Button automationButton;
+        private Button speed1Button;
+        private Button speed2Button;
+        private Button speed4Button;
+        private Button speed8Button;
         private VisualElement notificationPanel;
         private VisualElement notificationToastHost;
         private MilestoneSimulation game;
@@ -54,6 +61,12 @@ namespace ProjectW.MilestonePrototype
         private bool notificationPanelClosing;
         private bool skipToNextEvent;
         private bool workerDetailPopupVisible;
+        private bool automationEnabled;
+        private bool simulationPaused;
+        private int simulationSpeed = 1;
+        private float simulatedDayElapsed;
+        private float lastAutomationUpdateAt;
+        private int lastCountdownSecond = -1;
 
         public void Initialize(string version, IPatchDiagnostics patchDiagnostics)
         {
@@ -67,6 +80,9 @@ namespace ProjectW.MilestonePrototype
 
             darkTheme = PlayerPrefs.GetInt(UiThemeKey, 0) == 1;
             reduceMotion = PlayerPrefs.GetInt(ReduceMotionKey, 0) == 1;
+            automationEnabled = PlayerPrefs.GetInt(AutomationKey, 1) == 1;
+            simulationSpeed = NormalizeSimulationSpeed(PlayerPrefs.GetInt(SimulationSpeedKey, 1));
+            lastAutomationUpdateAt = Time.unscaledTime;
             BuildDocument();
             BindShell();
             BuildNotificationUi();
@@ -116,6 +132,7 @@ namespace ProjectW.MilestonePrototype
             nextDayButton = Require<Button>("next-day-button");
             skipEventButton = ActionButton("□ 다음 이벤트까지", "secondary");
             nextDayButton.parent.Add(skipEventButton);
+            BuildSimulationControls(nextDayButton.parent);
 
             Button startButton = Require<Button>("start-button");
             startButton.clicked += EnterDesktop;
@@ -137,6 +154,75 @@ namespace ProjectW.MilestonePrototype
                 button.clicked += () => Navigate(destination);
             }
             planNavigationButton.clicked += () => Navigate("plan");
+        }
+
+        private void BuildSimulationControls(VisualElement commandBar)
+        {
+            var controls = Box("button-row");
+            automationButton = ActionButton(string.Empty, "secondary");
+            automationButton.clicked += ToggleAutomation;
+            controls.Add(automationButton);
+            speed1Button = SimulationSpeedButton("1×", 1);
+            speed2Button = SimulationSpeedButton("2×", 2);
+            speed4Button = SimulationSpeedButton("4×", 4);
+            speed8Button = SimulationSpeedButton("8×", 8);
+            controls.Add(speed1Button);
+            controls.Add(speed2Button);
+            controls.Add(speed4Button);
+            controls.Add(speed8Button);
+            Button pause = ActionButton("일시정지", "secondary");
+            pause.clicked += () =>
+            {
+                simulationPaused = !simulationPaused;
+                pause.text = simulationPaused ? "재생" : "일시정지";
+                lastAutomationUpdateAt = Time.unscaledTime;
+                RefreshChrome();
+            };
+            controls.Add(pause);
+            commandBar.Add(controls);
+            RefreshSimulationControls();
+        }
+
+        private Button SimulationSpeedButton(string label, int speed)
+        {
+            Button button = ActionButton(label, "secondary");
+            button.clicked += () => SetSimulationSpeed(speed);
+            return button;
+        }
+
+        private void ToggleAutomation()
+        {
+            automationEnabled = !automationEnabled;
+            PlayerPrefs.SetInt(AutomationKey, automationEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+            if (automationEnabled) game.ResolveAutomaticDecisions();
+            RefreshSimulationControls();
+            RefreshChrome();
+        }
+
+        private void SetSimulationSpeed(int speed)
+        {
+            simulationSpeed = NormalizeSimulationSpeed(speed);
+            simulationPaused = false;
+            PlayerPrefs.SetInt(SimulationSpeedKey, simulationSpeed);
+            PlayerPrefs.Save();
+            lastAutomationUpdateAt = Time.unscaledTime;
+            RefreshSimulationControls();
+            RefreshChrome();
+        }
+
+        private static int NormalizeSimulationSpeed(int speed) =>
+            speed == 2 || speed == 4 || speed == 8 ? speed : 1;
+
+        private void RefreshSimulationControls()
+        {
+            if (automationButton == null) return;
+            automationButton.text = automationEnabled ? "AUTO ON" : "AUTO OFF";
+            automationButton.EnableInClassList("is-selected", automationEnabled);
+            speed1Button?.EnableInClassList("is-selected", simulationSpeed == 1);
+            speed2Button?.EnableInClassList("is-selected", simulationSpeed == 2);
+            speed4Button?.EnableInClassList("is-selected", simulationSpeed == 4);
+            speed8Button?.EnableInClassList("is-selected", simulationSpeed == 8);
         }
 
         private void AddPlanNavigation()
@@ -355,11 +441,17 @@ namespace ProjectW.MilestonePrototype
                 : skipToNextEvent
                     ? $"D{game.NextEventDay:00}까지  →"
                     : "다음날로  →";
+            float remaining = Math.Max(0f,
+                ProjectWUiProjection.SecondsPerDay(simulationSpeed) - simulatedDayElapsed);
             commandHint.text = !game.CanAdvanceDay
-                ? "미결정 돌발 임무를 처리하면 하루를 진행할 수 있습니다."
-                : skipToNextEvent
-                    ? $"{game.NextEventSummary}이 있는 D{game.NextEventDay:00}까지 진행합니다."
-                    : "오늘의 결정을 저장하고 다음 날로 진행합니다.";
+                ? "미결정 항목을 처리하면 시간 진행을 재개합니다."
+                : simulationPaused
+                    ? $"자동 진행 일시정지 · {simulationSpeed}× · 수동 진행 가능"
+                    : $"다음 날까지 {remaining:0}초 · {simulationSpeed}× · " +
+                      (automationEnabled ? "반복 결정 자동 처리" : "결정은 수동 처리") +
+                      (skipToNextEvent
+                          ? $" · 수동 버튼은 {game.NextEventSummary} D{game.NextEventDay:00}까지"
+                          : string.Empty);
             skipEventButton.text = skipToNextEvent
                 ? $"☑ 다음 이벤트까지 · {game.NextEventSummary} D{game.NextEventDay:00}"
                 : "□ 다음 이벤트까지";
@@ -368,16 +460,43 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildOverview()
         {
-            SetPageHeader("OPERATIONS", "운영 개요");
+            SetPageHeader("LIVE OPERATIONS", "프로젝트 대시보드");
+            DashboardProjection dashboard = ProjectWUiProjection.Dashboard(game);
             var grid = Box("metric-grid");
-            grid.Add(Metric("진행 중", game.Groups.Count(group => group.State == WorkState.InProgress).ToString(), "WORK"));
-            grid.Add(Metric("인력 공백", game.StaffingGapCount().ToString(), "STAFFING"));
-            grid.Add(Metric("다음 급여", $"D{game.NextPayrollDay:00}", "PAYROLL"));
-            grid.Add(Metric("읽지 않은 메일", game.Mail.Count(mail => !mail.Read && mail.ArrivalDay <= game.Day).ToString(), "INBOX"));
-            grid.Add(Metric("요청 부합도", game.CampaignFitScore.ToString(), "FIT SCORE"));
+            grid.Add(Metric("전체 작업 진척률", $"{dashboard.ProgressPercent}%", "PROGRESS"));
+            grid.Add(Metric($"지연 예상 {dashboard.DelayedTaskCount}건", $"{dashboard.DelayRatePercent}%", "DELAY RATE"));
+            grid.Add(Metric("완료 수익 / 예정", $"{dashboard.EarnedRevenue} / {dashboard.PipelineRevenue}", "REVENUE"));
+            grid.Add(Metric($"D{game.NextPayrollDay:00} 지급", dashboard.ForecastCost.ToString(), "PAYROLL COST"));
+            grid.Add(Metric("가동 / 전체 인원", $"{dashboard.ActiveCrew} / {dashboard.TotalCrew}", "WORKFORCE"));
+            grid.Add(Metric("예상 손익", Signed(dashboard.ForecastProfit), "FORECAST"));
             pageContent.Add(grid);
 
-            var section = Section("오늘의 운영 상태", "조직 계획에 따라 빈 작업이 자동 배정됩니다.");
+            var panels = Box("card-grid");
+            var health = Section("운영 상태", "핵심 KPI를 같은 0–100 축에서 비교합니다.");
+            health.Add(DashboardBar("진척률", dashboard.ProgressPercent,
+                $"{dashboard.ProgressPercent}%", "success"));
+            health.Add(DashboardBar("지연율", dashboard.DelayRatePercent,
+                $"{dashboard.DelayedTaskCount}/{dashboard.IncompleteTaskCount}건", "warning"));
+            health.Add(DashboardBar("인력 가동률", dashboard.UtilizationPercent,
+                $"{dashboard.ActiveCrew}/{dashboard.TotalCrew}명", "accent"));
+            health.Add(DashboardBar("가용 인력", dashboard.TotalCrew == 0 ? 0 :
+                dashboard.AvailableCrew * 100 / dashboard.TotalCrew,
+                $"{dashboard.AvailableCrew}명", "neutral"));
+            panels.Add(health);
+
+            var finance = Section("수익과 비용", "진행 중 Work 보상과 다음 정기 급여를 비교합니다.");
+            int financeMax = Math.Max(1, Math.Max(dashboard.PipelineRevenue, dashboard.ForecastCost));
+            finance.Add(DashboardBar("예정 수익", dashboard.PipelineRevenue * 100 / financeMax,
+                dashboard.PipelineRevenue.ToString(), "success"));
+            finance.Add(DashboardBar("예정 비용", dashboard.ForecastCost * 100 / financeMax,
+                dashboard.ForecastCost.ToString(), "error"));
+            finance.Add(Text($"순예상 {Signed(dashboard.ForecastProfit)} · 누적 확정 수익 {dashboard.EarnedRevenue}",
+                dashboard.ForecastProfit >= 0 ? "summary-title" : "error-text"));
+            panels.Add(finance);
+            pageContent.Add(panels);
+
+            var section = Section("인원 현황",
+                $"자동 배정 공백 {dashboard.StaffingGapCount}건 · AUTO {(automationEnabled ? "ON" : "OFF")}");
             foreach (CrewMember crew in game.Crew)
             {
                 var row = Box("summary-row");
@@ -388,6 +507,24 @@ namespace ProjectW.MilestonePrototype
             }
             pageContent.Add(section);
         }
+
+        private static VisualElement DashboardBar(string label, int percent, string value, string intent)
+        {
+            var group = Box("progress-group");
+            var header = Box("progress-header");
+            header.Add(Text(label, "muted"));
+            header.Add(Badge(value, intent));
+            group.Add(header);
+            var track = Box("progress-track");
+            var fill = Box("progress-fill");
+            fill.style.width = Length.Percent(Math.Max(0, Math.Min(100, percent)));
+            fill.AddToClassList("badge-" + intent);
+            track.Add(fill);
+            group.Add(track);
+            return group;
+        }
+
+        private static string Signed(int value) => value > 0 ? $"+{value}" : value.ToString();
 
         private void BuildSchedule()
         {
@@ -1407,6 +1544,8 @@ namespace ProjectW.MilestonePrototype
             if (!game.CanAdvanceDay) { ShowIncidentModalIfNeeded(); return; }
             if (skipToNextEvent) game.AdvanceToNextEvent();
             else game.AdvanceDay();
+            simulatedDayElapsed = 0f;
+            lastAutomationUpdateAt = Time.unscaledTime;
             SaveAndRefresh(activePage);
         }
 
@@ -1484,6 +1623,7 @@ namespace ProjectW.MilestonePrototype
         private void Update()
         {
             float now = Time.unscaledTime;
+            UpdateAutomaticSimulation(now);
             if (workerDetailPopupVisible && IsWorkerDetailDismissInputPressed())
                 DismissWorkerDetailPopup();
             if (motionReleaseAt != float.MaxValue && now >= motionReleaseAt)
@@ -1497,6 +1637,37 @@ namespace ProjectW.MilestonePrototype
             }
             if (notifications != null && now >= nextNotificationExpiry)
                 RefreshNotificationUi(now);
+        }
+
+        private void UpdateAutomaticSimulation(float now)
+        {
+            float elapsed = Math.Max(0f, now - lastAutomationUpdateAt);
+            lastAutomationUpdateAt = now;
+            if (game == null || desktopScreen == null ||
+                desktopScreen.style.display != DisplayStyle.Flex || simulationPaused || game.IsLost)
+                return;
+
+            if (automationEnabled) game.ResolveAutomaticDecisions();
+            if (!game.CanAdvanceDay)
+            {
+                RefreshChrome();
+                ShowIncidentModalIfNeeded();
+                return;
+            }
+
+            simulatedDayElapsed += elapsed;
+            float duration = ProjectWUiProjection.SecondsPerDay(simulationSpeed);
+            int countdown = (int)Math.Ceiling(Math.Max(0f, duration - simulatedDayElapsed));
+            if (countdown != lastCountdownSecond)
+            {
+                lastCountdownSecond = countdown;
+                RefreshChrome();
+            }
+            if (simulatedDayElapsed < duration) return;
+
+            simulatedDayElapsed = Math.Max(0f, simulatedDayElapsed - duration);
+            game.AdvanceDay();
+            SaveAndRefresh(activePage);
         }
 
         private void DismissWorkerDetailOnPointerDown(PointerDownEvent pointerEvent)

@@ -233,6 +233,79 @@ namespace ProjectW.MilestonePrototype
 
         public bool AcceptIncidentWork(string mailId) => ResolveMail(mailId);
 
+        public int ResolveAutomaticDecisions()
+        {
+            int resolved = 0;
+            SetCompetencyAutoAssignment(true);
+
+            MailEvent incident = PendingIncidentOffer;
+            if (incident != null && AcceptIncidentWork(incident.Id)) resolved++;
+
+            foreach (MailEvent report in Mail.Where(item => item.IsWeeklyFieldReport &&
+                         item.ArrivalDay <= Day && !item.Resolved).ToList())
+            {
+                if (report.WeeklyFieldItems == null) continue;
+                foreach (WeeklyFieldDecisionItem item in report.WeeklyFieldItems)
+                {
+                    if (item == null || item.Decided) continue;
+                    bool approve = item.ResourceDelta >= 0 && item.Risk != RiskLevel.High ||
+                                   item.DeadlineDelta > 0;
+                    if (DecideWeeklyFieldItem(report.Id, item.SourceMailId, approve)) resolved++;
+                }
+            }
+
+            foreach (MailEvent mail in Mail.Where(item => item.ArrivalDay <= Day && !item.Resolved &&
+                         item.IsProposal && item.ProposalStage == ProposalStage.Question).ToList())
+            {
+                ProposalPitch pitch = mail.BossPreference == BossPreference.Stability
+                    ? ProposalPitch.Stability
+                    : mail.BossPreference == BossPreference.Growth
+                        ? ProposalPitch.Growth
+                        : ProposalPitch.Efficiency;
+                if (RespondToProposal(mail.Id, pitch)) resolved++;
+            }
+
+            foreach (MailEvent mail in Mail.Where(item => item.ArrivalDay <= Day && !item.Resolved &&
+                         !item.IsCritical && !item.IsProposal && !item.IsWeeklyFieldReport &&
+                         !item.IsBossRequest && string.IsNullOrEmpty(item.StakeholderRequestId) &&
+                         !IsWeeklyFieldIncidentMail(item)).ToList())
+                if (ResolveMail(mail.Id)) resolved++;
+
+            if (HasPendingCriticalChoice)
+            {
+                CriticalEventNode node = ActiveCriticalNode();
+                CriticalEventChoice best = BestAutomaticCriticalChoice(node);
+                if (best != null && ChooseCriticalEvent(best.Id)) resolved++;
+            }
+
+            if (resolved > 0) Log($"자동 운영: {resolved}건의 반복 결정을 처리했습니다.");
+            return resolved;
+        }
+
+        private static CriticalEventChoice BestAutomaticCriticalChoice(CriticalEventNode node)
+        {
+            if (node?.Choices == null) return null;
+            CriticalEventChoice best = null;
+            long bestScore = long.MinValue;
+            foreach (CriticalEventChoice choice in node.Choices)
+            {
+                if (choice?.Outcomes == null) continue;
+                long score = 0;
+                int totalWeight = 0;
+                foreach (CriticalEventOutcome outcome in choice.Outcomes)
+                {
+                    int weight = Math.Max(0, outcome.Weight);
+                    totalWeight += weight;
+                    score += weight * (outcome.ResourceDelta * 100L +
+                        outcome.SuccessChanceDelta * 8L - Math.Max(0, outcome.FatigueDelta) * 3L);
+                }
+                if (totalWeight <= 0 || score <= bestScore) continue;
+                best = choice;
+                bestScore = score;
+            }
+            return best;
+        }
+
         public bool DeclineIncidentWork(string mailId)
         {
             MailEvent mail = Mail.FirstOrDefault(item => item.Id == mailId &&

@@ -18,6 +18,20 @@ namespace ProjectW.MilestonePrototype.Tests
         private const string FollowupTaskId = "test-followup";
 
         [Test]
+        public void AutomaticOperationsResolveBlockingCriticalChoice()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 11);
+            Assert.That(game.ForceCriticalEvent(), Is.True);
+            Assert.That(game.HasPendingCriticalChoice, Is.True);
+
+            int resolved = game.ResolveAutomaticDecisions();
+
+            Assert.That(resolved, Is.GreaterThan(0));
+            Assert.That(game.HasPendingCriticalChoice, Is.False);
+            Assert.That(game.CompetencyAutoAssignment, Is.True);
+        }
+
+        [Test]
         public void StakeholderMailCreatesCatalogTasksWithoutAutomaticStaffing()
         {
             TaskSystemData data = TaskSystemDataLoader.Load();
