@@ -210,6 +210,10 @@ namespace ProjectW.MilestonePrototype
         public int RandomWorkChanceScalePercent = 80;
         public int RandomWorkMinRequiredDays = 1;
         public int RandomWorkMaxRequiredDays = 2;
+        public float PlanningCycleWork = 3f;
+        public int PlanningProposalMin = 3;
+        public int PlanningProposalMax = 4;
+        public float PlanningPerkOutputMultiplier = 1.25f;
         public float PrerequisiteProgressLimit = .3f;
         public int LowOutputChance = 20;
         public int HighOutputChance = 20;
@@ -318,6 +322,7 @@ namespace ProjectW.MilestonePrototype
         public RiskLevel Risk;
         public int SoftDurationDays;
         public int HardDurationDays;
+        public string PlannerName;
     }
 
     public sealed class TaskScheduleEstimate

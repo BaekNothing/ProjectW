@@ -6,6 +6,9 @@ namespace ProjectW.MilestonePrototype
 {
     public sealed class MilestoneSimulation
     {
+        public const string PlanningWorkId = "internal-planning-office";
+        public const string PlanningTaskId = "internal-proposal-development";
+
         private enum PerkEffect { Fatigue, RestRecovery, WeekendRecovery }
 
         public const int CriticalResponseWindowDays = 7;
@@ -33,6 +36,7 @@ namespace ProjectW.MilestonePrototype
         private int nextRandomWorkId;
         private int nextReadyProposalId;
         private int nextProposalBatchDay;
+        private bool automaticOperationsActive;
 
         public int Day { get; private set; } = 1;
         public int CampaignEndDay { get; }
@@ -77,6 +81,18 @@ namespace ProjectW.MilestonePrototype
             }
         }
         public int NextProposalBatchDay => nextProposalBatchDay;
+        public WorkTask PlanningTask => Tasks.FirstOrDefault(task => task.Id == PlanningTaskId);
+        public CrewMember ActivePlanner
+        {
+            get
+            {
+                WorkTask task = PlanningTask;
+                return task != null && task.AssignedCharacter >= 0 &&
+                       task.AssignedCharacter < Crew.Count
+                    ? Crew[task.AssignedCharacter]
+                    : null;
+            }
+        }
         public List<string> SystemLog { get; } = new List<string>();
         public DayReport LastReport { get; private set; } = new DayReport();
         public bool MidpointReviewIssued { get; private set; }
@@ -235,6 +251,7 @@ namespace ProjectW.MilestonePrototype
 
         public int ResolveAutomaticDecisions()
         {
+            automaticOperationsActive = true;
             int resolved = 0;
             SetCompetencyAutoAssignment(true);
             OptimizeAutomaticStaffingPlan();
@@ -253,7 +270,7 @@ namespace ProjectW.MilestonePrototype
                 if (BuildAndSubmitAutomaticStakeholderPlan(request.Id)) resolved++;
             }
 
-            RefreshReadyMadeProposals(null);
+            RefreshReadyMadeProposals();
             if (SubmitBestAutomaticProposal()) resolved++;
 
             MailEvent incident = PendingIncidentOffer;
@@ -507,6 +524,39 @@ namespace ProjectW.MilestonePrototype
         public void SetCompetencyAutoAssignment(bool enabled) =>
             CompetencyAutoAssignment = enabled;
 
+        public void SetAutomaticOperations(bool enabled) =>
+            automaticOperationsActive = enabled;
+
+        public bool IsPlanningCapable(int crewIndex)
+        {
+            if (crewIndex < 0 || crewIndex >= Crew.Count) return false;
+            CrewMember member = Crew[crewIndex];
+            int command = member.Competencies != null && member.Competencies.Length > 5
+                ? member.Competencies[5]
+                : CrewMember.MinimumCompetency;
+            return member.Specialty == WorkRole.Management || command >= 5 ||
+                   HasPerk(member, "일정 조율") || HasPerk(member, "신뢰 형성");
+        }
+
+        public float PlanningOutputMultiplier(int crewIndex)
+        {
+            if (!IsPlanningCapable(crewIndex)) return 0f;
+            CrewMember member = Crew[crewIndex];
+            float multiplier = 1f;
+            if (HasPerk(member, "일정 조율"))
+                multiplier *= Math.Max(1f, balance.PlanningPerkOutputMultiplier);
+            if (HasPerk(member, "신뢰 형성")) multiplier *= 1.1f;
+            return multiplier;
+        }
+
+        private static bool HasPerk(CrewMember member, string perkName)
+        {
+            if (member?.Perks == null) return false;
+            foreach (string perk in member.Perks)
+                if (perk == perkName) return true;
+            return false;
+        }
+
         public void SetOperationsStyle(OperationsStyle style) => StaffingPlan.Style = style;
 
         public CrewOperatingPolicy CrewPolicy(int crewIndex)
@@ -628,6 +678,7 @@ namespace ProjectW.MilestonePrototype
                 return task.ScheduledWorker;
             }
             if (task.State != TaskState.Available || !AutomaticDependenciesComplete(task)) return -1;
+            if (task.Id == PlanningTaskId && !automaticOperationsActive) return -1;
 
             AssignmentRule rule = AssignmentRules.FirstOrDefault(candidate => candidate.Matches(task));
             if (rule != null)
@@ -698,6 +749,7 @@ namespace ProjectW.MilestonePrototype
             CompetencyAutoAssignment = true;
             Groups.AddRange(data.Works);
             Tasks.AddRange(data.Tasks);
+            EnsurePlanningPipeline();
             for (int i = 0; i < data.Crew.Length; i++) Crew.Add(CloneCrewDefinition(data.Crew[i]));
             StaffingPlan = CreateDefaultStaffingPlan();
             Mail.AddRange(baseMail);
@@ -710,6 +762,64 @@ namespace ProjectW.MilestonePrototype
             Log("캠페인을 시작했습니다.");
             DeliverWeeklyFieldReport();
             TriggerCriticalEvent();
+        }
+
+        private void EnsurePlanningPipeline()
+        {
+            WorkGroup group = Groups.FirstOrDefault(candidate => candidate.Id == PlanningWorkId);
+            if (group == null)
+            {
+                group = new WorkGroup
+                {
+                    Id = PlanningWorkId,
+                    Name = "사업 기획실",
+                    SoftDeadline = int.MaxValue,
+                    HardDeadline = int.MaxValue,
+                    Required = false,
+                    PredecessorIds = Array.Empty<string>(),
+                    State = WorkState.Available,
+                    Priority = Groups.Count
+                };
+                Groups.Add(group);
+            }
+
+            WorkTask task = Tasks.FirstOrDefault(candidate => candidate.Id == PlanningTaskId);
+            if (task == null)
+            {
+                task = new WorkTask
+                {
+                    Id = PlanningTaskId,
+                    Name = "일거리 탐색·제안서 작성",
+                    Kind = TaskKind.Milestone,
+                    RequiredRole = WorkRole.Management,
+                    RequiredCompetencies = new[] { 5, 1 },
+                    MinimumCompetencies = new[] { 4, 3 },
+                    RequiredWork = Math.Max(1f, balance.PlanningCycleWork),
+                    Required = false,
+                    Deadline = int.MaxValue,
+                    State = TaskState.Available,
+                    GroupId = PlanningWorkId,
+                    Risk = RiskLevel.Low,
+                    Importance = ImportanceLevel.Medium,
+                    Difficulty = 2
+                };
+                Tasks.Add(task);
+            }
+            else
+            {
+                task.RequiredWork = Math.Max(1f, balance.PlanningCycleWork);
+                task.GroupId = PlanningWorkId;
+                task.Required = false;
+                if (task.State == TaskState.Complete || task.State == TaskState.Failed)
+                {
+                    task.Progress = 0f;
+                    task.ContextCostDays = 0f;
+                    task.CompletedDay = 0;
+                    task.State = TaskState.Available;
+                }
+            }
+            if (nextProposalBatchDay <= 0)
+                nextProposalBatchDay = Day + CeilPositive(task.RemainingWork);
         }
 
         public StakeholderRequestDefinition StakeholderDefinition(string requestId)
@@ -1381,6 +1491,7 @@ namespace ProjectW.MilestonePrototype
             }
 
             if (!Crew[crewIndex].Available) return false;
+            if (task.Id == PlanningTaskId && !IsPlanningCapable(crewIndex)) return false;
             if (task.AssignedCharacter == crewIndex && !task.IsParallelAssignment) return true;
 
             WorkTask current = Tasks.FirstOrDefault(candidate =>
@@ -1402,6 +1513,7 @@ namespace ProjectW.MilestonePrototype
         {
             WorkTask task = Tasks.FirstOrDefault(candidate => candidate.Id == taskId);
             if (task == null || task.State != TaskState.Available && task.State != TaskState.Active) return false;
+            if (task.Id == PlanningTaskId) return false;
             if (crewIndex < 0 || crewIndex >= Crew.Count || !Crew[crewIndex].Available) return false;
             if (!Tasks.Any(candidate => IsOngoingAssignment(candidate) &&
                                        candidate.AssignedCharacter == crewIndex && !candidate.IsParallelAssignment))
@@ -1728,16 +1840,17 @@ namespace ProjectW.MilestonePrototype
             ReadyMadeProposal proposal = ReadyMadeProposals.FirstOrDefault(item => item.Id == proposalId);
             if (proposal == null || Day > proposal.ExpiresDay) return false;
             if (!SubmitProposal(proposal.TargetId, proposal.ActionIds, proposal.Pitch)) return false;
-            int batchId = proposal.BatchId;
-            ReadyMadeProposals.RemoveAll(item => item.BatchId == batchId);
+            ReadyMadeProposals.RemoveAll(item => item.Id == proposal.Id);
             Log($"레디메이드 제안 선택: {proposal.Id}");
             return true;
         }
 
-        private void GenerateReadyMadeProposalBatch(DayReport report)
+        private void GenerateReadyMadeProposalBatch(DayReport report, string plannerName)
         {
             int batchId = Day * 1000 + nextReadyProposalId + 1;
-            int count = proposalRandom.Next(3, 5);
+            int minimum = Math.Max(1, balance.PlanningProposalMin);
+            int maximum = Math.Max(minimum, balance.PlanningProposalMax);
+            int count = proposalRandom.Next(minimum, maximum + 1);
             int expiresDay = Day + 7;
             for (int proposalIndex = 0; proposalIndex < count; proposalIndex++)
             {
@@ -1761,28 +1874,27 @@ namespace ProjectW.MilestonePrototype
                     TotalWork = estimate.TotalWork,
                     Risk = estimate.Risk,
                     SoftDurationDays = estimate.SoftDurationDays,
-                    HardDurationDays = estimate.HardDurationDays
+                    HardDurationDays = estimate.HardDurationDays,
+                    PlannerName = plannerName
                 });
             }
-            nextProposalBatchDay = Day + proposalRandom.Next(14, 22);
             Mail.Add(new MailEvent
             {
                 Id = $"ready-proposal-notice-{batchId}",
                 ArrivalDay = Day,
-                From = "PM 기획 지원실",
-                Subject = $"새 제안 후보 {count}건 도착",
-                Body = $"제안서 앱에 바로 제출할 수 있는 후보 {count}건이 들어왔습니다. DAY {expiresDay}까지 하나를 선택할 수 있습니다.",
+                From = plannerName,
+                Subject = $"{plannerName}의 새 제안 후보 {count}건",
+                Body = $"{plannerName}이 일거리 탐색과 제안서 작성을 마쳤습니다. DAY {expiresDay}까지 후보 {count}건 중 하나를 선택할 수 있습니다.",
                 Instruction = "제안서 앱에서 후보를 검토하세요.",
                 Risk = RiskLevel.Low,
                 IsProposal = true
             });
-            report?.Lines.Add($"레디메이드 제안 후보 {count}건 도착 · DAY {expiresDay} 소멸");
+            report?.Lines.Add($"{plannerName}: 제안 후보 {count}건 생산 · DAY {expiresDay} 소멸");
         }
 
-        private void RefreshReadyMadeProposals(DayReport report)
+        private void RefreshReadyMadeProposals()
         {
             ReadyMadeProposals.RemoveAll(item => Day > item.ExpiresDay);
-            if (Day >= nextProposalBatchDay) GenerateReadyMadeProposalBatch(report);
         }
 
         public bool SubmitProposal(string targetId, string[] actionIds, ProposalPitch pitch)
@@ -1814,7 +1926,6 @@ namespace ProjectW.MilestonePrototype
                 SoftPenaltyCredits = balance.RandomWorkSoftPenalty,
                 HardPenaltyCredits = Math.Max(balance.RandomWorkHardPenalty, estimate.CostCredits)
             };
-            string previousTaskId = null;
             for (int taskIndex = 0; taskIndex < actionIds.Length; taskIndex++)
             {
                 RandomTaskAction action = randomTaskWords.Actions.FirstOrDefault(item => item.Id == actionIds[taskIndex]);
@@ -1829,7 +1940,7 @@ namespace ProjectW.MilestonePrototype
                     RequiredCompetencies = MergeCompetencies(target.RequiredCompetencies, action.RequiredCompetencies),
                     RequiredWork = 2 + difficulty * .5f,
                     Required = true,
-                    PrerequisiteId = previousTaskId,
+                    PrerequisiteId = null,
                     Deadline = work.HardDeadline,
                     State = TaskState.Locked,
                     GroupId = work.Id,
@@ -1840,7 +1951,6 @@ namespace ProjectW.MilestonePrototype
                     GeneratedActionId = action.Id
                 };
                 Tasks.Add(task);
-                previousTaskId = task.Id;
             }
             BossPreference preference = (BossPreference)random.Next(0, 3);
             bool approved = (int)pitch == (int)preference;
@@ -2179,6 +2289,7 @@ namespace ProjectW.MilestonePrototype
             ApplyPriorityPreemption(report);
             ApplyLearnedAssignments(report);
             ApplyCompetencyAssignments(report);
+            ApplyAutomaticParallelSupport(report);
             var pausedCrew = new bool[Crew.Count];
             var pausedConditions = new string[Crew.Count];
             for (int crewIndex = 0; crewIndex < Crew.Count; crewIndex++)
@@ -2393,6 +2504,7 @@ namespace ProjectW.MilestonePrototype
         public RiskLevel EffectiveRisk(WorkTask task)
         {
             WorkGroup work = ParentWork(task);
+            if (work?.Id == PlanningWorkId) return task.Risk;
             if (work?.SoftDeadlineMissed == true ||
                 work != null && work.HardDeadline - Day <= 2 && task.State != TaskState.Complete)
                 return RiskLevel.High;
@@ -3197,6 +3309,7 @@ namespace ProjectW.MilestonePrototype
                 ReadyMadeProposals.AddRange(snapshot.ReadyMadeProposals);
             nextProposalBatchDay = snapshot.NextProposalBatchDay;
             nextReadyProposalId = snapshot.NextReadyProposalId;
+            EnsurePlanningPipeline();
             PendingMedicalResults = snapshot.PendingMedicalResults ?? new MedicalResult[0];
             ActiveCriticalEventId = snapshot.ActiveCriticalEventId;
             ActiveCriticalNodeId = snapshot.ActiveCriticalNodeId;
@@ -3258,6 +3371,7 @@ namespace ProjectW.MilestonePrototype
                 if (request == null || !request.PlanConfirmed) return;
             }
             bool stakeholderTask = !string.IsNullOrEmpty(task.StakeholderRequestId);
+            bool planningTask = task.Id == PlanningTaskId;
             CrewMember member = Crew[task.AssignedCharacter];
             if (pausedByCondition)
             {
@@ -3269,13 +3383,16 @@ namespace ProjectW.MilestonePrototype
 
             if (task.StartedDay <= 0) task.StartedDay = Day;
             task.State = TaskState.Active;
-            if (!stakeholderTask) TryTriggerIncidentCheckpoint(task, member, 0, report);
+            if (!stakeholderTask && !planningTask)
+                TryTriggerIncidentCheckpoint(task, member, 0, report);
             bool matched = member.Specialty == task.RequiredRole;
             float baseOutput = member.DailyOutput > 0f ? member.DailyOutput : 1f;
             baseOutput *= task.IsParallelAssignment
                 ? balance.ParallelProgressDays
                 : balance.PrimaryProgressDays;
             baseOutput *= AssignmentEfficiencyMultiplier(member, task);
+            if (planningTask)
+                baseOutput *= PlanningOutputMultiplier(task.AssignedCharacter);
             int lowOutputChance;
             int highOutputChance;
             OutputChances(member.Fatigue, out lowOutputChance, out highOutputChance);
@@ -3334,12 +3451,29 @@ namespace ProjectW.MilestonePrototype
             }
             else if (task.Progress + .001f >= task.EffectiveRequiredWork)
             {
-                CompleteTask(task, member, report);
+                if (planningTask) CompletePlanningCycle(task, member, report);
+                else CompleteTask(task, member, report);
             }
-            if (!stakeholderTask && task.Completion + .001f >= .5f)
+            if (!stakeholderTask && !planningTask && task.Completion + .001f >= .5f)
                 TryTriggerIncidentCheckpoint(task, member, 50, report);
-            if (!stakeholderTask && task.State == TaskState.Complete)
+            if (!stakeholderTask && !planningTask && task.State == TaskState.Complete)
                 TryTriggerIncidentCheckpoint(task, member, 100, report);
+        }
+
+        private void CompletePlanningCycle(WorkTask task, CrewMember planner, DayReport report)
+        {
+            GenerateReadyMadeProposalBatch(report, planner.Name);
+            task.Progress = 0f;
+            task.ContextCostDays = 0f;
+            task.CompletedDay = 0;
+            task.State = TaskState.Active;
+            task.LastWorker = task.AssignedCharacter;
+            task.Records.Clear();
+            AddRecord(task, planner.Name, RecordKind.Output, "제안 후보 묶음 완성 · 다음 탐색 시작");
+            nextProposalBatchDay = Day + CeilPositive(task.RequiredWork /
+                Math.Max(.1f, planner.DailyOutput * PlanningOutputMultiplier(task.AssignedCharacter)));
+            report.Lines.Add($"기획 완료: {planner.Name}이 새 일거리 후보를 만들고 다음 탐색을 시작했습니다.");
+            RefreshStates();
         }
 
         private void CompleteTask(WorkTask task, CrewMember member, DayReport report)
@@ -3538,6 +3672,7 @@ namespace ProjectW.MilestonePrototype
         {
             foreach (WorkGroup group in Groups)
             {
+                if (group.Id == PlanningWorkId) continue;
                 if (group.State == WorkState.Complete || group.State == WorkState.Failed) continue;
                 if (group.AwaitingAcceptance || group.RevealDay > Day) continue;
                 if (Day > group.SoftDeadline && !group.SoftDeadlineMissed)
@@ -3962,12 +4097,49 @@ namespace ProjectW.MilestonePrototype
                 if (task.AssignedCharacter >= 0 || task.ScheduledDay > 0 ||
                     !string.IsNullOrEmpty(task.StakeholderRequestId) ||
                     task.State != TaskState.Available || !AutomaticDependenciesComplete(task)) continue;
+                if (task.Id == PlanningTaskId && !automaticOperationsActive) continue;
                 int bestWorker = SelectStaffingWorker(task, false);
                 if (bestWorker < 0 || !AssignPrimary(task, bestWorker)) continue;
                 float bestMultiplier = CompetencyOutputMultiplier(Crew[bestWorker], task);
                 report.Lines.Add(
                     $"조직 자동 배정: {Crew[bestWorker].Name} → {task.Name} " +
                     $"({StaffingPlan.Style} · {RoleDepthRank(task.RequiredRole, bestWorker) + 1}순위 · ×{bestMultiplier:0.##})");
+            }
+        }
+
+        private void ApplyAutomaticParallelSupport(DayReport report)
+        {
+            if (!automaticOperationsActive) return;
+            foreach (WorkTask task in Tasks)
+            {
+                if (task.AssignedCharacter >= 0 || task.State != TaskState.Available ||
+                    task.Id == PlanningTaskId || !AutomaticDependenciesComplete(task) ||
+                    task.RemainingWork > balance.ParallelMaximumRemainingDays) continue;
+                WorkGroup group = ParentWork(task);
+                if (group?.Id == null || !group.Id.StartsWith("proposal-work-")) continue;
+
+                int bestWorker = -1;
+                float bestScore = float.MinValue;
+                for (int worker = 0; worker < Crew.Count; worker++)
+                {
+                    if (!Crew[worker].Available || !IsStaffingCandidate(task, worker)) continue;
+                    bool hasPrimary = false;
+                    bool hasParallel = false;
+                    foreach (WorkTask assigned in Tasks)
+                    {
+                        if (assigned.AssignedCharacter != worker || !IsOngoingAssignment(assigned)) continue;
+                        if (assigned.IsParallelAssignment) hasParallel = true;
+                        else hasPrimary = true;
+                    }
+                    if (!hasPrimary || hasParallel) continue;
+                    float score = CompetencyOutputMultiplier(Crew[worker], task) * 100f -
+                                  Crew[worker].Fatigue;
+                    if (score <= bestScore) continue;
+                    bestScore = score;
+                    bestWorker = worker;
+                }
+                if (bestWorker < 0 || !AssignParallel(task.Id, bestWorker)) continue;
+                report.Lines.Add($"병렬 지원 배치: {Crew[bestWorker].Name} → {task.Name}");
             }
         }
 
@@ -3999,6 +4171,7 @@ namespace ProjectW.MilestonePrototype
         private bool IsStaffingCandidate(WorkTask task, int worker)
         {
             if (worker < 0 || worker >= Crew.Count || !Crew[worker].Available) return false;
+            if (task.Id == PlanningTaskId && !IsPlanningCapable(worker)) return false;
             CrewOperatingPolicy policy = CrewPolicy(worker);
             bool urgent = ParentWork(task)?.Urgent == true;
             if (policy.Mode == CrewOperatingMode.Recovery) return false;

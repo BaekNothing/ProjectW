@@ -56,16 +56,91 @@ namespace ProjectW.MilestonePrototype.Tests
         {
             var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 29);
 
-            game.ResolveAutomaticDecisions();
+            for (int cycle = 0; cycle < 10 && !game.Groups.Exists(group =>
+                         group.Id != null && group.Id.StartsWith("proposal-work-")); cycle++)
+            {
+                game.ResolveAutomaticDecisions();
+                game.AdvanceDay();
+            }
 
-            Assert.That(game.Groups.Exists(group =>
-                group.Id != null && group.Id.StartsWith("proposal-work-")), Is.True);
+            WorkGroup proposal = game.Groups.Find(group =>
+                group.Id != null && group.Id.StartsWith("proposal-work-"));
+            Assert.That(proposal, Is.Not.Null);
             Assert.That(game.Mail.Exists(mail => mail.IsProposal), Is.True);
             Assert.That(game.NextProposalBatchDay, Is.GreaterThan(game.Day));
+            Assert.That(game.Tasks.FindAll(task => task.GroupId == proposal.Id),
+                Has.All.Matches<WorkTask>(task => string.IsNullOrEmpty(task.PrerequisiteId)));
 
             var restored = new MilestoneSimulation(TaskSystemDataLoader.Load(), 30);
             Assert.That(restored.Restore(game.CreateSnapshot()), Is.True);
             Assert.That(restored.NextProposalBatchDay, Is.EqualTo(game.NextProposalBatchDay));
+        }
+
+        [Test]
+        public void PlannerMustBeCapableAndProducesProposalCandidatesThroughWork()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 37);
+            game.SetCompetencyAutoAssignment(false);
+            WorkTask planning = game.PlanningTask;
+            int incapable = -1;
+            int capable = -1;
+            for (int index = 0; index < game.Crew.Count; index++)
+                if (game.IsPlanningCapable(index)) capable = index;
+                else incapable = index;
+
+            Assert.That(planning, Is.Not.Null);
+            Assert.That(incapable, Is.GreaterThanOrEqualTo(0));
+            Assert.That(capable, Is.GreaterThanOrEqualTo(0));
+            Assert.That(game.Assign(planning.Id, incapable), Is.False);
+            Assert.That(game.Assign(planning.Id, capable), Is.True);
+
+            for (int day = 0; day < 10 && game.ReadyMadeProposals.Count == 0; day++)
+                game.AdvanceDay();
+
+            Assert.That(game.ReadyMadeProposals.Count, Is.InRange(3, 4));
+            Assert.That(game.ReadyMadeProposals,
+                Has.All.Matches<ReadyMadeProposal>(proposal =>
+                    proposal.PlannerName == game.Crew[capable].Name));
+            Assert.That(game.PlanningTask.State, Is.EqualTo(TaskState.Active));
+            Assert.That(game.PlanningTask.Progress, Is.LessThan(game.PlanningTask.RequiredWork));
+        }
+
+        [Test]
+        public void FullAutoAppointsCapablePlannerAndLegacySaveGainsPipeline()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 43);
+            CampaignSnapshot legacy = game.CreateSnapshot();
+            legacy.Tasks = Array.FindAll(legacy.Tasks, task =>
+                task.Id != MilestoneSimulation.PlanningTaskId);
+            legacy.Groups = Array.FindAll(legacy.Groups, group =>
+                group.Id != MilestoneSimulation.PlanningWorkId);
+
+            var restored = new MilestoneSimulation(TaskSystemDataLoader.Load(), 44);
+            Assert.That(restored.Restore(legacy), Is.True);
+            Assert.That(restored.PlanningTask, Is.Not.Null);
+
+            restored.ResolveAutomaticDecisions();
+            restored.AdvanceDay();
+
+            Assert.That(restored.ActivePlanner, Is.Not.Null);
+            Assert.That(restored.IsPlanningCapable(
+                restored.PlanningTask.AssignedCharacter), Is.True);
+            Assert.That(restored.PlanningTask.Progress, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void FullAutoUsesSupportSlotsWhenGeneratedPipelineOutgrowsPrimaryCapacity()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 53);
+
+            for (int day = 0; day < 60 && !game.IsLost &&
+                 !game.SystemLog.Exists(line => line.Contains("병렬 지원 배치")); day++)
+            {
+                game.ResolveAutomaticDecisions();
+                game.AdvanceDay();
+            }
+
+            Assert.That(game.SystemLog.Exists(line => line.Contains("병렬 지원 배치")), Is.True);
         }
 
         [Test]
@@ -1507,12 +1582,12 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
-        public void ProposalSystemDoesNotGenerateCandidatesOrMail()
+        public void UnstaffedPlanningPipelineDoesNotGenerateCandidatesOrMail()
         {
             var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 24);
 
             Assert.That(game.ReadyMadeProposals, Is.Empty);
-            Assert.That(game.NextProposalBatchDay, Is.Zero);
+            Assert.That(game.NextProposalBatchDay, Is.GreaterThan(game.Day));
             Assert.That(game.Mail.Exists(mail => mail.IsProposal), Is.False);
             for (int day = 0; day < 30; day++) game.AdvanceDay();
             Assert.That(game.ReadyMadeProposals, Is.Empty);

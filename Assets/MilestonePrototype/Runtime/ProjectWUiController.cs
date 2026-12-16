@@ -79,6 +79,7 @@ namespace ProjectW.MilestonePrototype
             darkTheme = PlayerPrefs.GetInt(UiThemeKey, 0) == 1;
             reduceMotion = PlayerPrefs.GetInt(ReduceMotionKey, 0) == 1;
             automationEnabled = PlayerPrefs.GetInt(AutomationKey, 1) == 1;
+            game.SetAutomaticOperations(automationEnabled);
             simulationSpeed = 1;
             lastAutomationUpdateAt = Time.unscaledTime;
             BuildDocument();
@@ -197,6 +198,7 @@ namespace ProjectW.MilestonePrototype
             lastAutomationUpdateAt = Time.unscaledTime;
             PlayerPrefs.SetInt(AutomationKey, automationEnabled ? 1 : 0);
             PlayerPrefs.Save();
+            game.SetAutomaticOperations(automationEnabled);
             if (automationEnabled) game.ResolveAutomaticDecisions();
             RefreshSimulationControls();
             RefreshChrome();
@@ -474,6 +476,13 @@ namespace ProjectW.MilestonePrototype
             grid.Add(Metric($"D{game.NextPayrollDay:00} 지급", dashboard.ForecastCost.ToString(), "PAYROLL COST"));
             grid.Add(Metric("가동 / 전체 인원", $"{dashboard.ActiveCrew} / {dashboard.TotalCrew}", "WORKFORCE"));
             grid.Add(Metric("예상 손익", Signed(dashboard.ForecastProfit), "FORECAST"));
+            WorkTask planning = game.PlanningTask;
+            CrewMember planner = game.ActivePlanner;
+            grid.Add(Metric("일거리 생산",
+                planning == null ? "0%" : $"{planning.Completion * 100f:0}%",
+                planner == null
+                    ? "기획 담당 필요"
+                    : $"{planner.Name} · 후보 {game.ReadyMadeProposals.Count}건"));
             pageContent.Add(grid);
 
             var panels = Box("card-grid");
@@ -1877,6 +1886,7 @@ namespace ProjectW.MilestonePrototype
             crew.InjuryDays > 0 || crew.Fatigue >= 80 ? "error" : crew.Fatigue >= 55 ? "warning" : "success";
 
         private static string DeadlineIntent(WorkGroup work) =>
+            work.Id == MilestoneSimulation.PlanningWorkId ? "accent" :
             work.State == WorkState.Failed ? "error" : work.SoftDeadlineMissed ? "warning" : "neutral";
 
         private static string StateLabel(TaskState state)

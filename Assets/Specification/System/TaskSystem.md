@@ -2,11 +2,12 @@
 
 ## Document Control
 
-- Version: 8.6
+- Version: 8.7
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Shorten the real-time day and pause automatic time while blocking popups are open.
+- Rationale: Make proposal generation the output of a staffed planning Task and release accepted
+  proposal Tasks for parallel execution.
 - Idea references: `IDEA.md` items 1, 2, 4, and 8
 
 ## Scope
@@ -771,8 +772,11 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
 - With FULL AUTO enabled, a newly arrived Stakeholder Request is opened, planned, staffed, and
   submitted without input. A rejected plan is revised/resubmitted, and accepted work enters the
   normal execution queue.
-- FULL AUTO periodically creates proposal candidates, submits the strongest affordable candidate,
-  answers revision requests, pays approved investment costs, and dispatches the resulting Tasks.
+- The dashboard shows the active planner, current planning-cycle progress, and ready candidate
+  count. The same repeating planning Task is visible in the schedule as a permanent internal Work.
+- FULL AUTO creates proposal candidates only through completed planning labor, submits the strongest
+  affordable candidate, answers revisions, pays approved costs, and dispatches all independent
+  execution Tasks in parallel when workers are available.
 - FULL AUTO adjusts crew recovery modes and Work urgency/all-out flags from fatigue and deadline
   pressure before each simulated day. AUTO OFF preserves all existing manual controls.
 
@@ -837,8 +841,9 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
 - Reveal-day and mail-acceptance gates also block manual, learned, scheduled, and competency
   automatic assignment.
 - The final operation is invisible and unassignable through day 59, then becomes visible on day 60.
-- FULL AUTO generates ready-made proposal candidates and submits at most one candidate per authored
-  batch. Manual proposal presentation remains outside the current desktop navigation.
+- The permanent internal Work `사업 기획실` owns the repeating `일거리 탐색·제안서 작성` Task.
+  Proposal candidates are never created by a background timer: a capable assigned planner must
+  complete its externally balanced workload before each batch exists.
 - Generated side-mission hard-deadline failure deducts resources without setting campaign loss.
 - Task completion retains the completing assignee while leaving that worker free for new work.
 - Separately, the boss may initiate an inbound Work request. It opens an immediate decision popup
@@ -847,11 +852,24 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
 
 ## Boss Requests and Automatic Proposals
 
-- FULL AUTO periodically generates a data-driven ready-made proposal batch, chooses the strongest
-  affordable risk-adjusted return, and submits it. Candidate/batch state survives save and restore.
+- Planning eligibility requires Management specialty, command/diplomacy competency `5+`, or the
+  `일정 조율`/`신뢰 형성` perk. The planning Task is primary-only. `일정 조율` multiplies planning
+  output by the externally configured `PlanningPerkOutputMultiplier`, default `1.25`.
+- A planning cycle requires `PlanningCycleWork`, default `3` person-days. Completion creates
+  `PlanningProposalMin..PlanningProposalMax`, default `3..4`, candidate proposals attributed to
+  the completing planner, resets the same Task to zero, and immediately begins the next cycle.
+- FULL AUTO appoints an eligible free planner and repeatedly submits the strongest affordable
+  risk-adjusted candidates after a batch is produced, up to the normal pending-proposal cap. AUTO
+  OFF never appoints a new planner, but a
+  planner already assigned by the player continues producing work on manually advanced days.
+- Candidate, planner attribution, repeating-Task progress, and forecast state survive save/restore.
+  Legacy saves receive the internal planning Work and Task without losing existing state.
 - Submitted proposals retain the existing boss review, revision mail, investment cost, deadlines,
-  reward, and Work/Task execution rules. AUTO OFF does not generate or submit candidates, and the
-  current desktop does not expose a separate manual Proposal application.
+  reward, and Work/Task execution rules. The generated execution Tasks have no artificial serial
+  dependency, so every ready Task may be staffed across different crew members on the same day.
+- If all primary slots are occupied, FULL AUTO may place one eligible generated-proposal Task with
+  at most `ParallelMaximumRemainingDays` work into each worker's support slot. The default threshold
+  is `3` days; normal parallel fatigue and dissatisfaction costs still apply.
 - Generated side missions remain optional Works created only through structured inbound boss
   requests and use the same Work/Task deadline, assignment, competency, progress, reward, and
   penalty rules as authored missions.

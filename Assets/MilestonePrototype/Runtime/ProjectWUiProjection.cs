@@ -83,6 +83,7 @@ namespace ProjectW.MilestonePrototype
         public static string WorkDeadlineLabel(WorkGroup work, int today)
         {
             if (work == null) return string.Empty;
+            if (work.Id == MilestoneSimulation.PlanningWorkId) return "상시";
             int remaining = work.HardDeadline - today;
             return remaining >= 0 ? $"D-{remaining}" : $"D+{-remaining}";
         }
@@ -101,8 +102,16 @@ namespace ProjectW.MilestonePrototype
             foreach (WorkTask task in game.Tasks)
             {
                 WorkGroup group = game.Groups.FirstOrDefault(item => item.Id == task.GroupId);
+                bool planningTask = task.Id == MilestoneSimulation.PlanningTaskId;
                 if (group == null || !game.IsWorkVisible(group) || task.State == TaskState.Failed ||
-                    !task.Required) continue;
+                    !task.Required && !planningTask) continue;
+
+                if (planningTask)
+                {
+                    if (task.AssignedCharacter >= 0 && task.AssignedCharacter < activeCrew.Length)
+                        activeCrew[task.AssignedCharacter] = true;
+                    continue;
+                }
 
                 requiredWork += Math.Max(0f, task.EffectiveRequiredWork);
                 completedWork += Math.Min(Math.Max(0f, task.Progress),
