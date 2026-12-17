@@ -36,6 +36,8 @@ namespace ProjectW.MilestonePrototype
         private Button nextDayButton;
         private Button skipEventButton;
         private Button planNavigationButton;
+        private Button historyNavigationButton;
+        private Button proposalNavigationButton;
         private Button notificationButton;
         private Button automationButton;
         private VisualElement nextDayProgressTrack;
@@ -147,11 +149,14 @@ namespace ProjectW.MilestonePrototype
 
             foreach (Button button in root.Query<Button>(className: "nav-button").ToList())
             {
-                if (button == planNavigationButton) continue;
+                if (button == planNavigationButton || button == historyNavigationButton ||
+                    button == proposalNavigationButton) continue;
                 string destination = button.name.Replace("nav-", string.Empty);
                 button.clicked += () => Navigate(destination);
             }
             planNavigationButton.clicked += () => Navigate("plan");
+            historyNavigationButton.clicked += () => Navigate("history");
+            proposalNavigationButton.clicked += () => Navigate("proposals");
         }
 
         private void BuildSimulationControls(VisualElement commandBar)
@@ -228,13 +233,19 @@ namespace ProjectW.MilestonePrototype
             VisualElement note = sidebar.Q<VisualElement>(className: "sidebar-note");
             planNavigationButton = new Button { text = "계획" };
             planNavigationButton.AddToClassList("nav-button");
+            historyNavigationButton = new Button { text = "작업 기록" };
+            historyNavigationButton.AddToClassList("nav-button");
+            proposalNavigationButton = new Button { text = "업무제안" };
+            proposalNavigationButton.AddToClassList("nav-button");
 
             sidebar.Clear();
             if (label != null) sidebar.Add(label);
             sidebar.Add(overview);
             sidebar.Add(schedule);
             sidebar.Add(crew);
+            sidebar.Add(historyNavigationButton);
             sidebar.Add(mail);
+            sidebar.Add(proposalNavigationButton);
             sidebar.Add(planNavigationButton);
             sidebar.Add(codex);
             if (spacer != null) sidebar.Add(spacer);
@@ -338,7 +349,8 @@ namespace ProjectW.MilestonePrototype
             {
                 if (mail.ArrivalDay > game.Day || knownMailIds.Contains(mail.Id)) continue;
                 knownMailIds.Add(mail.Id);
-                notifications.Add("메일", mail.Subject, mail.Body, game.Day, now);
+                notifications.Add(mail.IsProposal ? "업무제안" : "메일",
+                    mail.Subject, mail.Body, game.Day, now);
             }
 
             int firstNewLog = 0;
@@ -403,14 +415,19 @@ namespace ProjectW.MilestonePrototype
             activePage = page;
             foreach (Button button in root.Query<Button>(className: "nav-button").ToList())
                 button.EnableInClassList("is-selected",
-                    button == planNavigationButton ? page == "plan" : button.name == "nav-" + page);
+                    button == planNavigationButton ? page == "plan" :
+                    button == historyNavigationButton ? page == "history" :
+                    button == proposalNavigationButton ? page == "proposals" :
+                    button.name == "nav-" + page);
 
             pageContent.Clear();
             switch (page)
             {
                 case "overview": BuildOverview(); break;
                 case "crew": BuildCrew(); break;
+                case "history": BuildHistory(); break;
                 case "mail": BuildMail(); break;
+                case "proposals": BuildProposals(); break;
                 case "plan": BuildPlan(); break;
                 case "codex": BuildCodex(); break;
                 case "settings": BuildSettings(); break;
@@ -708,6 +725,9 @@ namespace ProjectW.MilestonePrototype
                 rest.clicked += () => { game.Rest(crewIndex); SaveAndRefresh("crew"); };
                 actions.Add(mode);
                 actions.Add(rest);
+                Button history = ActionButton("업무기록 · 업적", "secondary");
+                history.clicked += () => ShowCrewHistory(crewIndex);
+                actions.Add(history);
                 card.Add(actions);
                 grid.Add(card);
             }
@@ -719,6 +739,235 @@ namespace ProjectW.MilestonePrototype
             CrewOperatingMode current = game.CrewPolicy(crewIndex).Mode;
             game.SetCrewOperatingMode(crewIndex,
                 (CrewOperatingMode)(((int)current + 1) % Enum.GetValues(typeof(CrewOperatingMode)).Length));
+        }
+
+        private void BuildHistory()
+        {
+            SetPageHeader("WORK LEDGER", "작업 기록");
+            var summary = Box("metric-grid");
+            summary.Add(Metric("진행 중", game.Groups.Count(group =>
+                group.Id != MilestoneSimulation.PlanningWorkId && group.State == WorkState.InProgress).ToString(), "ACTIVE"));
+            summary.Add(Metric("완료", game.Groups.Count(group =>
+                group.Id != MilestoneSimulation.PlanningWorkId && group.State == WorkState.Complete).ToString(), "DONE"));
+            summary.Add(Metric("실패", game.Groups.Count(group =>
+                group.Id != MilestoneSimulation.PlanningWorkId && group.State == WorkState.Failed).ToString(), "FAILED"));
+            summary.Add(Metric("기록 이벤트", game.Tasks.Sum(task => task.Records?.Count ?? 0).ToString(), "EVENTS"));
+            pageContent.Add(summary);
+
+            int visible = 0;
+            foreach (WorkGroup work in game.Groups
+                         .Where(group => group.Id != MilestoneSimulation.PlanningWorkId)
+                         .OrderByDescending(group => MilestoneRules.WorkHistoryLatestDay(
+                             group, WorkTasks(group.Id), game.Day)))
+            {
+                List<WorkTask> tasks = WorkTasks(work.Id);
+                if (!MilestoneRules.HasWorkHistory(work, tasks)) continue;
+                visible++;
+                pageContent.Add(BuildWorkHistoryCard(work, tasks));
+            }
+            if (visible == 0) pageContent.Add(Empty("아직 시작된 작업 기록이 없습니다."));
+        }
+
+        private VisualElement BuildWorkHistoryCard(WorkGroup work, List<WorkTask> tasks)
+        {
+            int startDay = MilestoneRules.WorkHistoryStartDay(tasks);
+            int endDay = MilestoneRules.WorkHistoryEndDay(work, tasks, game.Day);
+            float required = tasks.Where(task => task.Required).Sum(task => task.EffectiveRequiredWork);
+            float output = tasks.Where(task => task.Required).Sum(task => Math.Min(task.Progress, task.EffectiveRequiredWork));
+            int completedTasks = tasks.Count(task => task.State == TaskState.Complete);
+            var card = Section(work.Name, WorkHistoryEvaluation(work, endDay));
+            card.Add(Badge(WorkStateLabel(work.State), work.State == WorkState.Complete ? "success" :
+                work.State == WorkState.Failed ? "error" : "accent"));
+            if (work.RewardClaimed) card.Add(Badge($"보상 +{work.RewardCredits}", "success"));
+            var metrics = Box("metric-grid");
+            metrics.Add(Metric("진척", required <= 0f ? "0%" : $"{output / required * 100f:0}%",
+                $"{output:0.#}/{required:0.#}인일 · 작업 {completedTasks}/{tasks.Count}"));
+            metrics.Add(Metric("기간", startDay > 0 ? $"D{startDay:00}–D{endDay:00}" : "미시작",
+                $"{MilestoneRules.WorkHistoryElapsedDays(work, tasks, game.Day)}일"));
+            metrics.Add(Metric("시작", WorkStarter(tasks), "STARTED BY"));
+            metrics.Add(Metric("마무리", WorkCloser(tasks, work), "CLOSED BY"));
+            card.Add(metrics);
+
+            var participants = Box("summary-row");
+            participants.Add(Text("참여자 · 기여도", "summary-title"));
+            float totalContribution = TotalRecordedOutput(tasks);
+            int participantCount = 0;
+            for (int crewIndex = 0; crewIndex < game.Crew.Count; crewIndex++)
+            {
+                float contribution = CrewRecordedOutput(tasks, crewIndex);
+                int touched = CrewTouchedTaskCount(tasks, crewIndex);
+                if (contribution <= 0f && touched == 0) continue;
+                participantCount++;
+                float share = totalContribution <= 0f ? 0f : contribution / totalContribution * 100f;
+                participants.Add(Text($"{game.Crew[crewIndex].Name}  {share:0}% · {contribution:0.#}인일 · {touched}개 작업",
+                    "body"));
+                participants.Add(Progress(string.Empty, (int)Math.Min(100f, share)));
+            }
+            if (participantCount == 0)
+                participants.Add(Text(MilestoneRules.WorkHistoryParticipants(tasks, game.Crew), "muted"));
+            card.Add(participants);
+
+            var timeline = Box("summary-row");
+            timeline.Add(Text("최근 작업 이력", "summary-title"));
+            int added = 0;
+            for (int day = endDay; day >= Math.Max(startDay, endDay - 30) && added < 12; day--)
+                foreach (WorkTask task in tasks)
+                {
+                    if (task.Records == null) continue;
+                    foreach (TaskRecord record in task.Records)
+                    {
+                        if (record == null || record.Day != day) continue;
+                        timeline.Add(Text($"D{record.Day:00} · {record.Actor} · {task.Name} · {record.Text}",
+                            record.Kind == RecordKind.Issue ? "warning-text" : "muted"));
+                        added++;
+                        if (added >= 12) break;
+                    }
+                    if (added >= 12) break;
+                }
+            if (added == 0) timeline.Add(Text("세부 이벤트가 아직 없습니다.", "muted"));
+            card.Add(timeline);
+            return card;
+        }
+
+        private void ShowCrewHistory(int crewIndex)
+        {
+            if (crewIndex < 0 || crewIndex >= game.Crew.Count) return;
+            CrewMember crew = game.Crew[crewIndex];
+            int tasks = 0;
+            int completions = 0;
+            int successes = 0;
+            int greatSuccesses = 0;
+            int failures = 0;
+            int parallelDays = 0;
+            float output = 0f;
+            foreach (WorkTask task in game.Tasks)
+            {
+                bool touched = false;
+                if (task.Records != null)
+                    foreach (TaskRecord record in task.Records)
+                    {
+                        if (!RecordBelongsToCrew(record, crewIndex)) continue;
+                        touched = true;
+                        output += record.Output;
+                        if (record.Outcome == TaskOutcome.GreatSuccess) greatSuccesses++;
+                        else if (record.Outcome == TaskOutcome.Success) successes++;
+                        else if (record.Outcome == TaskOutcome.Failure) failures++;
+                        if (record.Parallel && record.Output > 0f) parallelDays++;
+                        if (record.Text == "작업 완료") completions++;
+                    }
+                if (touched) tasks++;
+            }
+
+            modalHost.Clear();
+            var overlay = Box("modal-overlay");
+            var dialog = Section(crew.Name + " · 업무기록", $"{crew.Specialty} · {crew.Personality}");
+            var metrics = Box("metric-grid");
+            metrics.Add(Metric("누적 기여", $"{output:0.#}인일", "OUTPUT"));
+            metrics.Add(Metric("참여 작업", tasks.ToString(), "TASKS"));
+            metrics.Add(Metric("마무리", completions.ToString(), "CLOSED"));
+            metrics.Add(Metric("성과", $"대성공 {greatSuccesses} · 성공 {successes}", $"실패 {failures}"));
+            dialog.Add(metrics);
+
+            var achievements = Box("summary-row");
+            achievements.Add(Text("업적", "summary-title"));
+            int achievementCount = 0;
+            if (completions > 0) { achievements.Add(Badge("첫 완수", "success")); achievementCount++; }
+            if (completions >= 5) { achievements.Add(Badge("마감 해결사", "success")); achievementCount++; }
+            if (greatSuccesses >= 3) { achievements.Add(Badge("대성공 제조기", "accent")); achievementCount++; }
+            if (parallelDays >= 3) { achievements.Add(Badge("멀티태스커", "accent")); achievementCount++; }
+            if (output >= 20f) { achievements.Add(Badge("핵심 기여자", "accent")); achievementCount++; }
+            if (CrewWorkedOnPlanning(crewIndex)) { achievements.Add(Badge("일거리 개척자", "success")); achievementCount++; }
+            if (achievementCount == 0) achievements.Add(Text("첫 업적을 향해 업무 중입니다.", "muted"));
+            dialog.Add(achievements);
+
+            var ledger = Box("summary-row");
+            ledger.Add(Text("최근 업무", "summary-title"));
+            int added = 0;
+            for (int taskIndex = game.Tasks.Count - 1; taskIndex >= 0 && added < 12; taskIndex--)
+            {
+                WorkTask task = game.Tasks[taskIndex];
+                if (task.Records == null) continue;
+                for (int recordIndex = task.Records.Count - 1; recordIndex >= 0 && added < 12; recordIndex--)
+                {
+                    TaskRecord record = task.Records[recordIndex];
+                    if (!RecordBelongsToCrew(record, crewIndex)) continue;
+                    ledger.Add(Text($"D{record.Day:00} · {task.Name} · {record.Text}",
+                        record.Kind == RecordKind.Issue ? "warning-text" : "muted"));
+                    added++;
+                }
+            }
+            if (added == 0) ledger.Add(Text("아직 작업 기록이 없습니다.", "muted"));
+            dialog.Add(ledger);
+            Button close = ActionButton("닫기", "secondary");
+            close.clicked += () => modalHost.Clear();
+            dialog.Add(close);
+            ShowModal(overlay, dialog);
+        }
+
+        private void BuildProposals()
+        {
+            SetPageHeader("PROPOSAL DESK", "업무제안");
+            var candidates = Section("자동 생성 제안", "기획 담당자가 탐색하고 작성한 새 일거리 후보입니다.");
+            foreach (ReadyMadeProposal proposal in game.ReadyMadeProposals.OrderBy(item => item.ExpiresDay))
+            {
+                var row = Box("mail-row");
+                row.Add(Badge($"D{proposal.ExpiresDay:00}까지", proposal.ExpiresDay <= game.Day + 1 ? "warning" : "accent"));
+                var copy = Box("mail-copy");
+                copy.Add(Text(ProposalTitle(proposal), "summary-title"));
+                copy.Add(Text($"기획 {proposal.PlannerName} · {proposal.TotalWork:0.#}인일 · 비용 {proposal.CostCredits} · 수익 {proposal.RewardCredits} · {proposal.Risk}", "muted"));
+                Button submit = ActionButton("제안서 제출", "primary");
+                string proposalId = proposal.Id;
+                submit.SetEnabled(game.Resources >= proposal.CostCredits);
+                submit.clicked += () =>
+                {
+                    game.SubmitReadyMadeProposal(proposalId);
+                    SaveAndRefresh("proposals");
+                };
+                copy.Add(submit);
+                row.Add(copy);
+                candidates.Add(row);
+            }
+            if (game.ReadyMadeProposals.Count == 0)
+                candidates.Add(Empty("기획 담당자가 다음 후보 묶음을 만들고 있습니다."));
+            pageContent.Add(candidates);
+
+            var lifecycle = Section("제안 처리 이력", "후보 생성, 보완 요청, 승인 결과를 메일과 분리해 관리합니다.");
+            int count = 0;
+            foreach (MailEvent mail in game.Mail.Where(game.IsProposalVisible)
+                         .OrderBy(item => item.Read).ThenByDescending(item => item.ArrivalDay))
+            {
+                count++;
+                var row = Box("mail-row");
+                row.Add(Badge(ProposalStageLabel(mail), mail.ProposalStage == ProposalStage.Accepted ? "success" :
+                    mail.ProposalStage == ProposalStage.Question ? "warning" : "neutral"));
+                var copy = Box("mail-copy");
+                copy.Add(Text(mail.Subject, "summary-title"));
+                copy.Add(Text($"D{mail.ArrivalDay:00} · {mail.From} · {mail.Body}", "muted"));
+                if (mail.ProposalStage == ProposalStage.Question && !mail.Resolved)
+                {
+                    var actions = Box("button-row");
+                    AddProposalResponse(actions, mail.Id, ProposalPitch.Stability, "안정성 보완");
+                    AddProposalResponse(actions, mail.Id, ProposalPitch.Growth, "성장성 보완");
+                    AddProposalResponse(actions, mail.Id, ProposalPitch.Efficiency, "효율성 보완");
+                    AddProposalResponse(actions, mail.Id, ProposalPitch.Decline, "보류");
+                    copy.Add(actions);
+                }
+                row.Add(copy);
+                lifecycle.Add(row);
+            }
+            if (count == 0) lifecycle.Add(Empty("아직 제안 처리 이력이 없습니다."));
+            pageContent.Add(lifecycle);
+        }
+
+        private void AddProposalResponse(VisualElement host, string mailId, ProposalPitch pitch, string label)
+        {
+            Button action = ActionButton(label, pitch == ProposalPitch.Decline ? "secondary" : "primary");
+            action.clicked += () =>
+            {
+                game.RespondToProposal(mailId, pitch);
+                SaveAndRefresh("proposals");
+            };
+            host.Add(action);
         }
 
         private void BuildMail()
@@ -743,9 +992,11 @@ namespace ProjectW.MilestonePrototype
             }
 
             var list = Section("수신함", "메일에서는 요청·제약사항·기한을 확인합니다. 실행 설계는 계획하기에서 시작합니다.");
-            foreach (MailEvent mail in game.Mail.Where(item => item.ArrivalDay <= game.Day)
+            int visibleMailCount = 0;
+            foreach (MailEvent mail in game.Mail.Where(game.IsMailVisibleInInbox)
                          .OrderBy(item => item.Read).ThenByDescending(item => item.ArrivalDay))
             {
+                visibleMailCount++;
                 var row = Box("mail-row");
                 row.Add(Badge(mail.Resolved ? "완료" : mail.IsCritical ? "중요" : mail.Read ? "읽음" : "NEW",
                     mail.IsCritical && !mail.Resolved ? "error" : mail.Read ? "neutral" : "accent"));
@@ -771,7 +1022,7 @@ namespace ProjectW.MilestonePrototype
                 row.Add(copy);
                 list.Add(row);
             }
-            if (game.Mail.Count == 0) list.Add(Empty("도착한 메일이 없습니다."));
+            if (visibleMailCount == 0) list.Add(Empty("도착한 메일이 없습니다."));
             pageContent.Add(list);
         }
 
@@ -1880,6 +2131,140 @@ namespace ProjectW.MilestonePrototype
             button.AddToClassList("ds-button");
             button.AddToClassList("button-" + variant);
             return button;
+        }
+
+        private List<WorkTask> WorkTasks(string workId) =>
+            game.Tasks.Where(task => task.GroupId == workId).ToList();
+
+        private bool RecordBelongsToCrew(TaskRecord record, int crewIndex)
+        {
+            if (record == null || crewIndex < 0 || crewIndex >= game.Crew.Count) return false;
+            return record.CrewIndex == crewIndex ||
+                   (record.CrewIndex < 0 && record.Actor == game.Crew[crewIndex].Name);
+        }
+
+        private float CrewRecordedOutput(List<WorkTask> tasks, int crewIndex)
+        {
+            float total = 0f;
+            foreach (WorkTask task in tasks)
+                if (task.Records != null)
+                    foreach (TaskRecord record in task.Records)
+                        if (RecordBelongsToCrew(record, crewIndex)) total += record.Output;
+            return total;
+        }
+
+        private float TotalRecordedOutput(List<WorkTask> tasks)
+        {
+            float total = 0f;
+            foreach (WorkTask task in tasks)
+                if (task.Records != null)
+                    foreach (TaskRecord record in task.Records)
+                        if (record != null && record.Output > 0f) total += record.Output;
+            return total;
+        }
+
+        private int CrewTouchedTaskCount(List<WorkTask> tasks, int crewIndex)
+        {
+            int count = 0;
+            foreach (WorkTask task in tasks)
+            {
+                bool touched = false;
+                if (task.Records != null)
+                    foreach (TaskRecord record in task.Records)
+                        if (RecordBelongsToCrew(record, crewIndex)) { touched = true; break; }
+                if (touched) count++;
+            }
+            return count;
+        }
+
+        private string WorkStarter(List<WorkTask> tasks)
+        {
+            int earliest = int.MaxValue;
+            string actor = "기록 없음";
+            foreach (WorkTask task in tasks)
+                if (task.Records != null)
+                    foreach (TaskRecord record in task.Records)
+                        if (record != null && record.Day > 0 && record.Actor != "SYSTEM" &&
+                            record.Day < earliest)
+                        {
+                            earliest = record.Day;
+                            actor = record.Actor;
+                        }
+            return actor;
+        }
+
+        private string WorkCloser(List<WorkTask> tasks, WorkGroup work)
+        {
+            if (work.State == WorkState.Failed) return "마감 실패";
+            int latest = 0;
+            string actor = work.State == WorkState.Complete ? "SYSTEM" : "진행 중";
+            foreach (WorkTask task in tasks)
+                if (task.CompletedDay >= latest && task.CompletedDay > 0 &&
+                    task.LastWorker >= 0 && task.LastWorker < game.Crew.Count)
+                {
+                    latest = task.CompletedDay;
+                    actor = game.Crew[task.LastWorker].Name;
+                }
+            return actor;
+        }
+
+        private static string WorkHistoryEvaluation(WorkGroup work, int endDay)
+        {
+            if (work.State == WorkState.Failed) return "하드 마감 초과 · 미완료 종료";
+            if (work.State != WorkState.Complete) return "진행 중 · 결과 평가 대기";
+            if (endDay <= work.SoftDeadline) return "소프트 마감 내 완료 · 우수";
+            if (endDay <= work.HardDeadline) return "하드 마감 내 완료 · 보통";
+            return "마감 후 완료 · 지연";
+        }
+
+        private bool CrewWorkedOnPlanning(int crewIndex)
+        {
+            foreach (WorkTask task in game.Tasks)
+            {
+                if (task.GroupId != MilestoneSimulation.PlanningWorkId || task.Records == null) continue;
+                foreach (TaskRecord record in task.Records)
+                    if (RecordBelongsToCrew(record, crewIndex)) return true;
+            }
+            return false;
+        }
+
+        private string ProposalTitle(ReadyMadeProposal proposal)
+        {
+            RandomTaskTarget target = game.ProposalTargets.FirstOrDefault(item => item.Id == proposal.TargetId);
+            string title = target?.Text ?? proposal.TargetId;
+            var actions = new List<string>();
+            if (proposal.ActionIds != null)
+                foreach (string actionId in proposal.ActionIds)
+                {
+                    RandomTaskAction action = game.ProposalActions.FirstOrDefault(item => item.Id == actionId);
+                    if (action != null) actions.Add(action.Text);
+                }
+            return actions.Count == 0 ? title : title + " · " + string.Join(", ", actions);
+        }
+
+        private static string ProposalStageLabel(MailEvent mail)
+        {
+            if (mail.Resolved && mail.ProposalStage == ProposalStage.Declined) return "보류";
+            switch (mail.ProposalStage)
+            {
+                case ProposalStage.Accepted: return "승인";
+                case ProposalStage.Question: return mail.Resolved ? "보완 제출" : "보완 요청";
+                case ProposalStage.Declined: return "거절";
+                case ProposalStage.Draft: return "작성 중";
+                default: return mail.Read ? "확인" : "NEW";
+            }
+        }
+
+        private static string WorkStateLabel(WorkState state)
+        {
+            switch (state)
+            {
+                case WorkState.InProgress: return "진행 중";
+                case WorkState.Complete: return "완료";
+                case WorkState.Failed: return "실패";
+                case WorkState.Locked: return "잠김";
+                default: return "대기";
+            }
         }
 
         private static string ConditionIntent(CrewMember crew) =>

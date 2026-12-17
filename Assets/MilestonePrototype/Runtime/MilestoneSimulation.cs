@@ -1719,9 +1719,15 @@ namespace ProjectW.MilestonePrototype
             mail.DeadlineDelta != 0 && !mail.IsCritical && !mail.IsProposal &&
             !mail.ActivatesWork && !mail.IsBossRequest && !mail.IsWeeklyFieldReport;
 
-        public bool IsMailVisibleInInbox(MailEvent mail) => mail != null && mail.ArrivalDay <= Day;
+        public bool IsMailVisibleInInbox(MailEvent mail) =>
+            mail != null && mail.ArrivalDay <= Day && !mail.IsProposal;
+
+        public bool IsProposalVisible(MailEvent mail) =>
+            mail != null && mail.ArrivalDay <= Day && mail.IsProposal;
 
         public int UnreadMailCount() => Mail.Count(mail => IsMailVisibleInInbox(mail) && !mail.Read);
+
+        public int UnreadProposalCount() => Mail.Count(mail => IsProposalVisible(mail) && !mail.Read);
 
         public bool DecideWeeklyFieldItem(string reportId, string sourceMailId, bool approve)
         {
@@ -3435,7 +3441,8 @@ namespace ProjectW.MilestonePrototype
             string outcomeName = OutcomeName(outcome);
             report.Lines.Add($"{member.Name}: {task.Name} {outcomeName} +{progress:0.#}일 " +
                              $"(피로 +{fatigue} / 불만 +{dissatisfaction})");
-            AddRecord(task, member.Name, RecordKind.Output, $"{outcomeName} · +{progress:0.#}일 진행");
+            AddRecord(task, member.Name, RecordKind.Output, $"{outcomeName} · +{progress:0.#}일 진행",
+                task.AssignedCharacter, progress, outcome, task.IsParallelAssignment);
 
             int accidentChance = member.Fatigue >= 80
                 ? balance.HighFatigueAccidentChance
@@ -3447,7 +3454,8 @@ namespace ProjectW.MilestonePrototype
                 task.Progress = Math.Max(0f, task.Progress - .5f);
                 report.Lines.Add(
                     $"사고: {member.Name}가 {member.InjuryDays}일 부상, 담당 유지 · 작업 일부 손실.");
-                AddRecord(task, member.Name, RecordKind.Issue, $"{member.InjuryDays}일 부상");
+                AddRecord(task, member.Name, RecordKind.Issue, $"{member.InjuryDays}일 부상",
+                    task.AssignedCharacter);
             }
             else if (task.Progress + .001f >= task.EffectiveRequiredWork)
             {
@@ -3469,7 +3477,8 @@ namespace ProjectW.MilestonePrototype
             task.State = TaskState.Active;
             task.LastWorker = task.AssignedCharacter;
             task.Records.Clear();
-            AddRecord(task, planner.Name, RecordKind.Output, "제안 후보 묶음 완성 · 다음 탐색 시작");
+            AddRecord(task, planner.Name, RecordKind.Output, "제안 후보 묶음 완성 · 다음 탐색 시작",
+                task.AssignedCharacter, task.LastOutput, task.LastOutcome, task.IsParallelAssignment);
             nextProposalBatchDay = Day + CeilPositive(task.RequiredWork /
                 Math.Max(.1f, planner.DailyOutput * PlanningOutputMultiplier(task.AssignedCharacter)));
             report.Lines.Add($"기획 완료: {planner.Name}이 새 일거리 후보를 만들고 다음 탐색을 시작했습니다.");
@@ -3484,7 +3493,8 @@ namespace ProjectW.MilestonePrototype
             task.ScheduledDay = 0;
             task.ScheduledWorker = -1;
             report.Lines.Add($"완료: {task.Name}");
-            AddRecord(task, member.Name, RecordKind.Output, "작업 완료");
+            AddRecord(task, member.Name, RecordKind.Output, "작업 완료", task.LastWorker);
+            member.History.Add($"DAY {Day}: {task.Name} 완료");
             UnlockTaskWords(task, report);
             RefreshStates();
             WorkGroup group = ParentWork(task);
@@ -4562,15 +4572,28 @@ namespace ProjectW.MilestonePrototype
         private void AddAssignmentRecord(WorkTask task, int crewIndex, string text)
         {
             CrewMember member = Crew[crewIndex];
-            AddRecord(task, member.Name, RecordKind.Note, text);
+            AddRecord(task, member.Name, RecordKind.Note, text, crewIndex,
+                0f, TaskOutcome.None, task.IsParallelAssignment);
             member.History.Add($"DAY {Day}: {task.Name} 배정");
             Log($"{member.Name} → {task.Name}");
         }
 
-        private void AddRecord(WorkTask task, string actor, RecordKind kind, string text)
+        private void AddRecord(WorkTask task, string actor, RecordKind kind, string text,
+            int crewIndex = -1, float output = 0f, TaskOutcome outcome = TaskOutcome.None,
+            bool parallel = false)
         {
             task.Records = task.Records ?? new List<TaskRecord>();
-            task.Records.Add(new TaskRecord { Day = Day, Actor = actor, Kind = kind, Text = text });
+            task.Records.Add(new TaskRecord
+            {
+                Day = Day,
+                Actor = actor,
+                Kind = kind,
+                Text = text,
+                CrewIndex = crewIndex,
+                Output = output,
+                Outcome = outcome,
+                Parallel = parallel
+            });
         }
 
         private void Log(string text)

@@ -487,6 +487,8 @@ Task rows in the Gantt and milestone views open this detail page.
 - Each entry shows state, progress, first activity, terminal or current day, inclusive elapsed days,
   every historical participant, completed Task count, accumulated output, and claimed resource
   reward.
+- Participant contribution is derived from persisted output records and shows each worker's share,
+  produced person-days, touched Task count, first starter, final closer, and deadline result rating.
 - Its activity log shows all persisted Task records newest-first with calendar date, record kind,
   Task name, actor, and text. Output records describe what was gained; note and issue records retain
   assignments, handovers, interruptions, and incidents.
@@ -917,6 +919,11 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
 
 ## Mail and Messenger Ordering
 
+- Mail and Proposal Desk are separate top-level surfaces. Proposal candidate batches, revision
+  questions, replies, approvals, and proposal history appear only in Proposal Desk and are excluded
+  from Mail unread counts. Ordinary requests, constraints, incidents, and delivery correspondence
+  remain in Mail. Notifications identify proposal events as `업무제안`, not `메일`.
+
 - Stakeholder Request mail is the entry point for the core prototype. It contains the original
   brief, revealed constraints, deadline, and clarification actions but never displays work-block or
   worker slots. Reading mail alone never accepts, staffs, or starts the request.
@@ -1110,6 +1117,9 @@ or the mouse wheel.
 
 - Selecting a crew member opens a separate crew-detail window.
 - The detail shows a portrait area, name, memo, perks, current assignment, and work history.
+- Work history includes persisted Task events, accumulated output, touched and closed Tasks,
+  success outcomes, parallel support, and derived achievements. Selecting `업무기록 · 업적` from
+  the crew panel opens this section without changing assignment state.
 - The crew list, detail, and messenger show trust toward the responsible officer on a 0–100 scale
   with a readable relationship summary.
 - Crew profile metadata is owned by `task-system.json`.

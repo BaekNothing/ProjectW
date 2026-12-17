@@ -2342,10 +2342,34 @@ namespace ProjectW.MilestonePrototype.Tests
             game.Mail.Add(new MailEvent { Id = "visible", ArrivalDay = game.Day, Read = false });
             game.Mail.Add(new MailEvent { Id = "future", ArrivalDay = game.Day + 1, Read = false });
             game.Mail.Add(new MailEvent { Id = "read", ArrivalDay = game.Day, Read = true });
+            game.Mail.Add(new MailEvent
+            {
+                Id = "proposal", ArrivalDay = game.Day, Read = false, IsProposal = true
+            });
 
             Assert.That(game.UnreadMailCount(), Is.EqualTo(1));
+            Assert.That(game.UnreadProposalCount(), Is.EqualTo(1));
+            Assert.That(game.IsMailVisibleInInbox(game.Mail.Find(mail => mail.Id == "proposal")), Is.False);
             game.MarkMailRead("visible");
             Assert.That(game.UnreadMailCount(), Is.Zero);
+        }
+
+        [Test]
+        public void WorkRecordsCaptureStructuredContributionAndCompletionHistory()
+        {
+            var game = new MilestoneSimulation(1);
+            Assert.That(game.Assign("survey", 1), Is.True);
+
+            game.AdvanceDay();
+
+            WorkTask task = game.Tasks.Find(item => item.Id == "survey");
+            TaskRecord output = task.Records.Find(record => record.Output > 0f);
+            Assert.That(output, Is.Not.Null);
+            Assert.That(output.CrewIndex, Is.EqualTo(1));
+            Assert.That(output.Outcome, Is.Not.EqualTo(TaskOutcome.None));
+            Assert.That(output.Output, Is.GreaterThan(0f));
+            Assert.That(game.Crew[1].History.Exists(item => item.Contains("완료")),
+                Is.EqualTo(task.State == TaskState.Complete));
         }
 
         [Test]

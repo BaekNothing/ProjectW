@@ -130,6 +130,10 @@ namespace ProjectW.MilestonePrototype
         public string Actor;
         public RecordKind Kind;
         public string Text;
+        public int CrewIndex = -1;
+        public float Output;
+        public TaskOutcome Outcome;
+        public bool Parallel;
     }
 
     [Serializable]
