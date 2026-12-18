@@ -18,6 +18,7 @@ namespace ProjectW.MilestonePrototype
     public enum CrewOperatingMode { Starter, Support, Recovery, Emergency }
     public enum OperationsStyle { Continuity, Balanced, Deadline, Growth }
     public enum PersonnelRequestKind { None, JobChange, Illness, Vacation, SalaryIncrease }
+    public enum RecruitmentQuality { None, Developing, Standard, Exceptional }
 
     [Serializable]
     public sealed class WorkTask
@@ -108,6 +109,9 @@ namespace ProjectW.MilestonePrototype
         public int PlannedLeaveStartDay;
         public int SalaryAdjustment;
         public int LastPersonnelEventDay;
+        public int RecruitmentCompletionDay;
+        public RecruitmentQuality RecruitmentQuality;
+        public int RecruitmentCount;
         public List<string> History = new List<string>();
 
         public bool Available => !Departed && InjuryDays <= 0 && PersonalLeaveDays <= 0 && !RestScheduled;
@@ -208,6 +212,14 @@ namespace ProjectW.MilestonePrototype
         public int PersonnelSickLeaveDays = 3;
         public int PersonnelRetentionCost = 2;
         public int PersonnelSalaryIncrease = 1;
+        public int RecruitmentMinimumDays = 5;
+        public int RecruitmentMaximumDays = 10;
+        public int HandoverMinimumRetentionPercent = 45;
+        public int HandoverMaximumRetentionPercent = 85;
+        public int HandoverMinimumDelayDays = 1;
+        public int HandoverMaximumDelayDays = 3;
+        public int HandoverFatigue = 8;
+        public int HandoverDissatisfaction = 5;
         public int RegenerationPersonalityRetentionWeight = 60;
         public int PayrollIntervalDays = 30;
         public int BaseSalary = 1;

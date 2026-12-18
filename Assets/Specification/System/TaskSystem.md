@@ -1124,6 +1124,9 @@ or the mouse wheel.
   the crew panel opens this section without changing assignment state.
 - Crew detail and cards show employment status, adjusted salary, active leave, and planned leave.
   Departed workers remain visible as historical profiles but cannot be assigned or paid.
+- A departed card becomes a vacancy control with recruitment start and expected completion day.
+  Joined replacements reveal their Developing/Standard/Exceptional hiring grade. The crew history
+  keeps interview, handover overload, vacancy, recruitment, and joining records.
 - The crew list, detail, and messenger show trust toward the responsible officer on a 0–100 scale
   with a readable relationship summary.
 - Crew profile metadata is owned by `task-system.json`.

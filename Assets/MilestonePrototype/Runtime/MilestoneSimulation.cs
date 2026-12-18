@@ -162,6 +162,9 @@ namespace ProjectW.MilestonePrototype
                     if (task == null) continue;
                     next = EarlierFutureDay(next, task.ScheduledDay, Day);
                 }
+                foreach (CrewMember member in Crew)
+                    if (member != null)
+                        next = EarlierFutureDay(next, member.RecruitmentCompletionDay, Day);
                 foreach (WorkGroup group in Groups)
                 {
                     if (group == null) continue;
@@ -215,6 +218,8 @@ namespace ProjectW.MilestonePrototype
                         group.HardDeadline == eventDay)) return "마감";
                 foreach (MailEvent mail in Mail)
                     if (mail != null && mail.ArrivalDay == eventDay) return "메일";
+                foreach (CrewMember member in Crew)
+                    if (member != null && member.RecruitmentCompletionDay == eventDay) return "채용 완료";
                 if (nextPersonnelChallengeDay == eventDay) return "인사 면담";
                 if (!MidpointReviewIssued && MidpointReviewDay == eventDay) return "중간평가";
                 foreach (WorkGroup group in Groups)
@@ -955,7 +960,10 @@ namespace ProjectW.MilestonePrototype
                 PersonalLeaveDays = source.PersonalLeaveDays,
                 PlannedLeaveStartDay = source.PlannedLeaveStartDay,
                 SalaryAdjustment = source.SalaryAdjustment,
-                LastPersonnelEventDay = source.LastPersonnelEventDay
+                LastPersonnelEventDay = source.LastPersonnelEventDay,
+                RecruitmentCompletionDay = source.RecruitmentCompletionDay,
+                RecruitmentQuality = source.RecruitmentQuality,
+                RecruitmentCount = source.RecruitmentCount
             };
         }
 
@@ -1784,7 +1792,7 @@ namespace ProjectW.MilestonePrototype
                     member.Departed = true;
                     member.Trust = 0;
                     member.Dissatisfaction = 100;
-                    RemoveDepartedCrewFromPlans(crewIndex);
+                    ApplyDepartureHandover(crewIndex);
                     break;
                 case PersonnelRequestKind.Illness:
                     member.InjuryDays = Math.Max(member.InjuryDays,
@@ -1805,17 +1813,103 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
-        private void RemoveDepartedCrewFromPlans(int crewIndex)
+        private void ApplyDepartureHandover(int crewIndex)
         {
+            var delayedWorkIds = new string[Groups.Count];
+            int delayedWorkCount = 0;
             foreach (WorkTask task in Tasks)
             {
-                if (task.AssignedCharacter == crewIndex) Detach(task, true);
+                if (task.AssignedCharacter == crewIndex)
+                {
+                    WorkGroup work = ParentWork(task);
+                    int delay = 0;
+                    if (work != null && work.Id != PlanningWorkId &&
+                        !Contains(delayedWorkIds, delayedWorkCount, work.Id))
+                    {
+                        delay = random.Next(balance.HandoverMinimumDelayDays,
+                            balance.HandoverMaximumDelayDays + 1);
+                        delayedWorkIds[delayedWorkCount++] = work.Id;
+                        work.SoftDeadline = SafeAdd(work.SoftDeadline, delay);
+                        work.HardDeadline = SafeAdd(work.HardDeadline, delay);
+                        foreach (WorkTask workTask in Tasks)
+                            if (workTask.GroupId == work.Id) workTask.Deadline = work.HardDeadline;
+                    }
+
+                    int retention = random.Next(balance.HandoverMinimumRetentionPercent,
+                        balance.HandoverMaximumRetentionPercent + 1);
+                    task.Progress = Math.Max(0f, task.Progress * retention / 100f);
+                    Detach(task, true);
+                    int replacement = SelectStaffingWorker(task, true);
+                    bool wasBusy = replacement >= 0 && Tasks.Any(candidate =>
+                        candidate != task && candidate.AssignedCharacter == replacement &&
+                        IsOngoingAssignment(candidate));
+                    bool reassigned = replacement >= 0 &&
+                        (WorkerCanTakePrimary(replacement)
+                            ? AssignPrimary(task, replacement)
+                            : AssignParallel(task.Id, replacement));
+                    string replacementName = reassigned ? Crew[replacement].Name : "미배정";
+                    if (reassigned && wasBusy)
+                    {
+                        CrewMember overloaded = Crew[replacement];
+                        overloaded.Fatigue = Math.Min(100,
+                            overloaded.Fatigue + balance.HandoverFatigue);
+                        overloaded.Dissatisfaction = Math.Min(100,
+                            overloaded.Dissatisfaction + balance.HandoverDissatisfaction);
+                        overloaded.History.Add($"DAY {Day}: 퇴사자 업무 인수 · 과부하");
+                    }
+                    AddRecord(task, reassigned ? replacementName : "SYSTEM", RecordKind.Issue,
+                        $"퇴사 인수인계 · 지식 {retention}% 보존 · 납기 +{delay}일 · {replacementName}",
+                        reassigned ? replacement : -1, 0f, TaskOutcome.None, reassigned && wasBusy);
+                }
                 if (task.PlannedCharacter == crewIndex) task.PlannedCharacter = -1;
                 if (task.ScheduledWorker != crewIndex) continue;
                 task.ScheduledDay = 0;
                 task.ScheduledWorker = -1;
             }
             RefreshStates();
+        }
+
+        private static bool Contains(string[] values, int count, string value)
+        {
+            for (int index = 0; index < count; index++)
+                if (values[index] == value) return true;
+            return false;
+        }
+
+        private static int SafeAdd(int value, int delta) =>
+            value >= int.MaxValue - delta ? int.MaxValue : value + delta;
+
+        public bool StartRecruitment(int crewIndex)
+        {
+            if (crewIndex < 0 || crewIndex >= Crew.Count || IsLost) return false;
+            CrewMember member = Crew[crewIndex];
+            if (!member.Departed || member.RecruitmentCompletionDay > 0) return false;
+            int minimum = Math.Max(1, balance.RecruitmentMinimumDays);
+            int maximum = Math.Max(minimum, balance.RecruitmentMaximumDays);
+            member.RecruitmentCompletionDay = Day + random.Next(minimum, maximum + 1);
+            member.RecruitmentQuality = RecruitmentQualityFromRoll(random.Next(100));
+            member.History.Add($"DAY {Day}: 후임 채용 시작 · D{member.RecruitmentCompletionDay:00} 예정");
+            Log($"후임 채용 시작: {member.Name} 자리 · D{member.RecruitmentCompletionDay:00} 예정");
+            return true;
+        }
+
+        public static RecruitmentQuality RecruitmentQualityFromRoll(int roll)
+        {
+            int normalized = Math.Max(0, Math.Min(99, roll));
+            if (normalized < 50) return RecruitmentQuality.Developing;
+            if (normalized < 80) return RecruitmentQuality.Standard;
+            return RecruitmentQuality.Exceptional;
+        }
+
+        public static string RecruitmentQualityLabel(RecruitmentQuality quality)
+        {
+            switch (quality)
+            {
+                case RecruitmentQuality.Developing: return "성장형 · 초기 인력보다 낮음";
+                case RecruitmentQuality.Standard: return "동급형 · 초기 인력 수준";
+                case RecruitmentQuality.Exceptional: return "우수형 · 초기 인력보다 높음";
+                default: return "미정";
+            }
         }
 
         public static string PersonnelRequestName(PersonnelRequestKind kind)
@@ -2512,6 +2606,7 @@ namespace ProjectW.MilestonePrototype
 
             ApplyPayroll(report);
             Day++;
+            CompleteRecruitments(report);
             DeliverProposalResults(report);
             ResolveDueStakeholderClarifications(report);
             ResolveDueStakeholderPlanReviews(report);
@@ -2541,6 +2636,64 @@ namespace ProjectW.MilestonePrototype
                 member.PlannedLeaveStartDay = 0;
                 member.History.Add($"DAY {Day}: 승인된 휴가 시작");
                 report.Lines.Add($"{member.Name}: 승인된 휴가 시작 · {member.PersonalLeaveDays}일");
+            }
+        }
+
+        private void CompleteRecruitments(DayReport report)
+        {
+            for (int crewIndex = 0; crewIndex < Crew.Count && crewIndex < baseCrew.Length; crewIndex++)
+            {
+                CrewMember member = Crew[crewIndex];
+                if (!member.Departed || member.RecruitmentCompletionDay <= 0 ||
+                    member.RecruitmentCompletionDay > Day) continue;
+                CrewMember baseline = baseCrew[crewIndex];
+                RecruitmentQuality quality = member.RecruitmentQuality;
+                int competencyDelta = quality == RecruitmentQuality.Developing ? -1 :
+                    quality == RecruitmentQuality.Exceptional ? 1 : 0;
+                float outputMultiplier = quality == RecruitmentQuality.Developing ? .75f :
+                    quality == RecruitmentQuality.Exceptional ? 1.15f : 1f;
+                member.RecruitmentCount++;
+                member.Name = $"신규 승무원 {crewIndex + 1}-{member.RecruitmentCount}";
+                member.PortraitLabel = baseline.PortraitLabel;
+                member.PortraitAddress = baseline.PortraitAddress;
+                member.Personality = baseline.Personality;
+                member.Memo = "채용 절차를 거쳐 합류한 후임 승무원";
+                member.Perks = baseline.Perks == null ? new string[0] : (string[])baseline.Perks.Clone();
+                member.Specialty = baseline.Specialty;
+                member.Skill = Math.Max(1, baseline.Skill + competencyDelta);
+                member.Competencies = Copy(baseline.Competencies);
+                for (int competency = 0; competency < member.Competencies.Length; competency++)
+                    member.Competencies[competency] = Math.Max(CrewMember.MinimumCompetency,
+                        Math.Min(CrewMember.MaximumCompetency,
+                            member.Competencies[competency] + competencyDelta));
+                member.DailyOutput = Math.Max(.1f, baseline.DailyOutput * outputMultiplier);
+                member.Fatigue = 0;
+                member.Dissatisfaction = 0;
+                member.Experience = 0;
+                member.InjuryDays = 0;
+                member.RegenerationCount = 0;
+                member.Trust = 50;
+                member.Pride = baseline.Pride;
+                member.Authority = baseline.Authority;
+                member.Mental = 70;
+                member.RestScheduled = false;
+                member.MedicalLeaveDay = 0;
+                member.MedicalHalfDay = 0;
+                member.MedicalFileUpdatedDay = 0;
+                member.MedicalFileHealth = 0;
+                member.MedicalFileFatigue = 0;
+                member.MedicalFileMental = 0;
+                member.MedicalFileTrust = 0;
+                member.PersonalLeaveDays = 0;
+                member.PlannedLeaveStartDay = 0;
+                member.SalaryAdjustment = 0;
+                member.LastPersonnelEventDay = Day;
+                member.RecruitmentCompletionDay = 0;
+                member.Departed = false;
+                member.History.Add($"DAY {Day}: {member.Name} 합류 · " +
+                                   RecruitmentQualityLabel(quality));
+                report.Lines.Add($"채용 완료: {member.Name} · " + RecruitmentQualityLabel(quality));
+                DiscoverCrewTraits(crewIndex);
             }
         }
 

@@ -288,14 +288,23 @@ condition is reached.
   review both consequences, then approve or reject it. FULL AUTO never decides personnel meetings.
 - Approved retention spends `PersonnelRetentionCost`, adds the authored salary increase, and repairs
   trust and dissatisfaction. Rejection immediately marks that worker departed and clears their live,
-  provisional, and scheduled assignments.
+  provisional, and scheduled assignments. Every live Task attempts a probabilistic handover with
+  `HandoverMinimumRetentionPercent..HandoverMaximumRetentionPercent` knowledge retention; the maximum
+  must remain below 100. Lost knowledge reduces persisted progress. Each affected Work receives one
+  authored deadline delay, and an available replacement is assigned when possible. Taking a handover
+  while already working adds authored fatigue and dissatisfaction as overload.
 - Approved illness spends the unscheduled treatment cost and begins sick leave. Rejection creates a
   longer injury absence and damages trust and mental state.
 - Approved vacation begins after `PersonnelVacationLeadDays` and lasts `PersonnelVacationDays`.
   Rejection cancels the leave but raises dissatisfaction and future job-change risk.
 - Approved salary increases add `PersonnelSalaryIncrease` to every later payroll. Departed workers
   are unavailable for assignment and excluded from payroll.
-- Every request, interview, decision, leave start, and departure consequence persists in mail,
+- A departed roster slot exposes `후임 채용 시작` in Crew. Recruitment takes an authored random
+  number of days and cannot be restarted while active. Candidate quality is rolled once and saved:
+  50% Developing below the initial slot baseline, 30% Standard at the baseline, and 20% Exceptional
+  above it. The result is revealed when the new worker joins; assignments resume through normal
+  staffing rules from the following work cycle.
+- Every request, interview, decision, leave start, handover, recruitment, and departure consequence persists in mail,
   campaign state, system log, and the worker's history.
 
 ## Automatic Assignment Order

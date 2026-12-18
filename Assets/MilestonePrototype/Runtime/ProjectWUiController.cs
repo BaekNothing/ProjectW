@@ -719,7 +719,13 @@ namespace ProjectW.MilestonePrototype
                 card.Add(Text($"전문 영역  {crew.Specialty}  ·  운영 모드 {policy.Mode}", "body"));
                 card.Add(Text($"현재 기본급 {game.CurrentBaseSalary(crew)} · " +
                               (crew.PlannedLeaveStartDay > 0 ? $"휴가 D{crew.PlannedLeaveStartDay:00} 예정" :
-                                  crew.Departed ? "퇴사 처리" : "재직 중"), "caption"));
+                                  crew.Departed && crew.RecruitmentCompletionDay > 0
+                                      ? $"후임 채용 D{crew.RecruitmentCompletionDay:00} 완료 예정"
+                                      : crew.Departed ? "공석 · 채용 필요" : "재직 중"), "caption"));
+                if (!crew.Departed && crew.RecruitmentQuality != RecruitmentQuality.None)
+                    card.Add(Badge(MilestoneSimulation.RecruitmentQualityLabel(crew.RecruitmentQuality),
+                        crew.RecruitmentQuality == RecruitmentQuality.Exceptional ? "success" :
+                        crew.RecruitmentQuality == RecruitmentQuality.Developing ? "warning" : "neutral"));
                 card.Add(Text(CrewStatsText(crew), "caption"));
                 var actions = Box("button-row");
                 Button mode = ActionButton("모드 변경", "secondary");
@@ -730,6 +736,19 @@ namespace ProjectW.MilestonePrototype
                 rest.SetEnabled(!crew.Departed);
                 actions.Add(mode);
                 actions.Add(rest);
+                if (crew.Departed)
+                {
+                    Button recruit = ActionButton(crew.RecruitmentCompletionDay > 0
+                        ? $"채용 진행 중 · D{crew.RecruitmentCompletionDay:00}"
+                        : "후임 채용 시작", crew.RecruitmentCompletionDay > 0 ? "secondary" : "primary");
+                    recruit.SetEnabled(crew.RecruitmentCompletionDay <= 0);
+                    recruit.clicked += () =>
+                    {
+                        game.StartRecruitment(crewIndex);
+                        SaveAndRefresh("crew");
+                    };
+                    actions.Add(recruit);
+                }
                 Button history = ActionButton("업무기록 · 업적", "secondary");
                 history.clicked += () => ShowCrewHistory(crewIndex);
                 actions.Add(history);

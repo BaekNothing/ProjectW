@@ -271,8 +271,10 @@ addresses and roster-slot combinations are code-owned catalog data, not spreadsh
 may review competency coverage and suggest numeric alternatives. Exported fields are the current
 `CrewMember` initial-definition fields; runtime condition, assignment, history, and medical fields
 also retain personnel-event state: departure, personal-leave days, planned-leave start, salary
-adjustment, and the last personnel-event day. These runtime fields are excluded from authored crew
-templates.
+adjustment, the last personnel-event day, recruitment completion, quality tier, and replacement
+count. These runtime fields are excluded from authored crew templates. Handover retention/delay,
+overload, and recruitment lead time are balance-owned; the `50 / 30 / 20` candidate-quality bands
+are a fixed personnel-system rule.
 
 ### `Codex`
 

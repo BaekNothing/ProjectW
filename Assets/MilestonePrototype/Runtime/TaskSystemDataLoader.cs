@@ -106,7 +106,17 @@ namespace ProjectW.MilestonePrototype
                 data.Balance.PersonnelVacationDays < 1 ||
                 data.Balance.PersonnelSickLeaveDays < 1 ||
                 data.Balance.PersonnelRetentionCost < 0 ||
-                data.Balance.PersonnelSalaryIncrease < 0)
+                data.Balance.PersonnelSalaryIncrease < 0 ||
+                data.Balance.RecruitmentMinimumDays < 1 ||
+                data.Balance.RecruitmentMaximumDays < data.Balance.RecruitmentMinimumDays ||
+                data.Balance.HandoverMinimumRetentionPercent < 1 ||
+                data.Balance.HandoverMaximumRetentionPercent <
+                    data.Balance.HandoverMinimumRetentionPercent ||
+                data.Balance.HandoverMaximumRetentionPercent >= 100 ||
+                data.Balance.HandoverMinimumDelayDays < 0 ||
+                data.Balance.HandoverMaximumDelayDays < data.Balance.HandoverMinimumDelayDays ||
+                data.Balance.HandoverFatigue < 0 ||
+                data.Balance.HandoverDissatisfaction < 0)
                 throw new InvalidOperationException("Personnel challenge balance values are invalid.");
             foreach (CrewMember member in data.Crew)
             {

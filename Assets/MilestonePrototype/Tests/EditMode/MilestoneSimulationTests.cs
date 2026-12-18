@@ -195,6 +195,11 @@ namespace ProjectW.MilestonePrototype.Tests
         {
             var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 71);
             Assert.That(game.Assign("survey", 0), Is.True);
+            WorkTask survey = game.Tasks.Find(task => task.Id == "survey");
+            survey.Progress = Math.Min(2f, survey.RequiredWork - .1f);
+            WorkGroup work = game.Groups.Find(group => group.Id == survey.GroupId);
+            float progressBefore = survey.Progress;
+            int deadlineBefore = work.HardDeadline;
             game.Mail.Add(new MailEvent
             {
                 Id = "personnel-test-job", ArrivalDay = game.Day, IsPersonnelRequest = true,
@@ -207,7 +212,48 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Crew[0].Departed, Is.True);
             Assert.That(game.Crew[0].Available, Is.False);
             Assert.That(game.CurrentBaseSalary(game.Crew[0]), Is.Zero);
-            Assert.That(game.Tasks.Find(task => task.Id == "survey").AssignedCharacter, Is.EqualTo(-1));
+            Assert.That(survey.AssignedCharacter, Is.Not.EqualTo(0));
+            Assert.That(survey.Progress, Is.LessThan(progressBefore));
+            Assert.That(work.HardDeadline, Is.GreaterThan(deadlineBefore));
+            Assert.That(survey.Records.Exists(record =>
+                record.Text != null && record.Text.Contains("퇴사 인수인계")), Is.True);
+        }
+
+        [Test]
+        public void RecruitmentTakesTimeAndUsesFiftyThirtyTwentyQualityBands()
+        {
+            Assert.That(MilestoneSimulation.RecruitmentQualityFromRoll(0),
+                Is.EqualTo(RecruitmentQuality.Developing));
+            Assert.That(MilestoneSimulation.RecruitmentQualityFromRoll(49),
+                Is.EqualTo(RecruitmentQuality.Developing));
+            Assert.That(MilestoneSimulation.RecruitmentQualityFromRoll(50),
+                Is.EqualTo(RecruitmentQuality.Standard));
+            Assert.That(MilestoneSimulation.RecruitmentQualityFromRoll(79),
+                Is.EqualTo(RecruitmentQuality.Standard));
+            Assert.That(MilestoneSimulation.RecruitmentQualityFromRoll(80),
+                Is.EqualTo(RecruitmentQuality.Exceptional));
+            Assert.That(MilestoneSimulation.RecruitmentQualityFromRoll(99),
+                Is.EqualTo(RecruitmentQuality.Exceptional));
+
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 79);
+            game.Crew[0].Departed = true;
+            float baselineOutput = TaskSystemDataLoader.Load().Crew[0].DailyOutput;
+            Assert.That(game.StartRecruitment(0), Is.True);
+            int completionDay = game.Crew[0].RecruitmentCompletionDay;
+            RecruitmentQuality quality = game.Crew[0].RecruitmentQuality;
+            Assert.That(completionDay, Is.GreaterThan(game.Day));
+            Assert.That(game.StartRecruitment(0), Is.False);
+
+            while (game.Day < completionDay) game.AdvanceDay();
+
+            Assert.That(game.Crew[0].Departed, Is.False);
+            Assert.That(game.Crew[0].RecruitmentCompletionDay, Is.Zero);
+            if (quality == RecruitmentQuality.Developing)
+                Assert.That(game.Crew[0].DailyOutput, Is.LessThan(baselineOutput));
+            else if (quality == RecruitmentQuality.Standard)
+                Assert.That(game.Crew[0].DailyOutput, Is.EqualTo(baselineOutput));
+            else
+                Assert.That(game.Crew[0].DailyOutput, Is.GreaterThan(baselineOutput));
         }
 
         [Test]
