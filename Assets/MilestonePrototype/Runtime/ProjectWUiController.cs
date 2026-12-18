@@ -717,12 +717,17 @@ namespace ProjectW.MilestonePrototype
                 card.Add(Progress("불만", crew.Dissatisfaction));
                 card.Add(Progress("신뢰", crew.Trust));
                 card.Add(Text($"전문 영역  {crew.Specialty}  ·  운영 모드 {policy.Mode}", "body"));
+                card.Add(Text($"현재 기본급 {game.CurrentBaseSalary(crew)} · " +
+                              (crew.PlannedLeaveStartDay > 0 ? $"휴가 D{crew.PlannedLeaveStartDay:00} 예정" :
+                                  crew.Departed ? "퇴사 처리" : "재직 중"), "caption"));
                 card.Add(Text(CrewStatsText(crew), "caption"));
                 var actions = Box("button-row");
                 Button mode = ActionButton("모드 변경", "secondary");
                 mode.clicked += () => { CycleMode(crewIndex); SaveAndRefresh("crew"); };
                 Button rest = ActionButton(crew.RestScheduled ? "휴식 예약됨" : "휴식 예약", "secondary");
                 rest.clicked += () => { game.Rest(crewIndex); SaveAndRefresh("crew"); };
+                mode.SetEnabled(!crew.Departed);
+                rest.SetEnabled(!crew.Departed);
                 actions.Add(mode);
                 actions.Add(rest);
                 Button history = ActionButton("업무기록 · 업적", "secondary");
@@ -898,6 +903,14 @@ namespace ProjectW.MilestonePrototype
             }
             if (added == 0) ledger.Add(Text("아직 작업 기록이 없습니다.", "muted"));
             dialog.Add(ledger);
+            var personnelLedger = Box("summary-row");
+            personnelLedger.Add(Text("인사·근무 일지", "summary-title"));
+            int firstHistory = Math.Max(0, crew.History.Count - 10);
+            for (int historyIndex = crew.History.Count - 1; historyIndex >= firstHistory; historyIndex--)
+                personnelLedger.Add(Text(crew.History[historyIndex], "muted"));
+            if (crew.History.Count == 0)
+                personnelLedger.Add(Text("아직 인사 기록이 없습니다.", "muted"));
+            dialog.Add(personnelLedger);
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => modalHost.Clear();
             dialog.Add(close);
@@ -1003,6 +1016,9 @@ namespace ProjectW.MilestonePrototype
                 var copy = Box("mail-copy");
                 copy.Add(Text(mail.Subject, "summary-title"));
                 copy.Add(Text($"D{mail.ArrivalDay:00} · {mail.Body}", "muted"));
+                if (mail.IsPersonnelRequest)
+                    copy.Add(Text(mail.Resolved ? mail.Instruction : "면담 결정 대기 · 자동 진행 정지",
+                        mail.Resolved ? "caption" : "warning-text"));
                 if (!string.IsNullOrEmpty(mail.StakeholderRequestId) &&
                     !mail.Id.StartsWith("stakeholder-result-"))
                 {
@@ -1816,6 +1832,12 @@ namespace ProjectW.MilestonePrototype
 
         private void ShowIncidentModalIfNeeded()
         {
+            MailEvent personnel = game.PendingPersonnelRequest;
+            if (personnel != null)
+            {
+                ShowPersonnelInterviewModal(personnel);
+                return;
+            }
             MailEvent offer = game.PendingIncidentOffer;
             if (offer == null) return;
             WorkGroup work = game.Groups.FirstOrDefault(group => group.Id == offer.TargetWorkId);
@@ -1834,6 +1856,94 @@ namespace ProjectW.MilestonePrototype
             dialog.Add(accept);
             dialog.Add(decline);
             ShowModal(overlay, dialog);
+        }
+
+        private void ShowPersonnelInterviewModal(MailEvent request)
+        {
+            if (request.PersonnelCrewIndex < 0 || request.PersonnelCrewIndex >= game.Crew.Count) return;
+            CrewMember crew = game.Crew[request.PersonnelCrewIndex];
+            modalHost.Clear();
+            var overlay = Box("modal-overlay");
+            var dialog = Section("인사 면담", crew.Name + " · " +
+                MilestoneSimulation.PersonnelRequestName(request.PersonnelKind));
+            dialog.Add(Badge("자동 진행 일시정지", request.PersonnelKind == PersonnelRequestKind.JobChange
+                ? "error" : "warning"));
+            dialog.Add(Text(request.Body, "body"));
+            dialog.Add(Text($"현재 상태 · 신뢰 {crew.Trust} · 불만 {crew.Dissatisfaction} · " +
+                            $"피로 {crew.Fatigue} · 기본급 {game.CurrentBaseSalary(crew)}", "muted"));
+
+            if (!request.PersonnelInterviewOpened)
+            {
+                Button interview = ActionButton("면담 시작", "primary");
+                string mailId = request.Id;
+                interview.clicked += () =>
+                {
+                    game.OpenPersonnelInterview(mailId);
+                    modalHost.Clear();
+                    SaveAndRefresh(activePage);
+                };
+                dialog.Add(interview);
+                dialog.Add(Text("면담을 시작하면 요청의 영향과 선택지를 검토합니다.", "caption"));
+                ShowModal(overlay, dialog);
+                return;
+            }
+
+            var effects = Box("summary-row");
+            effects.Add(Text("결정 영향", "summary-title"));
+            effects.Add(Text(PersonnelApprovalEffect(request.PersonnelKind), "body"));
+            effects.Add(Text(PersonnelRejectionEffect(request.PersonnelKind), "warning-text"));
+            dialog.Add(effects);
+            var actions = Box("button-row");
+            Button approve = ActionButton("요청 승인", "primary");
+            approve.SetEnabled(game.CanApprovePersonnelRequest(request));
+            string requestId = request.Id;
+            approve.clicked += () =>
+            {
+                game.ResolvePersonnelRequest(requestId, true);
+                modalHost.Clear();
+                SaveAndRefresh(activePage);
+            };
+            Button reject = ActionButton("요청 거절", "danger");
+            reject.clicked += () =>
+            {
+                game.ResolvePersonnelRequest(requestId, false);
+                modalHost.Clear();
+                SaveAndRefresh(activePage);
+            };
+            actions.Add(approve);
+            actions.Add(reject);
+            dialog.Add(actions);
+            ShowModal(overlay, dialog);
+        }
+
+        private string PersonnelApprovalEffect(PersonnelRequestKind kind)
+        {
+            switch (kind)
+            {
+                case PersonnelRequestKind.JobChange:
+                    return "승인 · 잔류 비용과 급여 인상 반영, 신뢰 회복, 이직 철회";
+                case PersonnelRequestKind.Illness:
+                    return "승인 · 치료비 지출, 즉시 병가, 피로와 관계 회복";
+                case PersonnelRequestKind.Vacation:
+                    return "승인 · 며칠 뒤 계획 휴가, 신뢰와 만족 회복";
+                default:
+                    return "승인 · 다음 급여부터 인상분 반영, 신뢰와 만족 회복";
+            }
+        }
+
+        private static string PersonnelRejectionEffect(PersonnelRequestKind kind)
+        {
+            switch (kind)
+            {
+                case PersonnelRequestKind.JobChange:
+                    return "거절 · 즉시 퇴사, 진행·예약·계획 배치 해제";
+                case PersonnelRequestKind.Illness:
+                    return "거절 · 건강 악화로 더 긴 업무 공백, 신뢰·멘탈 하락";
+                case PersonnelRequestKind.Vacation:
+                    return "거절 · 휴가는 취소되지만 불만과 이직 위험 상승";
+                default:
+                    return "거절 · 급여는 유지되지만 불만과 이직 위험 상승";
+            }
         }
 
         private void ToggleTheme()
@@ -2268,7 +2378,8 @@ namespace ProjectW.MilestonePrototype
         }
 
         private static string ConditionIntent(CrewMember crew) =>
-            crew.InjuryDays > 0 || crew.Fatigue >= 80 ? "error" : crew.Fatigue >= 55 ? "warning" : "success";
+            crew.Departed || crew.InjuryDays > 0 || crew.Fatigue >= 80 ? "error" :
+            crew.PersonalLeaveDays > 0 || crew.Fatigue >= 55 ? "warning" : "success";
 
         private static string DeadlineIntent(WorkGroup work) =>
             work.Id == MilestoneSimulation.PlanningWorkId ? "accent" :

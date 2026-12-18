@@ -144,7 +144,7 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
-        public void FullAutoKeepsMultiDaySimulationUnblocked()
+        public void FullAutoKeepsMultiDaySimulationUnblockedAfterPersonnelMeetings()
         {
             var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 41);
             int startDay = game.Day;
@@ -152,6 +152,13 @@ namespace ProjectW.MilestonePrototype.Tests
             for (int cycle = 0; cycle < 20 && !game.IsLost; cycle++)
             {
                 game.ResolveAutomaticDecisions();
+                if (game.HasPendingPersonnelDecision)
+                {
+                    MailEvent request = game.PendingPersonnelRequest;
+                    Assert.That(game.OpenPersonnelInterview(request.Id), Is.True);
+                    Assert.That(game.ResolvePersonnelRequest(request.Id,
+                        game.CanApprovePersonnelRequest(request)), Is.True);
+                }
                 Assert.That(game.CanAdvanceDay, Is.True, $"FULL AUTO blocked on day {game.Day}");
                 game.AdvanceDay();
             }
@@ -159,6 +166,68 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Day, Is.GreaterThan(startDay + 10));
             Assert.That(game.Tasks.Exists(task => task.AssignedCharacter >= 0 ||
                 task.State == TaskState.Complete), Is.True);
+        }
+
+        [Test]
+        public void PersonnelChallengePausesTimeUntilInterviewDecision()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 67);
+            CampaignSnapshot snapshot = game.CreateSnapshot();
+            snapshot.NextPersonnelChallengeDay = 2;
+            Assert.That(game.Restore(snapshot), Is.True);
+
+            game.AdvanceDay();
+
+            MailEvent request = game.PendingPersonnelRequest;
+            Assert.That(request, Is.Not.Null);
+            Assert.That(request.IsPersonnelRequest, Is.True);
+            Assert.That(game.CanAdvanceDay, Is.False);
+            Assert.That(game.ResolveAutomaticDecisions(), Is.GreaterThanOrEqualTo(0));
+            Assert.That(game.HasPendingPersonnelDecision, Is.True);
+            Assert.That(game.OpenPersonnelInterview(request.Id), Is.True);
+            Assert.That(request.PersonnelInterviewOpened, Is.True);
+            Assert.That(game.ResolvePersonnelRequest(request.Id, false), Is.True);
+            Assert.That(game.CanAdvanceDay, Is.True);
+        }
+
+        [Test]
+        public void RejectingJobChangeDetachesWorkerAndRemovesSalary()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 71);
+            Assert.That(game.Assign("survey", 0), Is.True);
+            game.Mail.Add(new MailEvent
+            {
+                Id = "personnel-test-job", ArrivalDay = game.Day, IsPersonnelRequest = true,
+                PersonnelKind = PersonnelRequestKind.JobChange, PersonnelCrewIndex = 0,
+                PersonnelInterviewOpened = true
+            });
+
+            Assert.That(game.ResolvePersonnelRequest("personnel-test-job", false), Is.True);
+
+            Assert.That(game.Crew[0].Departed, Is.True);
+            Assert.That(game.Crew[0].Available, Is.False);
+            Assert.That(game.CurrentBaseSalary(game.Crew[0]), Is.Zero);
+            Assert.That(game.Tasks.Find(task => task.Id == "survey").AssignedCharacter, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void ApprovedVacationCreatesPlannedAbsenceAndWorkPause()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 73);
+            game.Mail.Add(new MailEvent
+            {
+                Id = "personnel-test-vacation", ArrivalDay = game.Day, IsPersonnelRequest = true,
+                PersonnelKind = PersonnelRequestKind.Vacation, PersonnelCrewIndex = 1,
+                PersonnelInterviewOpened = true
+            });
+
+            Assert.That(game.ResolvePersonnelRequest("personnel-test-vacation", true), Is.True);
+            int leaveDay = game.Crew[1].PlannedLeaveStartDay;
+            Assert.That(leaveDay, Is.GreaterThan(game.Day));
+            while (game.Day <= leaveDay) game.AdvanceDay();
+
+            Assert.That(game.Crew[1].History.Exists(line => line.Contains("휴가 시작")), Is.True);
+            Assert.That(game.Crew[1].PersonalLeaveDays, Is.GreaterThan(0));
         }
 
         [Test]
@@ -2646,9 +2715,22 @@ namespace ProjectW.MilestonePrototype.Tests
                 MailEvent request = game.Mail.Find(mail => mail.Id == "mail-stakeholder-landing");
                 request.Read = true;
                 request.Resolved = true;
+                game.Crew[0].SalaryAdjustment = 2;
+                game.Crew[0].PlannedLeaveStartDay = 9;
+                game.Mail.Add(new MailEvent
+                {
+                    Id = "personnel-save", ArrivalDay = game.Day, IsPersonnelRequest = true,
+                    PersonnelKind = PersonnelRequestKind.SalaryIncrease, PersonnelCrewIndex = 0,
+                    PersonnelInterviewOpened = true
+                });
                 Assert.That(ProjectWSaveStore.SaveCampaign(key, game.CreateSnapshot()), Is.True);
                 Assert.That(ProjectWSaveStore.TryLoadCampaign(key, out CampaignSnapshot loaded), Is.True);
                 Assert.That(Array.Find(loaded.Mail, mail => mail.Id == request.Id).Resolved, Is.True);
+                Assert.That(loaded.Crew[0].SalaryAdjustment, Is.EqualTo(2));
+                Assert.That(loaded.Crew[0].PlannedLeaveStartDay, Is.EqualTo(9));
+                Assert.That(Array.Find(loaded.Mail, mail => mail.Id == "personnel-save").PersonnelKind,
+                    Is.EqualTo(PersonnelRequestKind.SalaryIncrease));
+                Assert.That(loaded.NextPersonnelChallengeDay, Is.GreaterThan(0));
 
                 storage.SetString(key, "{not-json");
                 Assert.That(ProjectWSaveStore.TryLoadCampaign(key, out _), Is.False);

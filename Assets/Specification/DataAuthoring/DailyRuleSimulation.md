@@ -276,6 +276,28 @@ Deduct team payroll after Task processing and clamp resources at zero. There is 
 no fixed-duration campaign ending. A simulation stops when resources are zero or its scenario stop
 condition is reached.
 
+## Personnel Challenges and Interviews
+
+- Starting at `PersonnelFirstDay`, one active worker may request an interview every authored
+  `PersonnelMinimumIntervalDays..PersonnelMaximumIntervalDays`. A worker has the same minimum
+  cooldown between personal events.
+- Requests cover job-change/retention, illness and sick leave, planned vacation, and salary increase.
+  High dissatisfaction or low trust prioritizes job-change risk; high fatigue or low mental state
+  prioritizes illness.
+- An arrived request blocks day advancement and pauses AUTO. The player must open the interview,
+  review both consequences, then approve or reject it. FULL AUTO never decides personnel meetings.
+- Approved retention spends `PersonnelRetentionCost`, adds the authored salary increase, and repairs
+  trust and dissatisfaction. Rejection immediately marks that worker departed and clears their live,
+  provisional, and scheduled assignments.
+- Approved illness spends the unscheduled treatment cost and begins sick leave. Rejection creates a
+  longer injury absence and damages trust and mental state.
+- Approved vacation begins after `PersonnelVacationLeadDays` and lasts `PersonnelVacationDays`.
+  Rejection cancels the leave but raises dissatisfaction and future job-change risk.
+- Approved salary increases add `PersonnelSalaryIncrease` to every later payroll. Departed workers
+  are unavailable for assignment and excluded from payroll.
+- Every request, interview, decision, leave start, and departure consequence persists in mail,
+  campaign state, system log, and the worker's history.
+
 ## Automatic Assignment Order
 
 1. Due reservations.

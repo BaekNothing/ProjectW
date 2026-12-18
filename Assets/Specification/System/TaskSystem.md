@@ -923,6 +923,8 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
   questions, replies, approvals, and proposal history appear only in Proposal Desk and are excluded
   from Mail unread counts. Ordinary requests, constraints, incidents, and delivery correspondence
   remain in Mail. Notifications identify proposal events as `업무제안`, not `메일`.
+- Personnel interview requests remain in Mail as HR correspondence but open a blocking interview
+  modal. AUTO pauses until the interview is opened and its approval or rejection is recorded.
 
 - Stakeholder Request mail is the entry point for the core prototype. It contains the original
   brief, revealed constraints, deadline, and clarification actions but never displays work-block or
@@ -1120,6 +1122,8 @@ or the mouse wheel.
 - Work history includes persisted Task events, accumulated output, touched and closed Tasks,
   success outcomes, parallel support, and derived achievements. Selecting `업무기록 · 업적` from
   the crew panel opens this section without changing assignment state.
+- Crew detail and cards show employment status, adjusted salary, active leave, and planned leave.
+  Departed workers remain visible as historical profiles but cannot be assigned or paid.
 - The crew list, detail, and messenger show trust toward the responsible officer on a 0–100 scale
   with a readable relationship summary.
 - Crew profile metadata is owned by `task-system.json`.

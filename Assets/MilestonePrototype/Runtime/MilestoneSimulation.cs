@@ -36,6 +36,7 @@ namespace ProjectW.MilestonePrototype
         private int nextRandomWorkId;
         private int nextReadyProposalId;
         private int nextProposalBatchDay;
+        private int nextPersonnelChallengeDay;
         private bool automaticOperationsActive;
 
         public int Day { get; private set; } = 1;
@@ -134,8 +135,11 @@ namespace ProjectW.MilestonePrototype
             Groups.Any(group => group.Id == mail.TargetWorkId && group.AwaitingAcceptance));
 
         public bool HasPendingIncidentDecision => PendingIncidentOffer != null;
+        public MailEvent PendingPersonnelRequest => Mail.FirstOrDefault(mail =>
+            mail.IsPersonnelRequest && !mail.Resolved && mail.ArrivalDay <= Day);
+        public bool HasPendingPersonnelDecision => PendingPersonnelRequest != null;
         public bool CanAdvanceDay => !IsLost && !MustResolveCriticalChoice &&
-                                     !HasPendingIncidentDecision;
+                                     !HasPendingIncidentDecision && !HasPendingPersonnelDecision;
 
         public int NextEventDay
         {
@@ -177,6 +181,7 @@ namespace ProjectW.MilestonePrototype
                 }
                 if (!MidpointReviewIssued)
                     next = EarlierFutureDay(next, MidpointReviewDay, Day);
+                next = EarlierFutureDay(next, nextPersonnelChallengeDay, Day);
                 foreach (WorkGroup group in Groups)
                 {
                     if (group == null) continue;
@@ -210,6 +215,7 @@ namespace ProjectW.MilestonePrototype
                         group.HardDeadline == eventDay)) return "마감";
                 foreach (MailEvent mail in Mail)
                     if (mail != null && mail.ArrivalDay == eventDay) return "메일";
+                if (nextPersonnelChallengeDay == eventDay) return "인사 면담";
                 if (!MidpointReviewIssued && MidpointReviewDay == eventDay) return "중간평가";
                 foreach (WorkGroup group in Groups)
                     if (group != null && group.RevealDay == eventDay) return "작업 공개";
@@ -302,7 +308,8 @@ namespace ProjectW.MilestonePrototype
 
             foreach (MailEvent mail in Mail.Where(item => item.ArrivalDay <= Day && !item.Resolved &&
                          !item.IsCritical && !item.IsProposal && !item.IsWeeklyFieldReport &&
-                         !item.IsBossRequest && string.IsNullOrEmpty(item.StakeholderRequestId) &&
+                         !item.IsBossRequest && !item.IsPersonnelRequest &&
+                         string.IsNullOrEmpty(item.StakeholderRequestId) &&
                          !IsWeeklyFieldIncidentMail(item)).ToList())
                 if (ResolveMail(mail.Id)) resolved++;
 
@@ -746,6 +753,7 @@ namespace ProjectW.MilestonePrototype
             CampaignEndDay = data.CampaignEndDay;
             MidpointReviewDay = data.MidpointReviewDay;
             Resources = data.StartingResources;
+            nextPersonnelChallengeDay = Math.Max(2, balance.PersonnelFirstDay);
             CompetencyAutoAssignment = true;
             Groups.AddRange(data.Works);
             Tasks.AddRange(data.Tasks);
@@ -942,7 +950,12 @@ namespace ProjectW.MilestonePrototype
                 Authority = source.Authority,
                 Mental = source.Mental,
                 DailyOutput = source.DailyOutput,
-                RestScheduled = source.RestScheduled
+                RestScheduled = source.RestScheduled,
+                Departed = source.Departed,
+                PersonalLeaveDays = source.PersonalLeaveDays,
+                PlannedLeaveStartDay = source.PlannedLeaveStartDay,
+                SalaryAdjustment = source.SalaryAdjustment,
+                LastPersonnelEventDay = source.LastPersonnelEventDay
             };
         }
 
@@ -1153,7 +1166,9 @@ namespace ProjectW.MilestonePrototype
             if (string.IsNullOrEmpty(task.SelectedTaskBlockId)) return "작업 블록을 먼저 선택";
             if (crewIndex < 0 || crewIndex >= Crew.Count) return "담당자 없음";
             CrewMember member = Crew[crewIndex];
-            if (!member.Available) return member.InjuryDays > 0 ? "부상 중" : "휴식 예정";
+            if (!member.Available) return member.Departed ? "퇴사" :
+                member.PersonalLeaveDays > 0 ? "휴가·병가 중" :
+                member.InjuryDays > 0 ? "부상 중" : "휴식 예정";
             return string.Empty;
         }
 
@@ -1566,7 +1581,7 @@ namespace ProjectW.MilestonePrototype
         public bool Rest(int crewIndex)
         {
             if (crewIndex < 0 || crewIndex >= Crew.Count ||
-                Crew[crewIndex].InjuryDays > 0 || Crew[crewIndex].RestScheduled) return false;
+                !Crew[crewIndex].Available) return false;
             Crew[crewIndex].RestScheduled = true;
             Crew[crewIndex].History.Add($"DAY {Day}: 휴식 예약");
             Log($"{Crew[crewIndex].Name} 휴식 예약");
@@ -1592,6 +1607,7 @@ namespace ProjectW.MilestonePrototype
             if (crewIndex < 0 || crewIndex >= Crew.Count ||
                 Resources < cost) return false;
             CrewMember member = Crew[crewIndex];
+            if (member.Departed) return false;
             string previousPersonality = member.Personality;
             Resources -= cost;
             if (!inheritAbilities)
@@ -1646,6 +1662,7 @@ namespace ProjectW.MilestonePrototype
         {
             MailEvent mail = Mail.FirstOrDefault(item => item.Id == mailId && item.ArrivalDay <= Day);
             if (mail == null || mail.Resolved || mail.IsCritical || mail.IsProposal ||
+                mail.IsPersonnelRequest ||
                 mail.IsWeeklyFieldReport || IsWeeklyFieldIncidentMail(mail)) return false;
             mail.Read = true;
 
@@ -1672,6 +1689,145 @@ namespace ProjectW.MilestonePrototype
             mail.Resolved = true;
             Log($"메일 처리: {mail.Subject}");
             return true;
+        }
+
+        public bool OpenPersonnelInterview(string mailId)
+        {
+            MailEvent mail = Mail.FirstOrDefault(item => item.Id == mailId &&
+                item.IsPersonnelRequest && item.ArrivalDay <= Day && !item.Resolved);
+            if (mail == null || mail.PersonnelCrewIndex < 0 ||
+                mail.PersonnelCrewIndex >= Crew.Count) return false;
+            if (mail.PersonnelInterviewOpened) return true;
+            mail.Read = true;
+            mail.PersonnelInterviewOpened = true;
+            Crew[mail.PersonnelCrewIndex].History.Add(
+                $"DAY {Day}: {PersonnelRequestName(mail.PersonnelKind)} 면담");
+            Log($"인사 면담 시작: {Crew[mail.PersonnelCrewIndex].Name} · " +
+                PersonnelRequestName(mail.PersonnelKind));
+            return true;
+        }
+
+        public bool CanApprovePersonnelRequest(MailEvent mail)
+        {
+            if (mail == null || !mail.IsPersonnelRequest || mail.Resolved ||
+                mail.PersonnelCrewIndex < 0 || mail.PersonnelCrewIndex >= Crew.Count) return false;
+            if (mail.PersonnelKind == PersonnelRequestKind.JobChange)
+                return Resources >= balance.PersonnelRetentionCost;
+            if (mail.PersonnelKind == PersonnelRequestKind.Illness)
+                return Resources >= balance.UnscheduledCheckupResourceCost;
+            return true;
+        }
+
+        public bool ResolvePersonnelRequest(string mailId, bool approve)
+        {
+            MailEvent mail = Mail.FirstOrDefault(item => item.Id == mailId &&
+                item.IsPersonnelRequest && item.ArrivalDay <= Day && !item.Resolved);
+            if (mail == null || !mail.PersonnelInterviewOpened ||
+                mail.PersonnelCrewIndex < 0 || mail.PersonnelCrewIndex >= Crew.Count) return false;
+            if (approve && !CanApprovePersonnelRequest(mail)) return false;
+            CrewMember member = Crew[mail.PersonnelCrewIndex];
+            if (member.Departed) return false;
+
+            if (approve) ApplyApprovedPersonnelRequest(member, mail.PersonnelKind);
+            else ApplyRejectedPersonnelRequest(mail.PersonnelCrewIndex, member, mail.PersonnelKind);
+            member.Trust = Math.Max(0, Math.Min(100, member.Trust));
+            member.Dissatisfaction = Math.Max(0, Math.Min(100, member.Dissatisfaction));
+            member.Mental = Math.Max(0, Math.Min(100, member.Mental));
+            mail.PersonnelDecisionApproved = approve;
+            mail.Resolved = true;
+            mail.Read = true;
+            mail.Instruction = approve ? "면담 결과: 요청 승인" : "면담 결과: 요청 거절";
+            member.History.Add($"DAY {Day}: {PersonnelRequestName(mail.PersonnelKind)} " +
+                               (approve ? "승인" : "거절"));
+            Log($"인사 면담 {(approve ? "승인" : "거절")}: {member.Name} · " +
+                PersonnelRequestName(mail.PersonnelKind));
+            return true;
+        }
+
+        private void ApplyApprovedPersonnelRequest(CrewMember member, PersonnelRequestKind kind)
+        {
+            switch (kind)
+            {
+                case PersonnelRequestKind.JobChange:
+                    Resources = Math.Max(0, Resources - balance.PersonnelRetentionCost);
+                    member.SalaryAdjustment += balance.PersonnelSalaryIncrease;
+                    member.Trust += 15;
+                    member.Dissatisfaction -= 25;
+                    break;
+                case PersonnelRequestKind.Illness:
+                    Resources = Math.Max(0, Resources - balance.UnscheduledCheckupResourceCost);
+                    member.PersonalLeaveDays = Math.Max(member.PersonalLeaveDays,
+                        balance.PersonnelSickLeaveDays);
+                    member.Fatigue = Math.Max(0, member.Fatigue - 10);
+                    member.Trust += 12;
+                    member.Dissatisfaction -= 10;
+                    break;
+                case PersonnelRequestKind.Vacation:
+                    member.PlannedLeaveStartDay = Day + balance.PersonnelVacationLeadDays;
+                    member.Trust += 8;
+                    member.Dissatisfaction -= 15;
+                    break;
+                case PersonnelRequestKind.SalaryIncrease:
+                    member.SalaryAdjustment += balance.PersonnelSalaryIncrease;
+                    member.Trust += 10;
+                    member.Dissatisfaction -= 15;
+                    break;
+            }
+        }
+
+        private void ApplyRejectedPersonnelRequest(
+            int crewIndex, CrewMember member, PersonnelRequestKind kind)
+        {
+            switch (kind)
+            {
+                case PersonnelRequestKind.JobChange:
+                    member.Departed = true;
+                    member.Trust = 0;
+                    member.Dissatisfaction = 100;
+                    RemoveDepartedCrewFromPlans(crewIndex);
+                    break;
+                case PersonnelRequestKind.Illness:
+                    member.InjuryDays = Math.Max(member.InjuryDays,
+                        balance.PersonnelSickLeaveDays + 1);
+                    member.Trust -= 12;
+                    member.Dissatisfaction += 15;
+                    member.Mental -= 10;
+                    break;
+                case PersonnelRequestKind.Vacation:
+                    member.Trust -= 10;
+                    member.Dissatisfaction += 20;
+                    member.Mental -= 8;
+                    break;
+                case PersonnelRequestKind.SalaryIncrease:
+                    member.Trust -= 12;
+                    member.Dissatisfaction += 20;
+                    break;
+            }
+        }
+
+        private void RemoveDepartedCrewFromPlans(int crewIndex)
+        {
+            foreach (WorkTask task in Tasks)
+            {
+                if (task.AssignedCharacter == crewIndex) Detach(task, true);
+                if (task.PlannedCharacter == crewIndex) task.PlannedCharacter = -1;
+                if (task.ScheduledWorker != crewIndex) continue;
+                task.ScheduledDay = 0;
+                task.ScheduledWorker = -1;
+            }
+            RefreshStates();
+        }
+
+        public static string PersonnelRequestName(PersonnelRequestKind kind)
+        {
+            switch (kind)
+            {
+                case PersonnelRequestKind.JobChange: return "이직·잔류 협의";
+                case PersonnelRequestKind.Illness: return "질병 치료·병가";
+                case PersonnelRequestKind.Vacation: return "휴가 계획";
+                case PersonnelRequestKind.SalaryIncrease: return "연봉 인상";
+                default: return "인사 요청";
+            }
         }
 
         private void ApplyStandardMailEffect(MailEvent mail)
@@ -2290,6 +2446,7 @@ namespace ProjectW.MilestonePrototype
 
             bool weekendRest = CurrentWeekday == Weekday.Saturday || CurrentWeekday == Weekday.Sunday;
             bool regularFridayCheckup = IsRegularCheckupDay(Day);
+            BeginPersonnelAbsences(report);
             ApplyStaffingRecoveryPolicy(report, weekendRest);
             ApplyScheduledAssignments(report);
             ApplyPriorityPreemption(report);
@@ -2305,10 +2462,20 @@ namespace ProjectW.MilestonePrototype
                 bool medicalLeave = member.MedicalLeaveDay == Day;
                 pausedCrew[crewIndex] = weekendRest && !allOutAssignment ||
                                         medicalLeave && !allOutAssignment ||
-                                        member.InjuryDays > 0 || member.RestScheduled;
+                                        member.InjuryDays > 0 || member.PersonalLeaveDays > 0 ||
+                                        member.Departed || member.RestScheduled;
                 pausedConditions[crewIndex] = member.Condition;
+                if (member.Departed) continue;
                 if (regularFridayCheckup && !allOutAssignment) RecordMedicalResult(crewIndex);
                 if (member.InjuryDays > 0) member.InjuryDays--;
+                if (member.PersonalLeaveDays > 0)
+                {
+                    member.PersonalLeaveDays--;
+                    member.Fatigue = Math.Max(0, member.Fatigue - balance.RestRecovery);
+                    member.Mental = Math.Min(100, member.Mental + balance.WeekendMentalRecovery);
+                    report.Lines.Add($"{member.Name}: 승인된 휴가·병가 · 남은 {member.PersonalLeaveDays}일");
+                    continue;
+                }
                 if (weekendRest && !allOutAssignment)
                 {
                     int fatigueRecovery = ScalePerkValue(balance.WeekendFatigueRecovery,
@@ -2350,6 +2517,7 @@ namespace ProjectW.MilestonePrototype
             ResolveDueStakeholderPlanReviews(report);
             DeliverWeeklyFieldReport();
             DeliverMedicalResults();
+            GeneratePersonnelChallenge(report);
             RefreshStates();
             ApplyDeadlineResults(report);
             ApplyMidpointReview(report);
@@ -2360,6 +2528,107 @@ namespace ProjectW.MilestonePrototype
             if (report.Lines.Count == 0) report.Lines.Add("특이사항 없이 하루가 지났습니다.");
             foreach (string line in report.Lines) Log(line);
             return report;
+        }
+
+        private void BeginPersonnelAbsences(DayReport report)
+        {
+            foreach (CrewMember member in Crew)
+            {
+                if (member.Departed || member.PlannedLeaveStartDay <= 0 ||
+                    member.PlannedLeaveStartDay > Day) continue;
+                member.PersonalLeaveDays = Math.Max(member.PersonalLeaveDays,
+                    balance.PersonnelVacationDays);
+                member.PlannedLeaveStartDay = 0;
+                member.History.Add($"DAY {Day}: 승인된 휴가 시작");
+                report.Lines.Add($"{member.Name}: 승인된 휴가 시작 · {member.PersonalLeaveDays}일");
+            }
+        }
+
+        private void GeneratePersonnelChallenge(DayReport report)
+        {
+            if (Day < nextPersonnelChallengeDay || HasPendingPersonnelDecision) return;
+            int candidates = 0;
+            foreach (CrewMember candidateMember in Crew)
+                if (!candidateMember.Departed && (candidateMember.LastPersonnelEventDay <= 0 ||
+                    Day - candidateMember.LastPersonnelEventDay >=
+                    balance.PersonnelMinimumIntervalDays)) candidates++;
+            if (candidates == 0)
+            {
+                ScheduleNextPersonnelChallenge();
+                return;
+            }
+            int selected = random.Next(candidates);
+            int crewIndex = -1;
+            for (int index = 0; index < Crew.Count; index++)
+            {
+                CrewMember candidate = Crew[index];
+                if (candidate.Departed || candidate.LastPersonnelEventDay > 0 &&
+                    Day - candidate.LastPersonnelEventDay <
+                    balance.PersonnelMinimumIntervalDays) continue;
+                if (selected-- > 0) continue;
+                crewIndex = index;
+                break;
+            }
+            if (crewIndex < 0) return;
+            CrewMember member = Crew[crewIndex];
+            PersonnelRequestKind kind = SelectPersonnelRequest(member);
+            member.LastPersonnelEventDay = Day;
+            string requestName = PersonnelRequestName(kind);
+            Mail.Add(new MailEvent
+            {
+                Id = $"personnel-{Day}-{crewIndex}-{Mail.Count}",
+                ArrivalDay = Day,
+                From = member.Name,
+                Subject = $"[면담 요청] {member.Name} · {requestName}",
+                Body = PersonnelRequestBody(member, kind),
+                Instruction = "면담을 연 뒤 승인 또는 거절하세요. 결정 전에는 시간이 멈춥니다.",
+                Risk = kind == PersonnelRequestKind.JobChange ? RiskLevel.High : RiskLevel.Medium,
+                IsPersonnelRequest = true,
+                PersonnelKind = kind,
+                PersonnelCrewIndex = crewIndex
+            });
+            member.History.Add($"DAY {Day}: {requestName} 면담 요청");
+            report?.Lines.Add($"면담 요청: {member.Name} · {requestName}");
+            ScheduleNextPersonnelChallenge();
+        }
+
+        private void ScheduleNextPersonnelChallenge()
+        {
+            int minimum = Math.Max(1, balance.PersonnelMinimumIntervalDays);
+            int maximum = Math.Max(minimum, balance.PersonnelMaximumIntervalDays);
+            nextPersonnelChallengeDay = Day + random.Next(minimum, maximum + 1);
+        }
+
+        private PersonnelRequestKind SelectPersonnelRequest(CrewMember member)
+        {
+            if (member.Dissatisfaction >= 65 || member.Trust <= 25)
+                return PersonnelRequestKind.JobChange;
+            if (member.Fatigue >= 70 || member.Mental <= 35)
+                return PersonnelRequestKind.Illness;
+            int roll = random.Next(100);
+            if (roll < 25) return PersonnelRequestKind.JobChange;
+            if (roll < 50) return PersonnelRequestKind.Illness;
+            if (roll < 75) return PersonnelRequestKind.Vacation;
+            return PersonnelRequestKind.SalaryIncrease;
+        }
+
+        private static string PersonnelRequestBody(CrewMember member, PersonnelRequestKind kind)
+        {
+            switch (kind)
+            {
+                case PersonnelRequestKind.JobChange:
+                    return $"{member.Name}이 외부 제안과 현재 근무 조건 사이에서 고민하고 있습니다. " +
+                           "잔류 조건을 승인하지 않으면 팀을 떠납니다.";
+                case PersonnelRequestKind.Illness:
+                    return $"{member.Name}이 건강 악화를 알리고 치료와 병가를 요청했습니다. " +
+                           "거절하면 상태가 악화되어 더 긴 업무 공백이 발생합니다.";
+                case PersonnelRequestKind.Vacation:
+                    return $"{member.Name}이 사전에 휴가 일정을 협의하고 싶어 합니다. " +
+                           "승인하면 며칠 뒤 계획된 휴가가 시작됩니다.";
+                default:
+                    return $"{member.Name}이 성과와 책임 범위를 근거로 연봉 인상을 요청했습니다. " +
+                           "승인한 인상분은 다음 급여부터 반영됩니다.";
+            }
         }
 
         private void DeliverProposalResults(DayReport report)
@@ -2403,6 +2672,7 @@ namespace ProjectW.MilestonePrototype
             if (crewIndex < 0 || crewIndex >= Crew.Count || IsLost) return false;
             bool regular = IsRegularCheckupDay(Day);
             CrewMember member = Crew[crewIndex];
+            if (member.Departed) return false;
             foreach (MedicalResult result in PendingMedicalResults)
                 if (result.CrewIndex == crewIndex && result.ExamDay == Day) return false;
             if (!regular)
@@ -2484,10 +2754,10 @@ namespace ProjectW.MilestonePrototype
 
         public int CurrentBaseSalary(CrewMember member)
         {
-            if (member == null) return 0;
+            if (member == null || member.Departed) return 0;
             return balance.BaseSalary +
                    Math.Max(0, member.Experience) / balance.ExperiencePerSalaryIncrease *
-                   balance.SalaryIncrease;
+                   balance.SalaryIncrease + Math.Max(0, member.SalaryAdjustment);
         }
 
         public int TotalPayroll()
@@ -2504,7 +2774,8 @@ namespace ProjectW.MilestonePrototype
             Resources = Math.Max(0, Resources - payroll);
             report.Lines.Add($"급여 지급: 월 기본급 합계 -{payroll}자원");
             foreach (CrewMember member in Crew)
-                member.History.Add($"DAY {Day}: 기본급 {CurrentBaseSalary(member)} 지급");
+                if (!member.Departed)
+                    member.History.Add($"DAY {Day}: 기본급 {CurrentBaseSalary(member)} 지급");
         }
 
         public RiskLevel EffectiveRisk(WorkTask task)
@@ -3269,7 +3540,8 @@ namespace ProjectW.MilestonePrototype
             ActiveCriticalNodeArrivalDay = ActiveCriticalNodeArrivalDay,
             TaskSuccessChanceModifier = TaskSuccessChanceModifier,
             StaffingPlan = StaffingPlan,
-            StakeholderRequests = StakeholderRequests
+            StakeholderRequests = StakeholderRequests,
+            NextPersonnelChallengeDay = nextPersonnelChallengeDay
         };
 
         public bool Restore(CampaignSnapshot snapshot)
@@ -3315,6 +3587,9 @@ namespace ProjectW.MilestonePrototype
                 ReadyMadeProposals.AddRange(snapshot.ReadyMadeProposals);
             nextProposalBatchDay = snapshot.NextProposalBatchDay;
             nextReadyProposalId = snapshot.NextReadyProposalId;
+            nextPersonnelChallengeDay = snapshot.NextPersonnelChallengeDay > Day
+                ? snapshot.NextPersonnelChallengeDay
+                : Day + Math.Max(1, balance.PersonnelMinimumIntervalDays);
             EnsurePlanningPipeline();
             PendingMedicalResults = snapshot.PendingMedicalResults ?? new MedicalResult[0];
             ActiveCriticalEventId = snapshot.ActiveCriticalEventId;
@@ -4045,6 +4320,7 @@ namespace ProjectW.MilestonePrototype
             for (int worker = 0; worker < Crew.Count; worker++)
             {
                 CrewMember member = Crew[worker];
+                if (member.Departed || member.PersonalLeaveDays > 0) continue;
                 CrewOperatingPolicy policy = CrewPolicy(worker);
                 bool recoveryMode = policy.Mode == CrewOperatingMode.Recovery;
                 if (!recoveryMode && member.Fatigue < policy.FatigueLimit) continue;

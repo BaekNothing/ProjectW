@@ -270,7 +270,9 @@ fallback. The address points to the stable complete-image fallback; registered m
 addresses and roster-slot combinations are code-owned catalog data, not spreadsheet fields. Codex
 may review competency coverage and suggest numeric alternatives. Exported fields are the current
 `CrewMember` initial-definition fields; runtime condition, assignment, history, and medical fields
-are excluded.
+also retain personnel-event state: departure, personal-leave days, planned-leave start, salary
+adjustment, and the last personnel-event day. These runtime fields are excluded from authored crew
+templates.
 
 ### `Codex`
 

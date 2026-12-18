@@ -99,6 +99,15 @@ namespace ProjectW.MilestonePrototype
             if (data.Crew.Length != MilestoneSimulation.TeamSize)
                 throw new InvalidOperationException(
                     $"A field team must contain exactly {MilestoneSimulation.TeamSize} crew members.");
+            if (data.Balance.PersonnelFirstDay < 2 ||
+                data.Balance.PersonnelMinimumIntervalDays < 1 ||
+                data.Balance.PersonnelMaximumIntervalDays < data.Balance.PersonnelMinimumIntervalDays ||
+                data.Balance.PersonnelVacationLeadDays < 0 ||
+                data.Balance.PersonnelVacationDays < 1 ||
+                data.Balance.PersonnelSickLeaveDays < 1 ||
+                data.Balance.PersonnelRetentionCost < 0 ||
+                data.Balance.PersonnelSalaryIncrease < 0)
+                throw new InvalidOperationException("Personnel challenge balance values are invalid.");
             foreach (CrewMember member in data.Crew)
             {
                 if (member == null || string.IsNullOrWhiteSpace(member.Personality))

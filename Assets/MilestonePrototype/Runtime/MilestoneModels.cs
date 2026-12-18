@@ -17,6 +17,7 @@ namespace ProjectW.MilestonePrototype
     public enum BossPreference { Stability, Growth, Efficiency }
     public enum CrewOperatingMode { Starter, Support, Recovery, Emergency }
     public enum OperationsStyle { Continuity, Balanced, Deadline, Growth }
+    public enum PersonnelRequestKind { None, JobChange, Illness, Vacation, SalaryIncrease }
 
     [Serializable]
     public sealed class WorkTask
@@ -102,10 +103,17 @@ namespace ProjectW.MilestonePrototype
         public int MedicalFileFatigue;
         public int MedicalFileMental;
         public int MedicalFileTrust;
+        public bool Departed;
+        public int PersonalLeaveDays;
+        public int PlannedLeaveStartDay;
+        public int SalaryAdjustment;
+        public int LastPersonnelEventDay;
         public List<string> History = new List<string>();
 
-        public bool Available => InjuryDays <= 0 && !RestScheduled;
-        public string Condition => InjuryDays > 0 ? $"부상 {InjuryDays}일" : Fatigue >= 80 ? "소진" : Fatigue >= 55 ? "과로" : Fatigue >= 30 ? "피로" : "정상";
+        public bool Available => !Departed && InjuryDays <= 0 && PersonalLeaveDays <= 0 && !RestScheduled;
+        public string Condition => Departed ? "퇴사" : PersonalLeaveDays > 0 ? $"휴가 {PersonalLeaveDays}일" :
+            InjuryDays > 0 ? $"부상 {InjuryDays}일" : Fatigue >= 80 ? "소진" :
+            Fatigue >= 55 ? "과로" : Fatigue >= 30 ? "피로" : "정상";
 
         public static string CompetencyGrade(int value)
         {
@@ -192,6 +200,14 @@ namespace ProjectW.MilestonePrototype
         public int RegenerationResourceCost = 3;
         public int RegenerationAbilityInheritanceCost = 5;
         public int RegenerationPerkInheritanceCost = 4;
+        public int PersonnelFirstDay = 8;
+        public int PersonnelMinimumIntervalDays = 7;
+        public int PersonnelMaximumIntervalDays = 12;
+        public int PersonnelVacationLeadDays = 2;
+        public int PersonnelVacationDays = 3;
+        public int PersonnelSickLeaveDays = 3;
+        public int PersonnelRetentionCost = 2;
+        public int PersonnelSalaryIncrease = 1;
         public int RegenerationPersonalityRetentionWeight = 60;
         public int PayrollIntervalDays = 30;
         public int BaseSalary = 1;
@@ -578,6 +594,11 @@ namespace ProjectW.MilestonePrototype
           public bool IsWeeklyFieldReport;
           public WeeklyFieldDecisionItem[] WeeklyFieldItems;
           public string StakeholderRequestId;
+          public bool IsPersonnelRequest;
+          public PersonnelRequestKind PersonnelKind;
+          public int PersonnelCrewIndex = -1;
+          public bool PersonnelInterviewOpened;
+          public bool PersonnelDecisionApproved;
     }
 
     [Serializable]
@@ -660,6 +681,7 @@ namespace ProjectW.MilestonePrototype
         public int TaskSuccessChanceModifier;
         public StaffingPlan StaffingPlan;
         public StakeholderRequestState[] StakeholderRequests;
+        public int NextPersonnelChallengeDay;
     }
 
 }
