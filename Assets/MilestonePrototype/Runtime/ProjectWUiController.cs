@@ -64,6 +64,7 @@ namespace ProjectW.MilestonePrototype
         private bool simulationPaused;
         private bool automaticPopupPaused;
         private bool showFormerCrew;
+        private int selectedCrewIndex;
         private int simulationSpeed = 1;
         private float simulatedDayElapsed;
         private float lastAutomationUpdateAt;
@@ -706,12 +707,178 @@ namespace ProjectW.MilestonePrototype
         private void BuildCrew()
         {
             SetPageHeader("STAFFING", "조직과 승무원");
-            var recruiting = Section("인력 채용", "언제든 추가 채용하거나 특정 퇴사자의 후임 조건으로 채용할 수 있습니다.");
+            EnsureSelectedCrewVisible();
+
+            var toolbar = Box("page-toolbar");
+            var rosterCopy = Box("summary-row");
+            rosterCopy.Add(Text("승무원 인사카드", "section-title"));
+            rosterCopy.Add(Text("이름을 선택하면 한 사람의 인사·역량·배치 기록을 집중해서 봅니다.", "muted"));
+            toolbar.Add(rosterCopy);
+            var toolbarActions = Box("button-row");
+            Button formerToggle = ActionButton(showFormerCrew
+                ? "퇴사자 숨기기" : "퇴사자 포함 전체보기", "secondary");
+            formerToggle.clicked += () =>
+            {
+                showFormerCrew = !showFormerCrew;
+                Navigate("crew");
+            };
+            Button recruit = ActionButton("추가모집", "primary");
+            recruit.clicked += ShowRecruitmentPopup;
+            toolbarActions.Add(formerToggle);
+            toolbarActions.Add(recruit);
+            toolbar.Add(toolbarActions);
+            pageContent.Add(toolbar);
+
+            var nameTabs = new ScrollView(ScrollViewMode.Horizontal);
+            var nameTabRow = Box("button-row");
+            for (int index = 0; index < game.Crew.Count; index++)
+            {
+                int crewIndex = index;
+                CrewMember crew = game.Crew[index];
+                if (crew.Departed && !showFormerCrew) continue;
+                Button tab = ActionButton(crew.Name + (crew.Departed ? " · 퇴사" : string.Empty),
+                    selectedCrewIndex == crewIndex ? "primary" : "secondary");
+                tab.clicked += () =>
+                {
+                    selectedCrewIndex = crewIndex;
+                    Navigate("crew");
+                };
+                nameTabRow.Add(tab);
+            }
+            nameTabs.Add(nameTabRow);
+            pageContent.Add(nameTabs);
+
+            if (selectedCrewIndex >= 0 && selectedCrewIndex < game.Crew.Count)
+                pageContent.Add(BuildCrewPersonnelCard(selectedCrewIndex));
+            else
+                pageContent.Add(Empty("표시할 승무원이 없습니다. 추가모집으로 새 승무원을 채용할 수 있습니다."));
+        }
+
+        private void EnsureSelectedCrewVisible()
+        {
+            if (selectedCrewIndex >= 0 && selectedCrewIndex < game.Crew.Count &&
+                (showFormerCrew || !game.Crew[selectedCrewIndex].Departed)) return;
+            selectedCrewIndex = -1;
+            for (int index = 0; index < game.Crew.Count; index++)
+                if (showFormerCrew || !game.Crew[index].Departed)
+                {
+                    selectedCrewIndex = index;
+                    return;
+                }
+        }
+
+        private VisualElement BuildCrewPersonnelCard(int crewIndex)
+        {
+            CrewMember crew = game.Crew[crewIndex];
+            CrewOperatingPolicy policy = game.CrewPolicy(crewIndex);
+            var card = Section(crew.Name, $"{crew.Personality} · {RoleLabel(crew.Specialty)} 담당");
+            card.style.width = Length.Percent(100f);
+
+            var identity = Box("page-toolbar");
+            var identityCopy = Box("summary-row");
+            identityCopy.Add(Badge(crew.Condition, ConditionIntent(crew)));
+            identityCopy.Add(Text(crew.Departed ? "퇴사자 인사기록" : "재직 승무원 인사기록", "eyebrow"));
+            identityCopy.Add(Text(string.IsNullOrEmpty(crew.Memo) ? "등록된 인사 메모가 없습니다." : crew.Memo, "body"));
+            identity.Add(identityCopy);
+            if (!crew.Departed && crew.RecruitmentQuality != RecruitmentQuality.None)
+                identity.Add(Badge(MilestoneSimulation.RecruitmentQualityLabel(crew.RecruitmentQuality),
+                    crew.RecruitmentQuality == RecruitmentQuality.Exceptional ? "success" :
+                    crew.RecruitmentQuality == RecruitmentQuality.Developing ? "warning" : "neutral"));
+            card.Add(identity);
+
+            var metrics = Box("metric-grid");
+            metrics.Add(Metric("근속", game.CrewTenureDays(crew) + "일",
+                crew.Departed ? $"D{crew.EmploymentEndDay:00} 퇴사" : $"D{crew.EmploymentStartDay:00} 입사"));
+            metrics.Add(Metric("현재 기본급", game.CurrentBaseSalary(crew).ToString(),
+                crew.SalaryAdjustment == 0 ? "조정 없음" : $"조정 {crew.SalaryAdjustment:+#;-#;0}"));
+            metrics.Add(Metric("운영 모드", policy.Mode.ToString(), crew.RestScheduled ? "휴식 예약됨" : "근무 가능"));
+            metrics.Add(Metric("경험", crew.Experience.ToString(), $"일 생산성 {crew.DailyOutput:0.##}"));
+            card.Add(metrics);
+
+            var detailGrid = Box("card-grid");
+            var condition = Section("상태와 관계", "현재 업무 지속 가능성과 조직 관계");
+            condition.Add(Progress("피로", crew.Fatigue));
+            condition.Add(Progress("불만", crew.Dissatisfaction));
+            condition.Add(Progress("신뢰", crew.Trust));
+            condition.Add(Progress("멘탈", crew.Mental));
+            condition.Add(Text(crew.PlannedLeaveStartDay > 0
+                ? $"D{crew.PlannedLeaveStartDay:00} 계획 휴가 · 현재 잔여 휴가 {crew.PersonalLeaveDays}일"
+                : crew.PersonalLeaveDays > 0 ? $"현재 휴가 중 · {crew.PersonalLeaveDays}일 남음" : "예정된 휴가 없음", "caption"));
+            detailGrid.Add(condition);
+
+            var profile = Section("인사 프로필", "전문 영역과 보유 특성");
+            profile.Add(Text($"전문 영역  {RoleLabel(crew.Specialty)} · 숙련도 {crew.Skill}", "body"));
+            profile.Add(Text("특성  " + CrewPerksText(crew), "body"));
+            profile.Add(Text(CrewStatsText(crew), "caption"));
+            detailGrid.Add(profile);
+            card.Add(detailGrid);
+
+            var competencies = Section("역량 상세", "등급과 수치를 함께 표시합니다.");
+            var competencyGrid = Box("metric-grid");
+            for (int index = 0; index < CrewMember.CompetencyCount; index++)
+            {
+                int value = crew.Competencies != null && index < crew.Competencies.Length
+                    ? crew.Competencies[index] : CrewMember.MinimumCompetency;
+                competencyGrid.Add(Metric(CompetencyName(index), CrewMember.CompetencyGrade(value), value + " / 7"));
+            }
+            competencies.Add(competencyGrid);
+            card.Add(competencies);
+
+            var assignments = Section("현재 배치", "진행·예약·계획에 포함된 업무");
+            int assignmentCount = 0;
+            foreach (WorkTask task in game.Tasks)
+            {
+                if (task == null || (task.AssignedCharacter != crewIndex && task.PlannedCharacter != crewIndex) ||
+                    task.State == TaskState.Complete || task.State == TaskState.Failed) continue;
+                string assignmentKind = task.AssignedCharacter == crewIndex ? "진행" : "계획";
+                assignments.Add(Text($"{assignmentKind} · {task.Name} · 마감 D{task.Deadline:00}", "body"));
+                assignmentCount++;
+            }
+            if (assignmentCount == 0) assignments.Add(Empty(crew.Departed ? "퇴사 시점에 모든 배치가 해제되었습니다." : "현재 배치된 업무가 없습니다."));
+            card.Add(assignments);
+
+            var actions = Box("button-row");
+            Button mode = ActionButton("모드 변경", "secondary");
+            mode.clicked += () => { CycleMode(crewIndex); SaveAndRefresh("crew"); };
+            Button rest = ActionButton(crew.RestScheduled ? "휴식 예약됨" : "휴식 예약", "secondary");
+            rest.clicked += () => { game.Rest(crewIndex); SaveAndRefresh("crew"); };
+            mode.SetEnabled(!crew.Departed);
+            rest.SetEnabled(!crew.Departed);
+            Button history = ActionButton("업무기록 · 업적", "primary");
+            history.clicked += () => ShowCrewHistory(crewIndex);
+            actions.Add(mode);
+            actions.Add(rest);
+            actions.Add(history);
+            card.Add(actions);
+            return card;
+        }
+
+        private static string CrewPerksText(CrewMember crew)
+        {
+            if (crew.Perks == null || crew.Perks.Length == 0) return "등록 없음";
+            string value = string.Empty;
+            for (int index = 0; index < crew.Perks.Length; index++)
+            {
+                if (index > 0) value += " · ";
+                value += crew.Perks[index];
+            }
+            return value;
+        }
+
+        private void ShowRecruitmentPopup()
+        {
+            modalHost.Clear();
+            var overlay = Box("modal-overlay");
+            var dialog = Section("추가모집", "언제든 추가 채용하거나 특정 퇴사자의 후임 조건으로 모집할 수 있습니다.");
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.maxHeight = 520f;
+
             var recruitActions = Box("button-row");
             Button additional = ActionButton("추가 인력 채용", "primary");
             additional.clicked += () =>
             {
                 game.StartRecruitment();
+                modalHost.Clear();
                 SaveAndRefresh("crew");
             };
             recruitActions.Add(additional);
@@ -728,66 +895,28 @@ namespace ProjectW.MilestonePrototype
                 replacement.clicked += () =>
                 {
                     game.StartRecruitment(formerName);
+                    modalHost.Clear();
                     SaveAndRefresh("crew");
                 };
                 recruitActions.Add(replacement);
             }
-            recruiting.Add(recruitActions);
+            scroll.Add(recruitActions);
+
+            int activeRecruitments = 0;
             foreach (RecruitmentRequest request in game.Recruitments)
             {
                 if (request == null || request.Completed) continue;
                 string condition = string.IsNullOrEmpty(request.ReplacementCrewName)
                     ? "추가 인력" : request.ReplacementCrewName + " 퇴사자 후임";
-                recruiting.Add(Text($"채용 진행 · {condition} · D{request.CompletionDay:00} 합류 예정", "muted"));
+                scroll.Add(Text($"채용 진행 · {condition} · D{request.CompletionDay:00} 합류 예정", "muted"));
+                activeRecruitments++;
             }
-            Button formerToggle = ActionButton(showFormerCrew
-                ? "퇴사자 숨기기" : "퇴사자 포함 전체보기", "secondary");
-            formerToggle.clicked += () =>
-            {
-                showFormerCrew = !showFormerCrew;
-                Navigate("crew");
-            };
-            recruiting.Add(formerToggle);
-            pageContent.Add(recruiting);
-
-            var grid = Box("card-grid");
-            for (int index = 0; index < game.Crew.Count; index++)
-            {
-                int crewIndex = index;
-                CrewMember crew = game.Crew[index];
-                if (crew.Departed && !showFormerCrew) continue;
-                CrewOperatingPolicy policy = game.CrewPolicy(index);
-                var card = Section(crew.Name, $"{crew.Personality} · {crew.Specialty}");
-                card.Add(Badge(crew.Condition, ConditionIntent(crew)));
-                card.Add(Progress("피로", crew.Fatigue));
-                card.Add(Progress("불만", crew.Dissatisfaction));
-                card.Add(Progress("신뢰", crew.Trust));
-                card.Add(Text($"전문 영역  {crew.Specialty}  ·  운영 모드 {policy.Mode}", "body"));
-                card.Add(Text($"현재 기본급 {game.CurrentBaseSalary(crew)} · " +
-                              (crew.PlannedLeaveStartDay > 0 ? $"휴가 D{crew.PlannedLeaveStartDay:00} 예정" :
-                                  crew.Departed ? "퇴사자 기록" : "재직 중") +
-                              $" · 근속 {game.CrewTenureDays(crew)}일", "caption"));
-                if (!crew.Departed && crew.RecruitmentQuality != RecruitmentQuality.None)
-                    card.Add(Badge(MilestoneSimulation.RecruitmentQualityLabel(crew.RecruitmentQuality),
-                        crew.RecruitmentQuality == RecruitmentQuality.Exceptional ? "success" :
-                        crew.RecruitmentQuality == RecruitmentQuality.Developing ? "warning" : "neutral"));
-                card.Add(Text(CrewStatsText(crew), "caption"));
-                var actions = Box("button-row");
-                Button mode = ActionButton("모드 변경", "secondary");
-                mode.clicked += () => { CycleMode(crewIndex); SaveAndRefresh("crew"); };
-                Button rest = ActionButton(crew.RestScheduled ? "휴식 예약됨" : "휴식 예약", "secondary");
-                rest.clicked += () => { game.Rest(crewIndex); SaveAndRefresh("crew"); };
-                mode.SetEnabled(!crew.Departed);
-                rest.SetEnabled(!crew.Departed);
-                actions.Add(mode);
-                actions.Add(rest);
-                Button history = ActionButton("업무기록 · 업적", "secondary");
-                history.clicked += () => ShowCrewHistory(crewIndex);
-                actions.Add(history);
-                card.Add(actions);
-                grid.Add(card);
-            }
-            pageContent.Add(grid);
+            if (activeRecruitments == 0) scroll.Add(Empty("현재 진행 중인 채용이 없습니다."));
+            dialog.Add(scroll);
+            Button close = ActionButton("닫기", "secondary");
+            close.clicked += () => modalHost.Clear();
+            dialog.Add(close);
+            ShowModal(overlay, dialog);
         }
 
         private bool HasActiveRecruitmentFor(string formerName)
@@ -1925,11 +2054,13 @@ namespace ProjectW.MilestonePrototype
             var overlay = Box("modal-overlay");
             var dialog = Section("인사 면담", crew.Name + " · " +
                 MilestoneSimulation.PersonnelRequestName(request.PersonnelKind));
-            dialog.Add(Badge("자동 진행 일시정지", request.PersonnelKind == PersonnelRequestKind.JobChange
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.maxHeight = 520f;
+            scroll.Add(Badge("자동 진행 일시정지", request.PersonnelKind == PersonnelRequestKind.JobChange
                 ? "error" : "warning"));
-            dialog.Add(Text(request.Body, "body"));
-            dialog.Add(Text($"현재 상태 · 신뢰 {crew.Trust} · 불만 {crew.Dissatisfaction} · " +
-                            $"피로 {crew.Fatigue} · 기본급 {game.CurrentBaseSalary(crew)}", "muted"));
+            scroll.Add(Text(WrapPopupText(request.Body, 34), "body"));
+            scroll.Add(Text(WrapPopupText($"현재 상태 · 신뢰 {crew.Trust} · 불만 {crew.Dissatisfaction} · " +
+                            $"피로 {crew.Fatigue} · 기본급 {game.CurrentBaseSalary(crew)}", 34), "muted"));
 
             if (!request.PersonnelInterviewOpened)
             {
@@ -1941,17 +2072,18 @@ namespace ProjectW.MilestonePrototype
                     modalHost.Clear();
                     SaveAndRefresh(activePage);
                 };
-                dialog.Add(interview);
-                dialog.Add(Text("면담을 시작하면 요청의 영향과 선택지를 검토합니다.", "caption"));
+                scroll.Add(interview);
+                scroll.Add(Text("면담을 시작하면 요청의 영향과 선택지를 검토합니다.", "caption"));
+                dialog.Add(scroll);
                 ShowModal(overlay, dialog);
                 return;
             }
 
             var effects = Box("summary-row");
             effects.Add(Text("결정 영향", "summary-title"));
-            effects.Add(Text(PersonnelApprovalEffect(request.PersonnelKind), "body"));
-            effects.Add(Text(PersonnelRejectionEffect(request.PersonnelKind), "warning-text"));
-            dialog.Add(effects);
+            effects.Add(Text(WrapPopupText(PersonnelApprovalEffect(request.PersonnelKind), 34), "body"));
+            effects.Add(Text(WrapPopupText(PersonnelRejectionEffect(request.PersonnelKind), 34), "warning-text"));
+            scroll.Add(effects);
             var actions = Box("button-row");
             Button approve = ActionButton("요청 승인", "primary");
             approve.SetEnabled(game.CanApprovePersonnelRequest(request));
@@ -1971,8 +2103,40 @@ namespace ProjectW.MilestonePrototype
             };
             actions.Add(approve);
             actions.Add(reject);
-            dialog.Add(actions);
+            scroll.Add(actions);
+            dialog.Add(scroll);
             ShowModal(overlay, dialog);
+        }
+
+        private static string WrapPopupText(string value, int maximumCharacters)
+        {
+            if (string.IsNullOrEmpty(value) || maximumCharacters <= 0) return value;
+            string wrapped = string.Empty;
+            int column = 0;
+            for (int index = 0; index < value.Length; index++)
+            {
+                char character = value[index];
+                if (character == '\n')
+                {
+                    wrapped += character;
+                    column = 0;
+                    continue;
+                }
+                if (column >= maximumCharacters && character == ' ')
+                {
+                    wrapped += '\n';
+                    column = 0;
+                    continue;
+                }
+                if (column >= maximumCharacters + 6)
+                {
+                    wrapped += '\n';
+                    column = 0;
+                }
+                wrapped += character;
+                column++;
+            }
+            return wrapped;
         }
 
         private string PersonnelApprovalEffect(PersonnelRequestKind kind)

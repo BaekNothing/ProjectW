@@ -1117,19 +1117,23 @@ or the mouse wheel.
 
 ## Crew Detail UI
 
-- Selecting a crew member opens a separate crew-detail window.
-- The detail shows a portrait area, name, memo, perks, current assignment, and work history.
+- The crew page uses a horizontally scrollable row of crew-name tabs. Selecting a tab shows one
+  spacious personnel card below instead of placing every crew card in a single grid.
+- The selected personnel card shows identity and employment data, memo, perks, condition and
+  relationship gauges, all competency grades, current assignments, and work-history access.
 - Work history includes persisted Task events, accumulated output, touched and closed Tasks,
   success outcomes, parallel support, and derived achievements. Selecting `업무기록 · 업적` from
   the crew panel opens this section without changing assignment state.
 - Crew detail and cards show employment status, adjusted salary, active leave, and planned leave.
   Departed workers remain visible as historical profiles but cannot be assigned or paid.
-- Crew recruitment is a separate always-available panel with `추가 인력` and named
-  `퇴사자 후임` conditions plus expected completion days. New workers are appended as new profiles
+- Crew recruitment opens from the upper-right `추가모집` action as a separate popup with
+  `추가 인력` and named `퇴사자 후임` conditions plus expected completion days. New workers are appended as new profiles
   and reveal their Developing/Standard/Exceptional hiring grade. Departed profiles are hidden from
   the default roster and remain available through `퇴사자 포함 전체보기`. Every card shows tenure;
   departed tenure stops on the departure day. Crew history keeps interview, handover overload,
   recruitment, and joining records.
+- Personnel interview content is contained in a vertically scrollable body and long Korean copy is
+  line-broken inside the popup so the request, effects, and decision controls remain within its bounds.
 - The crew list, detail, and messenger show trust toward the responsible officer on a 0–100 scale
   with a readable relationship summary.
 - Crew profile metadata is owned by `task-system.json`.
