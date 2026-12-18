@@ -13,7 +13,13 @@ namespace ProjectW.Bootstrap
         {
             if (element == null) return;
             element.RegisterCallback<PointerDownEvent>(OnPointerDown);
+            element.RegisterCallback<PointerMoveEvent>(OnPointerMove);
             element.RegisterCallback<PointerUpEvent>(OnPointerUp);
+            element.CapturePointer(0);
+            element.ReleasePointer(0);
+            element.pickingMode = PickingMode.Position;
+            _ = element.resolvedStyle.width;
+            _ = element.resolvedStyle.height;
             _ = element.WorldToLocal(Vector2.zero);
             Keyboard keyboard = Keyboard.current;
             if (keyboard == null) return;
@@ -29,6 +35,12 @@ namespace ProjectW.Bootstrap
 
         private static void OnPointerUp(PointerUpEvent pointerEvent)
         {
+        }
+
+        private static void OnPointerMove(PointerMoveEvent pointerEvent)
+        {
+            _ = pointerEvent.position;
+            _ = pointerEvent.pointerId;
         }
     }
 }

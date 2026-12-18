@@ -37,19 +37,17 @@ native plugins, Android settings, Unity, or HybridCLR change.
 
 ### Current base APK
 
-- Base version: `18`
+- Base version: `19`
 - Artifact: `APK/ProjectW-HybridCLR.apk`
-- Size: `52,972,314` bytes
-- SHA-256: `7bc71c102e188d0e8596d090ff5427fd8e6234f83f734297e3f404e30ca3c909`
+- Size: `53,042,434` bytes
+- SHA-256: `0d901895f9904fce8902879a7652bd9a4d63255c93c911b9fd8d1bfb0647cb80`
 - Required for: the StudioUI UI Toolkit title and operations workspace, the reviewed interaction
   and motion system (including focus and reduced motion), the unified remote Addressables
-  catalog/content pipeline, all fixed Bootstrap operations, and the worker-assignment preview's
-  pointer and keyboard dismissal surfaces. The APK also contains the retired SI annular sprite and
-  ring styles; the active HotUpdate planner now reuses the embedded generic card and responsive
-  grid controls for its top summary and aligned Task-card matrix.
+  catalog/content pipeline, all fixed Bootstrap operations, and persistent floating popups with
+  pointer-move, pointer-capture, explicit close, drag, and two-axis resize behavior.
 
-Older base APKs reject manifests whose `minBaseVersion` is `18`. Install base APK v18 once before
-consuming the current SI catalog-planning patches.
+Older base APKs reject manifests whose `minBaseVersion` is `19`. Install base APK v19 once before
+consuming the current floating-popup patches.
 
 ## Routine code patch workflow
 

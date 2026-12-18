@@ -15,12 +15,6 @@
     <type fullname="System.Linq.Enumerable" preserve="all" />
     <type fullname="System.Linq.IOrderedEnumerable`1" preserve="all" />
   </assembly>
-  <assembly fullname="Unity.InputSystem">
-    <type fullname="UnityEngine.InputSystem.Controls.AnyKeyControl" preserve="all" />
-    <type fullname="UnityEngine.InputSystem.Controls.ButtonControl" preserve="all" />
-    <type fullname="UnityEngine.InputSystem.Controls.KeyControl" preserve="all" />
-    <type fullname="UnityEngine.InputSystem.Keyboard" preserve="all" />
-  </assembly>
   <assembly fullname="UnityEngine.CoreModule">
     <type fullname="UnityEngine.Component" preserve="all" />
     <type fullname="UnityEngine.GameObject" preserve="all" />
@@ -31,7 +25,6 @@
     <type fullname="UnityEngine.TextAsset" preserve="all" />
     <type fullname="UnityEngine.Time" preserve="all" />
     <type fullname="UnityEngine.Transform" preserve="all" />
-    <type fullname="UnityEngine.Vector2" preserve="all" />
     <type fullname="UnityEngine.Vector3" preserve="all" />
   </assembly>
   <assembly fullname="UnityEngine.JSONSerializeModule">
@@ -41,15 +34,19 @@
     <type fullname="UnityEngine.UIElements.Button" preserve="all" />
     <type fullname="UnityEngine.UIElements.CallbackEventHandler" preserve="all" />
     <type fullname="UnityEngine.UIElements.DisplayStyle" preserve="all" />
-    <type fullname="UnityEngine.UIElements.EventBase" preserve="all" />
     <type fullname="UnityEngine.UIElements.EventCallback`1" preserve="all" />
     <type fullname="UnityEngine.UIElements.IEventHandler" preserve="all" />
+    <type fullname="UnityEngine.UIElements.IResolvedStyle" preserve="all" />
     <type fullname="UnityEngine.UIElements.IStyle" preserve="all" />
     <type fullname="UnityEngine.UIElements.Label" preserve="all" />
     <type fullname="UnityEngine.UIElements.Length" preserve="all" />
     <type fullname="UnityEngine.UIElements.PanelSettings" preserve="all" />
+    <type fullname="UnityEngine.UIElements.PickingMode" preserve="all" />
+    <type fullname="UnityEngine.UIElements.PointerCaptureHelper" preserve="all" />
     <type fullname="UnityEngine.UIElements.PointerDownEvent" preserve="all" />
     <type fullname="UnityEngine.UIElements.PointerEventBase`1" preserve="all" />
+    <type fullname="UnityEngine.UIElements.PointerMoveEvent" preserve="all" />
+    <type fullname="UnityEngine.UIElements.PointerUpEvent" preserve="all" />
     <type fullname="UnityEngine.UIElements.Position" preserve="all" />
     <type fullname="UnityEngine.UIElements.ScrollView" preserve="all" />
     <type fullname="UnityEngine.UIElements.ScrollViewMode" preserve="all" />
@@ -63,7 +60,6 @@
     <type fullname="UnityEngine.UIElements.UQueryBuilder`1" preserve="all" />
     <type fullname="UnityEngine.UIElements.UQueryExtensions" preserve="all" />
     <type fullname="UnityEngine.UIElements.VisualElement" preserve="all" />
-    <type fullname="UnityEngine.UIElements.VisualElementExtensions" preserve="all" />
     <type fullname="UnityEngine.UIElements.VisualTreeAsset" preserve="all" />
   </assembly>
   <assembly fullname="mscorlib">
@@ -73,6 +69,7 @@
     <type fullname="System.Array" preserve="all" />
     <type fullname="System.Boolean" preserve="all" />
     <type fullname="System.Byte" preserve="all" />
+    <type fullname="System.Char" preserve="all" />
     <type fullname="System.Collections.Generic.IEnumerable`1" preserve="all" />
     <type fullname="System.Collections.Generic.IEnumerator`1" preserve="all" />
     <type fullname="System.Collections.Generic.List`1" preserve="all" />

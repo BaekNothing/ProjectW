@@ -771,6 +771,9 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
   bar and restores the manual next-day action.
 - Opening any blocking popup freezes automatic time and the displayed day progress until the popup
   closes; passive notification toasts do not interrupt time.
+- Mail, Work history, proposal history, request-plan, notification-history, and Codex collections
+  render each item as one compact row containing its title, date or deadline, status, and at most
+  one additional summary value. Touching the row opens the full body and actions in a popup.
 - With FULL AUTO enabled, a newly arrived Stakeholder Request is opened, planned, staffed, and
   submitted without input. A rejected plan is revised/resubmitted, and accepted work enters the
   normal execution queue.
@@ -1072,9 +1075,8 @@ Costs must be shown before the player confirms a reassignment. The UI must not r
 - Selecting the summary opens a non-committing detail popup with required and actual grades,
   specialty match, efficiency, current and expected dissatisfaction, active Task count, and forced
   parallel-work state.
-- The detail popup remains visible after the opening tap. The next pointer/touch input, any keyboard
-  input, Android Back, Escape, or its close button dismisses it. Viewing it never mutates assignment
-  or campaign state.
+- The detail popup remains visible after the opening tap and across page navigation. Only its
+  explicit close action dismisses it; viewing it never mutates assignment or campaign state.
 
 ## Scroll and Touch Interaction
 
@@ -1110,6 +1112,10 @@ or the mouse wheel.
 - Minimize and close keep their visual size but use hit areas twice their width and height.
 - Escape closes the active non-minimized window, then the next active window on another press.
 - Nested scroll regions use the region where the gesture began and do not transfer the gesture mid-drag.
+- Detail popups are independent floating windows. Multiple informational popups may remain open,
+  their title area drags the window, and the bottom resize handle changes both width and height.
+  Page navigation never implicitly dismisses them. Blocking decision and confirmation popups use
+  the same move/resize behavior while retaining their blocking backdrop and required decision.
 - A two-finger pinch on a window changes that window's width and height around the gesture center.
 - Moving the two-finger gesture center moves the same window while the pinch remains active.
 - The window selected when the second finger begins remains the gesture target until fewer than two
@@ -1188,21 +1194,19 @@ Base APK v6 uses the project's active Input System package rather than the disab
 - Base APK v6 preserves the required `Unity.InputSystem` types and embeds the same behavior for
   offline fallback.
 
-### Current Base APK v15 Activation
+### Current Base APK v19 Activation
 
-- The currently supported installed baseline is base APK v15. Base APK v11 added the unified remote
-  Addressables path, v12 added the StudioUI UI Toolkit runtime, v13 added pointer callbacks, v14
-  added keyboard dismissal, and v15 embeds the reviewed interaction, motion, focus, feedback, and
-  reduced-motion resources.
-- Current development patches declare `minBaseVersion = 15`. Earlier base compatibility notes in
+- The currently supported installed baseline is base APK v19. Base APK v18 added the reviewed
+  pointer-position surface for the retired annular planner, and v19 adds the exact UI Toolkit
+  pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups.
+- Current development patches declare `minBaseVersion = 19`. Earlier base compatibility notes in
   this document are historical constraints, not supported alternatives for the active dev channel.
 - The exact approved AOT and Contracts surface remains authoritative in
   `Assets/Specification/Operation/HotUpdateAotSafety.md`; this section does not authorize additional
   Unity, package, platform, native, reflection, serialization, delegate, or generic dependencies.
-- Base APK v15 retains the reviewed v14 UI Toolkit and Input System surface. Its new behavior uses
-  existing class-list, inline display, PlayerPrefs, and `Time.unscaledTime` operations; it adds no
-  new AOT-facing member. It must be installed once before consuming v15 patches because StudioUI
-  UXML and USS resources remain APK-embedded.
+- Base APK v19 retains the complete v18 surface and embeds the transparent floating-popup style.
+  It must be installed once before consuming v19 patches because the pointer callback generic
+  shapes and StudioUI USS resources are fixed-layer dependencies.
 - Saturday and Sunday columns use a distinct background treatment and weekday labels so the
   non-working weekend cadence remains identifiable across the full planning horizon.
 - An unassigned Task row shows its next automatic-assignment candidate when one can currently be

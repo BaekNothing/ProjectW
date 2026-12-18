@@ -451,3 +451,25 @@ The active card-based SI planner no longer calls the v18 pointer-position, world
 managed ring-sector path. It reuses the generic `VisualElement`, `Label`, `Button`, class-list,
 callback, and modal surface already exercised by the installed base, so switching from the ring to
 cards is a HotUpdate-only presentation change and does not require another base rebuild.
+
+## Base APK v19 AOT Baseline
+
+Base APK v19 adds the exact UI Toolkit interaction surface required by persistent movable and
+resizable popup windows.
+
+It must bundle:
+
+- `BaseVersion = 19`;
+- the latest embedded `ProjectW.HotUpdate.dll.bytes`, gameplay data, UXML, and USS resources;
+- fixed-layer references to `VisualElement.RegisterCallback<PointerMoveEvent>`,
+  `CapturePointer(int)`, `ReleasePointer(int)`, the `pickingMode` setter, and
+  `VisualElement.resolvedStyle` width/height getters used for viewport clamping;
+- stable preservation for `PointerMoveEvent`, its `EventCallback<T>` delegate shape,
+  `PickingMode`, and the complete v18 surface.
+
+The approved HotUpdate use is limited to dragging a popup by its title, resizing it from its resize
+handle, and allowing pointer input to pass through the transparent area of informational popup
+overlays. It does not authorize unrelated UI Toolkit events, synthetic input, custom rendering, or
+arbitrary pointer-capture behavior. Patches using persistent floating popups must declare
+`minBaseVersion = 19`; device compatibility still requires an on-device drag, resize, navigation,
+stacking, and explicit-close smoke test.
