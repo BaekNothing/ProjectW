@@ -299,11 +299,12 @@ condition is reached.
   Rejection cancels the leave but raises dissatisfaction and future job-change risk.
 - Approved salary increases add `PersonnelSalaryIncrease` to every later payroll. Departed workers
   are unavailable for assignment and excluded from payroll.
-- A departed roster slot exposes `후임 채용 시작` in Crew. Recruitment takes an authored random
-  number of days and cannot be restarted while active. Candidate quality is rolled once and saved:
+- Crew exposes recruitment at all times, even with no vacancy. A request may use `추가 인력` or one
+  named `퇴사자 후임` as its hiring condition. Recruitment takes an authored random number of days;
+  the same former worker cannot have two active successor searches. Candidate quality is rolled once and saved:
   50% Developing below the initial slot baseline, 30% Standard at the baseline, and 20% Exceptional
-  above it. The result is revealed when the new worker joins; assignments resume through normal
-  staffing rules from the following work cycle.
+  above it. The result is revealed when the new worker is appended to the roster; assignments resume
+  through normal staffing rules from the following work cycle. The departed profile is never replaced.
 - Every request, interview, decision, leave start, handover, recruitment, and departure consequence persists in mail,
   campaign state, system log, and the worker's history.
 

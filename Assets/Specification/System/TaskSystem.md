@@ -1124,9 +1124,12 @@ or the mouse wheel.
   the crew panel opens this section without changing assignment state.
 - Crew detail and cards show employment status, adjusted salary, active leave, and planned leave.
   Departed workers remain visible as historical profiles but cannot be assigned or paid.
-- A departed card becomes a vacancy control with recruitment start and expected completion day.
-  Joined replacements reveal their Developing/Standard/Exceptional hiring grade. The crew history
-  keeps interview, handover overload, vacancy, recruitment, and joining records.
+- Crew recruitment is a separate always-available panel with `추가 인력` and named
+  `퇴사자 후임` conditions plus expected completion days. New workers are appended as new profiles
+  and reveal their Developing/Standard/Exceptional hiring grade. Departed profiles are hidden from
+  the default roster and remain available through `퇴사자 포함 전체보기`. Every card shows tenure;
+  departed tenure stops on the departure day. Crew history keeps interview, handover overload,
+  recruitment, and joining records.
 - The crew list, detail, and messenger show trust toward the responsible officer on a 0–100 scale
   with a readable relationship summary.
 - Crew profile metadata is owned by `task-system.json`.

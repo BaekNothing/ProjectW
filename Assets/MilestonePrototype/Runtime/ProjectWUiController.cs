@@ -63,6 +63,7 @@ namespace ProjectW.MilestonePrototype
         private bool automationEnabled;
         private bool simulationPaused;
         private bool automaticPopupPaused;
+        private bool showFormerCrew;
         private int simulationSpeed = 1;
         private float simulatedDayElapsed;
         private float lastAutomationUpdateAt;
@@ -705,11 +706,56 @@ namespace ProjectW.MilestonePrototype
         private void BuildCrew()
         {
             SetPageHeader("STAFFING", "조직과 승무원");
+            var recruiting = Section("인력 채용", "언제든 추가 채용하거나 특정 퇴사자의 후임 조건으로 채용할 수 있습니다.");
+            var recruitActions = Box("button-row");
+            Button additional = ActionButton("추가 인력 채용", "primary");
+            additional.clicked += () =>
+            {
+                game.StartRecruitment();
+                SaveAndRefresh("crew");
+            };
+            recruitActions.Add(additional);
+            for (int index = 0; index < game.Crew.Count; index++)
+            {
+                CrewMember former = game.Crew[index];
+                if (!former.Departed) continue;
+                string formerName = former.Name;
+                bool active = HasActiveRecruitmentFor(formerName);
+                Button replacement = ActionButton(active
+                    ? formerName + " 후임 채용 중"
+                    : formerName + " 퇴사자 후임", "secondary");
+                replacement.SetEnabled(!active);
+                replacement.clicked += () =>
+                {
+                    game.StartRecruitment(formerName);
+                    SaveAndRefresh("crew");
+                };
+                recruitActions.Add(replacement);
+            }
+            recruiting.Add(recruitActions);
+            foreach (RecruitmentRequest request in game.Recruitments)
+            {
+                if (request == null || request.Completed) continue;
+                string condition = string.IsNullOrEmpty(request.ReplacementCrewName)
+                    ? "추가 인력" : request.ReplacementCrewName + " 퇴사자 후임";
+                recruiting.Add(Text($"채용 진행 · {condition} · D{request.CompletionDay:00} 합류 예정", "muted"));
+            }
+            Button formerToggle = ActionButton(showFormerCrew
+                ? "퇴사자 숨기기" : "퇴사자 포함 전체보기", "secondary");
+            formerToggle.clicked += () =>
+            {
+                showFormerCrew = !showFormerCrew;
+                Navigate("crew");
+            };
+            recruiting.Add(formerToggle);
+            pageContent.Add(recruiting);
+
             var grid = Box("card-grid");
             for (int index = 0; index < game.Crew.Count; index++)
             {
                 int crewIndex = index;
                 CrewMember crew = game.Crew[index];
+                if (crew.Departed && !showFormerCrew) continue;
                 CrewOperatingPolicy policy = game.CrewPolicy(index);
                 var card = Section(crew.Name, $"{crew.Personality} · {crew.Specialty}");
                 card.Add(Badge(crew.Condition, ConditionIntent(crew)));
@@ -719,9 +765,8 @@ namespace ProjectW.MilestonePrototype
                 card.Add(Text($"전문 영역  {crew.Specialty}  ·  운영 모드 {policy.Mode}", "body"));
                 card.Add(Text($"현재 기본급 {game.CurrentBaseSalary(crew)} · " +
                               (crew.PlannedLeaveStartDay > 0 ? $"휴가 D{crew.PlannedLeaveStartDay:00} 예정" :
-                                  crew.Departed && crew.RecruitmentCompletionDay > 0
-                                      ? $"후임 채용 D{crew.RecruitmentCompletionDay:00} 완료 예정"
-                                      : crew.Departed ? "공석 · 채용 필요" : "재직 중"), "caption"));
+                                  crew.Departed ? "퇴사자 기록" : "재직 중") +
+                              $" · 근속 {game.CrewTenureDays(crew)}일", "caption"));
                 if (!crew.Departed && crew.RecruitmentQuality != RecruitmentQuality.None)
                     card.Add(Badge(MilestoneSimulation.RecruitmentQualityLabel(crew.RecruitmentQuality),
                         crew.RecruitmentQuality == RecruitmentQuality.Exceptional ? "success" :
@@ -736,19 +781,6 @@ namespace ProjectW.MilestonePrototype
                 rest.SetEnabled(!crew.Departed);
                 actions.Add(mode);
                 actions.Add(rest);
-                if (crew.Departed)
-                {
-                    Button recruit = ActionButton(crew.RecruitmentCompletionDay > 0
-                        ? $"채용 진행 중 · D{crew.RecruitmentCompletionDay:00}"
-                        : "후임 채용 시작", crew.RecruitmentCompletionDay > 0 ? "secondary" : "primary");
-                    recruit.SetEnabled(crew.RecruitmentCompletionDay <= 0);
-                    recruit.clicked += () =>
-                    {
-                        game.StartRecruitment(crewIndex);
-                        SaveAndRefresh("crew");
-                    };
-                    actions.Add(recruit);
-                }
                 Button history = ActionButton("업무기록 · 업적", "secondary");
                 history.clicked += () => ShowCrewHistory(crewIndex);
                 actions.Add(history);
@@ -756,6 +788,14 @@ namespace ProjectW.MilestonePrototype
                 grid.Add(card);
             }
             pageContent.Add(grid);
+        }
+
+        private bool HasActiveRecruitmentFor(string formerName)
+        {
+            foreach (RecruitmentRequest request in game.Recruitments)
+                if (request != null && !request.Completed &&
+                    request.ReplacementCrewName == formerName) return true;
+            return false;
         }
 
         private void CycleMode(int crewIndex)

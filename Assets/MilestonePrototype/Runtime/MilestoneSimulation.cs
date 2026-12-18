@@ -71,6 +71,7 @@ namespace ProjectW.MilestonePrototype
         public List<ReadyMadeProposal> ReadyMadeProposals { get; } = new List<ReadyMadeProposal>();
         public StakeholderRequestState[] StakeholderRequests { get; private set; } =
             new StakeholderRequestState[0];
+        public RecruitmentRequest[] Recruitments { get; private set; } = new RecruitmentRequest[0];
         public int CampaignFitScore
         {
             get
@@ -162,9 +163,9 @@ namespace ProjectW.MilestonePrototype
                     if (task == null) continue;
                     next = EarlierFutureDay(next, task.ScheduledDay, Day);
                 }
-                foreach (CrewMember member in Crew)
-                    if (member != null)
-                        next = EarlierFutureDay(next, member.RecruitmentCompletionDay, Day);
+                foreach (RecruitmentRequest recruitment in Recruitments)
+                    if (recruitment != null && !recruitment.Completed)
+                        next = EarlierFutureDay(next, recruitment.CompletionDay, Day);
                 foreach (WorkGroup group in Groups)
                 {
                     if (group == null) continue;
@@ -218,8 +219,9 @@ namespace ProjectW.MilestonePrototype
                         group.HardDeadline == eventDay)) return "마감";
                 foreach (MailEvent mail in Mail)
                     if (mail != null && mail.ArrivalDay == eventDay) return "메일";
-                foreach (CrewMember member in Crew)
-                    if (member != null && member.RecruitmentCompletionDay == eventDay) return "채용 완료";
+                foreach (RecruitmentRequest recruitment in Recruitments)
+                    if (recruitment != null && !recruitment.Completed &&
+                        recruitment.CompletionDay == eventDay) return "채용 완료";
                 if (nextPersonnelChallengeDay == eventDay) return "인사 면담";
                 if (!MidpointReviewIssued && MidpointReviewDay == eventDay) return "중간평가";
                 foreach (WorkGroup group in Groups)
@@ -963,7 +965,9 @@ namespace ProjectW.MilestonePrototype
                 LastPersonnelEventDay = source.LastPersonnelEventDay,
                 RecruitmentCompletionDay = source.RecruitmentCompletionDay,
                 RecruitmentQuality = source.RecruitmentQuality,
-                RecruitmentCount = source.RecruitmentCount
+                RecruitmentCount = source.RecruitmentCount,
+                EmploymentStartDay = source.EmploymentStartDay > 0 ? source.EmploymentStartDay : 1,
+                EmploymentEndDay = source.EmploymentEndDay
             };
         }
 
@@ -1618,14 +1622,14 @@ namespace ProjectW.MilestonePrototype
             if (member.Departed) return false;
             string previousPersonality = member.Personality;
             Resources -= cost;
-            if (!inheritAbilities)
+            if (!inheritAbilities && crewIndex < crewSpecialties.Length)
             {
                 member.Specialty = crewSpecialties[crewIndex];
                 member.Skill = crewSkills[crewIndex];
                 member.Competencies = (int[])crewCompetencies[crewIndex].Clone();
                 member.DailyOutput = crewDailyOutputs[crewIndex];
             }
-            if (!inheritPerks)
+            if (!inheritPerks && crewIndex < crewPerks.Length)
                 member.Perks = (string[])crewPerks[crewIndex].Clone();
             member.Fatigue = 0;
             member.Dissatisfaction = 0;
@@ -1790,6 +1794,7 @@ namespace ProjectW.MilestonePrototype
             {
                 case PersonnelRequestKind.JobChange:
                     member.Departed = true;
+                    member.EmploymentEndDay = Day;
                     member.Trust = 0;
                     member.Dissatisfaction = 100;
                     ApplyDepartureHandover(crewIndex);
@@ -1879,18 +1884,99 @@ namespace ProjectW.MilestonePrototype
         private static int SafeAdd(int value, int delta) =>
             value >= int.MaxValue - delta ? int.MaxValue : value + delta;
 
+        public bool StartRecruitment() => StartRecruitment(null);
+
         public bool StartRecruitment(int crewIndex)
         {
-            if (crewIndex < 0 || crewIndex >= Crew.Count || IsLost) return false;
-            CrewMember member = Crew[crewIndex];
-            if (!member.Departed || member.RecruitmentCompletionDay > 0) return false;
+            return crewIndex >= 0 && crewIndex < Crew.Count && Crew[crewIndex].Departed
+                ? StartRecruitment(Crew[crewIndex].Name)
+                : false;
+        }
+
+        public bool StartRecruitment(string replacementCrewName)
+        {
+            if (IsLost) return false;
+            CrewMember former = null;
+            if (!string.IsNullOrEmpty(replacementCrewName))
+            {
+                former = Crew.FirstOrDefault(member => member.Departed &&
+                    member.Name == replacementCrewName);
+                if (former == null) return false;
+                foreach (RecruitmentRequest existing in Recruitments)
+                    if (!existing.Completed && existing.ReplacementCrewName == replacementCrewName)
+                        return false;
+            }
             int minimum = Math.Max(1, balance.RecruitmentMinimumDays);
             int maximum = Math.Max(minimum, balance.RecruitmentMaximumDays);
-            member.RecruitmentCompletionDay = Day + random.Next(minimum, maximum + 1);
-            member.RecruitmentQuality = RecruitmentQualityFromRoll(random.Next(100));
-            member.History.Add($"DAY {Day}: 후임 채용 시작 · D{member.RecruitmentCompletionDay:00} 예정");
-            Log($"후임 채용 시작: {member.Name} 자리 · D{member.RecruitmentCompletionDay:00} 예정");
+            WorkRole specialty = former != null ? former.Specialty : (WorkRole)random.Next(0, 4);
+            int baselineIndex = FindBaselineCrewIndex(specialty);
+            var request = new RecruitmentRequest
+            {
+                Id = $"recruitment-{Day}-{Recruitments.Length + 1}",
+                RequestedDay = Day,
+                CompletionDay = Day + random.Next(minimum, maximum + 1),
+                ReplacementCrewName = former?.Name,
+                TargetSpecialty = specialty,
+                BaselineCrewIndex = baselineIndex,
+                Quality = RecruitmentQualityFromRoll(random.Next(100))
+            };
+            var next = new RecruitmentRequest[Recruitments.Length + 1];
+            for (int index = 0; index < Recruitments.Length; index++) next[index] = Recruitments[index];
+            next[next.Length - 1] = request;
+            Recruitments = next;
+            string condition = former == null ? "추가 인력" : former.Name + " 퇴사자 후임";
+            former?.History.Add($"DAY {Day}: 후임 채용 시작 · D{request.CompletionDay:00} 예정");
+            Log($"채용 시작: {condition} · D{request.CompletionDay:00} 예정");
             return true;
+        }
+
+        private int FindBaselineCrewIndex(WorkRole specialty)
+        {
+            for (int index = 0; index < baseCrew.Length; index++)
+                if (baseCrew[index].Specialty == specialty) return index;
+            return random.Next(baseCrew.Length);
+        }
+
+        private void MigrateLegacyRecruitments()
+        {
+            foreach (CrewMember former in Crew)
+            {
+                if (!former.Departed || former.RecruitmentCompletionDay <= 0) continue;
+                bool exists = false;
+                foreach (RecruitmentRequest request in Recruitments)
+                    if (request != null && !request.Completed &&
+                        request.ReplacementCrewName == former.Name) exists = true;
+                if (!exists)
+                {
+                    var request = new RecruitmentRequest
+                    {
+                        Id = $"legacy-recruitment-{former.RecruitmentCompletionDay}-{Recruitments.Length + 1}",
+                        RequestedDay = Math.Max(1, Day - balance.RecruitmentMinimumDays),
+                        CompletionDay = former.RecruitmentCompletionDay,
+                        ReplacementCrewName = former.Name,
+                        TargetSpecialty = former.Specialty,
+                        BaselineCrewIndex = FindBaselineCrewIndex(former.Specialty),
+                        Quality = former.RecruitmentQuality == RecruitmentQuality.None
+                            ? RecruitmentQuality.Standard : former.RecruitmentQuality
+                    };
+                    var next = new RecruitmentRequest[Recruitments.Length + 1];
+                    for (int index = 0; index < Recruitments.Length; index++)
+                        next[index] = Recruitments[index];
+                    next[next.Length - 1] = request;
+                    Recruitments = next;
+                }
+                former.RecruitmentCompletionDay = 0;
+                former.RecruitmentQuality = RecruitmentQuality.None;
+            }
+        }
+
+        public int CrewTenureDays(CrewMember member)
+        {
+            if (member == null) return 0;
+            int start = Math.Max(1, member.EmploymentStartDay);
+            int end = member.Departed && member.EmploymentEndDay > 0
+                ? member.EmploymentEndDay : Day;
+            return Math.Max(0, end - start + 1);
         }
 
         public static RecruitmentQuality RecruitmentQualityFromRoll(int roll)
@@ -2641,27 +2727,23 @@ namespace ProjectW.MilestonePrototype
 
         private void CompleteRecruitments(DayReport report)
         {
-            for (int crewIndex = 0; crewIndex < Crew.Count && crewIndex < baseCrew.Length; crewIndex++)
+            foreach (RecruitmentRequest request in Recruitments)
             {
-                CrewMember member = Crew[crewIndex];
-                if (!member.Departed || member.RecruitmentCompletionDay <= 0 ||
-                    member.RecruitmentCompletionDay > Day) continue;
-                CrewMember baseline = baseCrew[crewIndex];
-                RecruitmentQuality quality = member.RecruitmentQuality;
+                if (request == null || request.Completed || request.CompletionDay > Day) continue;
+                int baselineIndex = Math.Max(0, Math.Min(baseCrew.Length - 1,
+                    request.BaselineCrewIndex));
+                CrewMember baseline = baseCrew[baselineIndex];
+                RecruitmentQuality quality = request.Quality;
                 int competencyDelta = quality == RecruitmentQuality.Developing ? -1 :
                     quality == RecruitmentQuality.Exceptional ? 1 : 0;
                 float outputMultiplier = quality == RecruitmentQuality.Developing ? .75f :
                     quality == RecruitmentQuality.Exceptional ? 1.15f : 1f;
-                member.RecruitmentCount++;
-                member.Name = $"신규 승무원 {crewIndex + 1}-{member.RecruitmentCount}";
-                member.PortraitLabel = baseline.PortraitLabel;
-                member.PortraitAddress = baseline.PortraitAddress;
-                member.Personality = baseline.Personality;
-                member.Memo = "채용 절차를 거쳐 합류한 후임 승무원";
-                member.Perks = baseline.Perks == null ? new string[0] : (string[])baseline.Perks.Clone();
-                member.Specialty = baseline.Specialty;
+                var member = CloneCrewDefinition(baseline);
+                member.Name = $"신규 승무원 {Crew.Count + 1}";
+                member.Memo = string.IsNullOrEmpty(request.ReplacementCrewName)
+                    ? "추가 인력 채용으로 합류한 승무원"
+                    : request.ReplacementCrewName + " 퇴사자의 후임 승무원";
                 member.Skill = Math.Max(1, baseline.Skill + competencyDelta);
-                member.Competencies = Copy(baseline.Competencies);
                 for (int competency = 0; competency < member.Competencies.Length; competency++)
                     member.Competencies[competency] = Math.Max(CrewMember.MinimumCompetency,
                         Math.Min(CrewMember.MaximumCompetency,
@@ -2688,12 +2770,41 @@ namespace ProjectW.MilestonePrototype
                 member.PlannedLeaveStartDay = 0;
                 member.SalaryAdjustment = 0;
                 member.LastPersonnelEventDay = Day;
-                member.RecruitmentCompletionDay = 0;
                 member.Departed = false;
+                member.EmploymentStartDay = Day;
+                member.EmploymentEndDay = 0;
+                member.RecruitmentQuality = quality;
                 member.History.Add($"DAY {Day}: {member.Name} 합류 · " +
                                    RecruitmentQualityLabel(quality));
+                int crewIndex = Crew.Count;
+                Crew.Add(member);
+                ExtendStaffingPlanForNewCrew(crewIndex);
+                request.Completed = true;
+                request.HiredCrewIndex = crewIndex;
                 report.Lines.Add($"채용 완료: {member.Name} · " + RecruitmentQualityLabel(quality));
                 DiscoverCrewTraits(crewIndex);
+            }
+        }
+
+        private void ExtendStaffingPlanForNewCrew(int crewIndex)
+        {
+            var policies = new CrewOperatingPolicy[StaffingPlan.CrewPolicies.Length + 1];
+            for (int index = 0; index < StaffingPlan.CrewPolicies.Length; index++)
+                policies[index] = StaffingPlan.CrewPolicies[index];
+            policies[policies.Length - 1] = new CrewOperatingPolicy
+            {
+                CrewIndex = crewIndex,
+                Mode = CrewOperatingMode.Starter,
+                FatigueLimit = 70
+            };
+            StaffingPlan.CrewPolicies = policies;
+            foreach (RoleDepthChart chart in StaffingPlan.RoleDepthCharts)
+            {
+                var order = new int[chart.CrewOrder.Length + 1];
+                for (int index = 0; index < chart.CrewOrder.Length; index++)
+                    order[index] = chart.CrewOrder[index];
+                order[order.Length - 1] = crewIndex;
+                chart.CrewOrder = order;
             }
         }
 
@@ -3694,7 +3805,8 @@ namespace ProjectW.MilestonePrototype
             TaskSuccessChanceModifier = TaskSuccessChanceModifier,
             StaffingPlan = StaffingPlan,
             StakeholderRequests = StakeholderRequests,
-            NextPersonnelChallengeDay = nextPersonnelChallengeDay
+            NextPersonnelChallengeDay = nextPersonnelChallengeDay,
+            Recruitments = Recruitments
         };
 
         public bool Restore(CampaignSnapshot snapshot)
@@ -3707,13 +3819,15 @@ namespace ProjectW.MilestonePrototype
             Tasks.Clear(); Tasks.AddRange(snapshot.Tasks);
             Groups.Clear(); Groups.AddRange(snapshot.Groups);
             Crew.Clear();
-            int restoredCrewCount = Math.Min(snapshot.Crew.Length, TeamSize);
+            int restoredCrewCount = snapshot.Crew.Length;
             var restoredCrew = new CrewMember[restoredCrewCount];
             for (int i = 0; i < restoredCrewCount; i++) restoredCrew[i] = snapshot.Crew[i];
             Crew.AddRange(restoredCrew);
-            for (int i = restoredCrewCount; i < baseCrew.Length && i < TeamSize; i++)
+            for (int i = restoredCrewCount; i < baseCrew.Length; i++)
                 Crew.Add(CloneCrewDefinition(baseCrew[i]));
             StaffingPlan = NormalizeStaffingPlan(snapshot.StaffingPlan);
+            Recruitments = snapshot.Recruitments ?? new RecruitmentRequest[0];
+            MigrateLegacyRecruitments();
             Mail.Clear(); Mail.AddRange(snapshot.Mail);
             MergeMissingStakeholderRequestMail();
             pendingWeeklyFieldItems.Clear();
@@ -4789,6 +4903,10 @@ namespace ProjectW.MilestonePrototype
             {
                 CrewMember member = Crew[i];
                 member.History = member.History ?? new List<string>();
+                if (member.EmploymentStartDay <= 0) member.EmploymentStartDay = 1;
+                if (member.Departed && member.EmploymentEndDay <= 0)
+                    member.EmploymentEndDay = Math.Max(member.EmploymentStartDay,
+                        member.LastPersonnelEventDay > 0 ? member.LastPersonnelEventDay : Day);
                 if (i < crewPortraits.Length && string.IsNullOrEmpty(member.PortraitLabel))
                     member.PortraitLabel = crewPortraits[i];
                 if (i < crewPortraitAddresses.Length && string.IsNullOrEmpty(member.PortraitAddress))

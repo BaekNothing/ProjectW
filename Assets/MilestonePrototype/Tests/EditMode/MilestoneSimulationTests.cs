@@ -236,24 +236,49 @@ namespace ProjectW.MilestonePrototype.Tests
                 Is.EqualTo(RecruitmentQuality.Exceptional));
 
             var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 79);
+            int initialCount = game.Crew.Count;
+            Assert.That(game.StartRecruitment(), Is.True,
+                "Additional hiring must be available without a vacancy.");
+            RecruitmentRequest additional = game.Recruitments[0];
+            Assert.That(additional.ReplacementCrewName, Is.Null.Or.Empty);
+
             game.Crew[0].Departed = true;
+            game.Crew[0].EmploymentEndDay = game.Day;
+            string formerName = game.Crew[0].Name;
             float baselineOutput = TaskSystemDataLoader.Load().Crew[0].DailyOutput;
             Assert.That(game.StartRecruitment(0), Is.True);
-            int completionDay = game.Crew[0].RecruitmentCompletionDay;
-            RecruitmentQuality quality = game.Crew[0].RecruitmentQuality;
+            RecruitmentRequest replacement = game.Recruitments[1];
+            int completionDay = Math.Max(additional.CompletionDay, replacement.CompletionDay);
+            RecruitmentQuality quality = replacement.Quality;
+            Assert.That(replacement.ReplacementCrewName, Is.EqualTo(formerName));
             Assert.That(completionDay, Is.GreaterThan(game.Day));
             Assert.That(game.StartRecruitment(0), Is.False);
 
             while (game.Day < completionDay) game.AdvanceDay();
 
-            Assert.That(game.Crew[0].Departed, Is.False);
-            Assert.That(game.Crew[0].RecruitmentCompletionDay, Is.Zero);
+            Assert.That(game.Crew[0].Departed, Is.True,
+                "Former crew remains a historical profile.");
+            Assert.That(game.Crew, Has.Count.EqualTo(initialCount + 2));
+            CrewMember hired = game.Crew[replacement.HiredCrewIndex];
+            Assert.That(hired.Departed, Is.False);
+            Assert.That(game.CrewTenureDays(hired),
+                Is.EqualTo(game.Day - replacement.CompletionDay + 1));
+            Assert.That(game.StaffingPlan.CrewPolicies, Has.Length.EqualTo(game.Crew.Count));
+            Assert.That(game.StaffingPlan.RoleDepthCharts,
+                Has.All.Matches<RoleDepthChart>(chart => chart.CrewOrder.Length == game.Crew.Count));
             if (quality == RecruitmentQuality.Developing)
-                Assert.That(game.Crew[0].DailyOutput, Is.LessThan(baselineOutput));
+                Assert.That(hired.DailyOutput, Is.LessThan(baselineOutput));
             else if (quality == RecruitmentQuality.Standard)
-                Assert.That(game.Crew[0].DailyOutput, Is.EqualTo(baselineOutput));
+                Assert.That(hired.DailyOutput, Is.EqualTo(baselineOutput));
             else
-                Assert.That(game.Crew[0].DailyOutput, Is.GreaterThan(baselineOutput));
+                Assert.That(hired.DailyOutput, Is.GreaterThan(baselineOutput));
+
+            var restored = new MilestoneSimulation(TaskSystemDataLoader.Load(), 80);
+            Assert.That(restored.Restore(game.CreateSnapshot()), Is.True);
+            Assert.That(restored.Crew, Has.Count.EqualTo(game.Crew.Count));
+            Assert.That(restored.Crew[0].Departed, Is.True);
+            Assert.That(restored.StaffingPlan.CrewPolicies,
+                Has.Length.EqualTo(restored.Crew.Count));
         }
 
         [Test]
@@ -2769,6 +2794,7 @@ namespace ProjectW.MilestonePrototype.Tests
                     PersonnelKind = PersonnelRequestKind.SalaryIncrease, PersonnelCrewIndex = 0,
                     PersonnelInterviewOpened = true
                 });
+                Assert.That(game.StartRecruitment(), Is.True);
                 Assert.That(ProjectWSaveStore.SaveCampaign(key, game.CreateSnapshot()), Is.True);
                 Assert.That(ProjectWSaveStore.TryLoadCampaign(key, out CampaignSnapshot loaded), Is.True);
                 Assert.That(Array.Find(loaded.Mail, mail => mail.Id == request.Id).Resolved, Is.True);
@@ -2777,6 +2803,8 @@ namespace ProjectW.MilestonePrototype.Tests
                 Assert.That(Array.Find(loaded.Mail, mail => mail.Id == "personnel-save").PersonnelKind,
                     Is.EqualTo(PersonnelRequestKind.SalaryIncrease));
                 Assert.That(loaded.NextPersonnelChallengeDay, Is.GreaterThan(0));
+                Assert.That(loaded.Recruitments, Has.Length.EqualTo(1));
+                Assert.That(loaded.Recruitments[0].CompletionDay, Is.GreaterThan(game.Day));
 
                 storage.SetString(key, "{not-json");
                 Assert.That(ProjectWSaveStore.TryLoadCampaign(key, out _), Is.False);

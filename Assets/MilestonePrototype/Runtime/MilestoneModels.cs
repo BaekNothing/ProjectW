@@ -112,6 +112,8 @@ namespace ProjectW.MilestonePrototype
         public int RecruitmentCompletionDay;
         public RecruitmentQuality RecruitmentQuality;
         public int RecruitmentCount;
+        public int EmploymentStartDay = 1;
+        public int EmploymentEndDay;
         public List<string> History = new List<string>();
 
         public bool Available => !Departed && InjuryDays <= 0 && PersonalLeaveDays <= 0 && !RestScheduled;
@@ -414,6 +416,20 @@ namespace ProjectW.MilestonePrototype
     }
 
     [Serializable]
+    public sealed class RecruitmentRequest
+    {
+        public string Id;
+        public int RequestedDay;
+        public int CompletionDay;
+        public string ReplacementCrewName;
+        public WorkRole TargetSpecialty;
+        public int BaselineCrewIndex;
+        public RecruitmentQuality Quality;
+        public bool Completed;
+        public int HiredCrewIndex = -1;
+    }
+
+    [Serializable]
     public sealed class TaskSystemData
     {
         public int SchemaVersion;
@@ -694,6 +710,7 @@ namespace ProjectW.MilestonePrototype
         public StaffingPlan StaffingPlan;
         public StakeholderRequestState[] StakeholderRequests;
         public int NextPersonnelChallengeDay;
+        public RecruitmentRequest[] Recruitments;
     }
 
 }

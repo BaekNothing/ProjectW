@@ -272,7 +272,9 @@ may review competency coverage and suggest numeric alternatives. Exported fields
 `CrewMember` initial-definition fields; runtime condition, assignment, history, and medical fields
 also retain personnel-event state: departure, personal-leave days, planned-leave start, salary
 adjustment, the last personnel-event day, recruitment completion, quality tier, and replacement
-count. These runtime fields are excluded from authored crew templates. Handover retention/delay,
+count, employment start, and employment end. Runtime `RecruitmentRequest` rows retain the optional
+former-worker condition, completion day, baseline, quality, and appended hire index. These runtime
+fields are excluded from authored crew templates. Handover retention/delay,
 overload, and recruitment lead time are balance-owned; the `50 / 30 / 20` candidate-quality bands
 are a fixed personnel-system rule.
 
