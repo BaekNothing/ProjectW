@@ -2,7 +2,7 @@
 
 ## Document Control
 
-- Version: 1.3
+- Version: 1.4
 - Status: Mandatory
 - Action: Update
 - SSOT Change: Yes
@@ -473,3 +473,23 @@ overlays. It does not authorize unrelated UI Toolkit events, synthetic input, cu
 arbitrary pointer-capture behavior. Patches using persistent floating popups must declare
 `minBaseVersion = 19`; device compatibility still requires an on-device drag, resize, navigation,
 stacking, and explicit-close smoke test.
+
+## Base APK v20 AOT Baseline
+
+Base APK v20 adds the exact UI Toolkit scroll-state surface required to retain a manually panned
+Gantt date across schedule rebuilds.
+
+It must bundle:
+
+- `BaseVersion = 20`;
+- the latest embedded HotUpdate DLL, gameplay data, UXML, and USS resources;
+- fixed-layer references to the `ScrollView.scrollOffset` getter and setter;
+- the popup left/right/bottom border resize hit areas in the embedded StudioUI styles;
+- regenerated Android AOT metadata and the complete v19 preservation surface.
+
+The approved HotUpdate use is limited to reading and restoring the two shipped horizontal Gantt
+scroll views while switching between automatic today-following and manual date browsing. Existing
+v19 pointer callbacks detect direct dragging. This does not authorize unrelated scroller APIs,
+new event types, synthetic input, or arbitrary UI Toolkit controls. Patches using retained manual
+Gantt position must declare `minBaseVersion = 20`; device compatibility still requires an on-device
+Gantt drag, day-advance, today-reset, and popup edge-resize smoke test.

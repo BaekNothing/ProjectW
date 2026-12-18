@@ -21,6 +21,9 @@ namespace ProjectW.Bootstrap
             _ = element.resolvedStyle.width;
             _ = element.resolvedStyle.height;
             _ = element.WorldToLocal(Vector2.zero);
+            var scrollView = new ScrollView(ScrollViewMode.Horizontal);
+            _ = scrollView.scrollOffset;
+            scrollView.scrollOffset = Vector2.zero;
             Keyboard keyboard = Keyboard.current;
             if (keyboard == null) return;
             _ = keyboard.escapeKey.isPressed;

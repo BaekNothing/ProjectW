@@ -255,6 +255,11 @@
     transition-duration: 150ms, 240ms, 240ms;
     transition-timing-function: ease-out;
 }
+.popup-resize-border { position: absolute; background-color: rgba(48, 132, 255, 0); }
+.popup-resize-border:hover { background-color: rgba(48, 132, 255, 0.18); }
+.popup-resize-border.is-left { left: -8px; top: 42px; bottom: 8px; width: 16px; }
+.popup-resize-border.is-right { right: -8px; top: 42px; bottom: 8px; width: 16px; }
+.popup-resize-border.is-bottom { left: 8px; right: 8px; bottom: -8px; height: 16px; }
 .modal-overlay .ds-button { margin-top: 10px; }
 
 .motion-page-enter { opacity: 0; translate: 0 8px; }

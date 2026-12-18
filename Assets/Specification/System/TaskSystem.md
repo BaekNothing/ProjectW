@@ -2,12 +2,12 @@
 
 ## Document Control
 
-- Version: 8.7
+- Version: 8.8
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Make proposal generation the output of a staffed planning Task and release accepted
-  proposal Tasks for parallel execution.
+- Rationale: Preserve active Work history in the Gantt and make popup borders the primary resize
+  interaction.
 - Idea references: `IDEA.md` items 1, 2, 4, and 8
 
 ## Scope
@@ -1018,8 +1018,13 @@ The Task application must present schedule information as a time-based Gantt vie
 - Locked Tasks remain visible and state why they cannot be entered.
 - The Task application is Gantt-only; it does not combine a Task detail panel with the timeline.
 - The left Work/Task column stays horizontally fixed while only the timeline pans.
+- The timeline begins at the earliest recorded start day among visible incomplete Works and extends
+  through the normal forward planning window. Completed and failed Works are omitted so historical
+  range growth remains bounded by currently actionable work.
 - A single `오늘로` control places the current-day column after three visible past-day columns,
   clamped at the beginning and end of the horizontal range.
+- Dragging either horizontal Gantt surface suspends automatic today-following and preserves the
+  visible date across day changes and schedule rebuilds. `오늘로` resumes automatic following.
 - `오늘로` rebuilds the existing schedule page through normal navigation; it must never append a
   second Gantt tree below the current one.
 - Work predecessors and Task prerequisites are shown as arrowed dependency connectors.
@@ -1033,9 +1038,8 @@ The Task application must present schedule information as a time-based Gantt vie
   imply that the worker is currently occupied by that Task.
 - A completed Task row uses a dimmed gray row background in both the fixed label column and the
   timeline while remaining available to open for historical detail.
-- A completed Work remains in the Task panel through the first 13 elapsed days after its latest
-  required Task completion. Once 14 days have elapsed, the Work and all of its Task rows are removed
-  from the panel. This is presentation filtering only and does not delete completion history.
+- Completed and failed Works leave the Gantt immediately. Their immutable result and Task history
+  remain available through work history; this presentation filtering does not delete campaign data.
 - The Task name is immediately followed by Task state and the assigned worker's current condition.
 - On each assigned Task row, the current-day column anchors a worker activity slot showing the
   worker, current Task, and condition. The slot reserves separate portrait, status-icon, and border
@@ -1113,7 +1117,8 @@ or the mouse wheel.
 - Escape closes the active non-minimized window, then the next active window on another press.
 - Nested scroll regions use the region where the gesture began and do not transfer the gesture mid-drag.
 - Detail popups are independent floating windows. Multiple informational popups may remain open,
-  their title area drags the window, and the bottom resize handle changes both width and height.
+  their title area drags the window, the left and right borders resize width, and the bottom border
+  resizes height. The left border keeps the opposite edge fixed while resizing.
   Page navigation never implicitly dismisses them. Blocking decision and confirmation popups use
   the same move/resize behavior while retaining their blocking backdrop and required decision.
 - A two-finger pinch on a window changes that window's width and height around the gesture center.
@@ -1194,19 +1199,19 @@ Base APK v6 uses the project's active Input System package rather than the disab
 - Base APK v6 preserves the required `Unity.InputSystem` types and embeds the same behavior for
   offline fallback.
 
-### Current Base APK v19 Activation
+### Current Base APK v20 Activation
 
-- The currently supported installed baseline is base APK v19. Base APK v18 added the reviewed
-  pointer-position surface for the retired annular planner, and v19 adds the exact UI Toolkit
-  pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups.
-- Current development patches declare `minBaseVersion = 19`. Earlier base compatibility notes in
+- The currently supported installed baseline is base APK v20. Base APK v19 added the reviewed
+  pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups;
+  v20 adds the exact `ScrollView.scrollOffset` getter and setter used by retained Gantt browsing.
+- Current development patches declare `minBaseVersion = 20`. Earlier base compatibility notes in
   this document are historical constraints, not supported alternatives for the active dev channel.
 - The exact approved AOT and Contracts surface remains authoritative in
   `Assets/Specification/Operation/HotUpdateAotSafety.md`; this section does not authorize additional
   Unity, package, platform, native, reflection, serialization, delegate, or generic dependencies.
-- Base APK v19 retains the complete v18 surface and embeds the transparent floating-popup style.
-  It must be installed once before consuming v19 patches because the pointer callback generic
-  shapes and StudioUI USS resources are fixed-layer dependencies.
+- Base APK v20 retains the complete v19 surface and embeds the popup edge-resize styles. It must be
+  installed once before consuming v20 patches because the scroll-state member and StudioUI USS
+  resources are fixed-layer dependencies.
 - Saturday and Sunday columns use a distinct background treatment and weekday labels so the
   non-working weekend cadence remains identifiable across the full planning horizon.
 - An unassigned Task row shows its next automatic-assignment candidate when one can currently be

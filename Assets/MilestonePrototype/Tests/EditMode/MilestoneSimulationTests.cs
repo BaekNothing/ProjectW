@@ -2298,7 +2298,7 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void BaseVersionMatchesCurrentAotBaseline()
         {
-            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(19));
+            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(20));
         }
 
         [Test]

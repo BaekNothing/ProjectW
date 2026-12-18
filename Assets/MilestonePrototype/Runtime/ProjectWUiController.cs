@@ -68,6 +68,11 @@ namespace ProjectW.MilestonePrototype
         private float simulatedDayElapsed;
         private float lastAutomationUpdateAt;
         private int lastCountdownSecond = -1;
+        private ScrollView ganttHeaderScroll;
+        private ScrollView ganttTimelineScroll;
+        private bool ganttFollowsToday = true;
+        private float ganttVisibleDay = 1f;
+        private int ganttRenderedStartDay = 1;
 
         public void Initialize(string version, IPatchDiagnostics patchDiagnostics)
         {
@@ -423,6 +428,7 @@ namespace ProjectW.MilestonePrototype
 
         private void Navigate(string page)
         {
+            CaptureGanttPosition();
             activePage = page;
             foreach (Button button in root.Query<Button>(className: "nav-button").ToList())
                 button.EnableInClassList("is-selected",
@@ -572,26 +578,42 @@ namespace ProjectW.MilestonePrototype
         {
             SetPageHeader("TASK SYSTEM", "일정과 우선순위");
             var toolbar = Box("page-toolbar");
-            toolbar.Add(Text("21일 계획 · 오늘 기준 과거 3일 표시", "muted"));
+            toolbar.Add(Text(ganttFollowsToday
+                ? "진행 중 작업의 시작 기록 · 오늘 자동 추적 중"
+                : "진행 중 작업의 시작 기록 · 날짜 수동 탐색 중", "muted"));
             Button today = ActionButton("오늘로", "secondary");
-            today.clicked += () => Navigate("schedule");
+            today.clicked += () =>
+            {
+                ganttFollowsToday = true;
+                Navigate("schedule");
+            };
             toolbar.Add(today);
             pageContent.Add(toolbar);
 
             var gantt = Box("gantt-frame");
             List<WorkGroup> works = game.Groups.Where(game.IsWorkVisible)
-                .Where(group => group.State != WorkState.Complete || RecentlyCompleted(group))
+                .Where(group => group.State != WorkState.Complete && group.State != WorkState.Failed)
                 .OrderBy(group => group.Priority).ThenBy(group => group.Id).ToList();
             TaskScheduleEstimate[] estimates = game.BuildPrioritySchedule();
-            int startDay = ProjectWUiProjection.TimelineStartDay(game.Day, game.PlanningHorizonDay);
+            int earliestStartedDay = 0;
+            foreach (WorkTask task in game.Tasks)
+            {
+                if (task.StartedDay <= 0 || !works.Any(work => work.Id == task.GroupId)) continue;
+                if (earliestStartedDay == 0 || task.StartedDay < earliestStartedDay)
+                    earliestStartedDay = task.StartedDay;
+            }
+            int startDay = ProjectWUiProjection.ActiveHistoryStartDay(game.Day, earliestStartedDay);
+            int timelineDays = ProjectWUiProjection.ActiveHistoryDayCount(startDay, game.Day,
+                TimelineDays, TimelineDays - 4);
+            ganttRenderedStartDay = startDay;
 
             var header = Box("gantt-header-row");
             header.Add(Text("WORK / TASK", "gantt-fixed-header"));
             var headerScroll = new ScrollView(ScrollViewMode.Horizontal);
             headerScroll.AddToClassList("gantt-horizontal");
             var dates = Box("gantt-date-row");
-            dates.style.width = TimelineDays * DayWidth;
-            for (int offset = 0; offset < TimelineDays; offset++)
+            dates.style.width = timelineDays * DayWidth;
+            for (int offset = 0; offset < timelineDays; offset++)
             {
                 int day = startDay + offset;
                 Label cell = Text($"D{day:00}\n{MilestoneSimulation.WeekdayName((Weekday)((day - 1) % 7))}", "gantt-date-cell");
@@ -609,30 +631,79 @@ namespace ProjectW.MilestonePrototype
             var timelineScroll = new ScrollView(ScrollViewMode.Horizontal);
             timelineScroll.AddToClassList("gantt-horizontal");
             var timeline = Box("gantt-timeline");
-            timeline.style.width = TimelineDays * DayWidth;
+            timeline.style.width = timelineDays * DayWidth;
 
             foreach (WorkGroup work in works)
             {
-                AddWorkRow(labels, timeline, work, startDay);
+                AddWorkRow(labels, timeline, work, startDay, timelineDays);
                 foreach (WorkTask task in game.Tasks.Where(task => task.GroupId == work.Id))
                     AddTaskRow(labels, timeline, task,
-                        estimates.FirstOrDefault(item => item != null && item.TaskId == task.Id), startDay);
+                        estimates.FirstOrDefault(item => item != null && item.TaskId == task.Id),
+                        startDay, timelineDays);
             }
             timelineScroll.Add(timeline);
             body.Add(labels);
             body.Add(timelineScroll);
             gantt.Add(body);
             pageContent.Add(gantt);
+
+            ganttHeaderScroll = headerScroll;
+            ganttTimelineScroll = timelineScroll;
+            RegisterGanttPanTracking(headerScroll, timelineScroll);
+            RegisterGanttPanTracking(timelineScroll, headerScroll);
+            float scrollX = ganttFollowsToday
+                ? Math.Max(0f, (game.Day - startDay - 3) * DayWidth)
+                : Math.Max(0f, (ganttVisibleDay - startDay) * DayWidth);
+            Vector2 scrollOffset = new Vector2(scrollX, 0f);
+            headerScroll.scrollOffset = scrollOffset;
+            timelineScroll.scrollOffset = scrollOffset;
         }
 
-        private bool RecentlyCompleted(WorkGroup work)
+        private void CaptureGanttPosition()
         {
-            int latest = game.Tasks.Where(task => task.GroupId == work.Id && task.Required)
-                .Select(task => task.CompletedDay).DefaultIfEmpty(0).Max();
-            return latest == 0 || game.Day - latest < 14;
+            if (activePage != "schedule" || ganttFollowsToday || ganttTimelineScroll == null) return;
+            ganttVisibleDay = ganttRenderedStartDay +
+                Math.Max(0f, ganttTimelineScroll.scrollOffset.x) / DayWidth;
         }
 
-        private void AddWorkRow(VisualElement labels, VisualElement timeline, WorkGroup work, int startDay)
+        private void RegisterGanttPanTracking(ScrollView source, ScrollView paired)
+        {
+            bool pressed = false;
+            bool moved = false;
+            int pointerId = -1;
+            Vector3 pointerStart = Vector3.zero;
+            source.RegisterCallback<PointerDownEvent>(pointerEvent =>
+            {
+                pressed = true;
+                moved = false;
+                pointerId = pointerEvent.pointerId;
+                pointerStart = pointerEvent.position;
+            });
+            source.RegisterCallback<PointerMoveEvent>(pointerEvent =>
+            {
+                if (!pressed || pointerEvent.pointerId != pointerId) return;
+                Vector3 delta = pointerEvent.position - pointerStart;
+                if (delta.x * delta.x + delta.y * delta.y < 36f) return;
+                moved = true;
+                ganttFollowsToday = false;
+                Vector2 offset = source.scrollOffset;
+                paired.scrollOffset = offset;
+                ganttVisibleDay = ganttRenderedStartDay + Math.Max(0f, offset.x) / DayWidth;
+            });
+            source.RegisterCallback<PointerUpEvent>(pointerEvent =>
+            {
+                if (!pressed || pointerEvent.pointerId != pointerId) return;
+                pressed = false;
+                pointerId = -1;
+                if (!moved) return;
+                Vector2 offset = source.scrollOffset;
+                paired.scrollOffset = offset;
+                ganttVisibleDay = ganttRenderedStartDay + Math.Max(0f, offset.x) / DayWidth;
+            });
+        }
+
+        private void AddWorkRow(VisualElement labels, VisualElement timeline, WorkGroup work,
+            int startDay, int timelineDays)
         {
             var label = Box("gantt-work-label");
             var title = Box("gantt-label-title-row");
@@ -642,14 +713,14 @@ namespace ProjectW.MilestonePrototype
             label.Add(Text($"{work.State} · 우선순위 {work.Priority + 1}", "caption"));
             labels.Add(label);
 
-            var row = TimelineRow(startDay, true);
-            AddDeadlineMarker(row, work.SoftDeadline, startDay, "soft");
-            AddDeadlineMarker(row, work.HardDeadline, startDay, "hard");
+            var row = TimelineRow(startDay, timelineDays, true);
+            AddDeadlineMarker(row, work.SoftDeadline, startDay, timelineDays, "soft");
+            AddDeadlineMarker(row, work.HardDeadline, startDay, timelineDays, "hard");
             timeline.Add(row);
         }
 
         private void AddTaskRow(VisualElement labels, VisualElement timeline, WorkTask task,
-            TaskScheduleEstimate estimate, int startDay)
+            TaskScheduleEstimate estimate, int startDay, int timelineDays)
         {
             var label = Box("gantt-task-label");
             label.Add(Text(task.Name, "gantt-task-title"));
@@ -662,7 +733,7 @@ namespace ProjectW.MilestonePrototype
             label.EnableInClassList("is-complete", task.State == TaskState.Complete);
             labels.Add(label);
 
-            var row = TimelineRow(startDay, false);
+            var row = TimelineRow(startDay, timelineDays, false);
             GanttBarProjection projection = ProjectWUiProjection.Project(task, estimate, game.Day);
             float left = (projection.StartDay - startDay) * DayWidth + 5f;
             float width = (projection.EndDayExclusive - projection.StartDay) * DayWidth - 10f;
@@ -679,11 +750,11 @@ namespace ProjectW.MilestonePrototype
             timeline.Add(row);
         }
 
-        private VisualElement TimelineRow(int startDay, bool workRow)
+        private VisualElement TimelineRow(int startDay, int timelineDays, bool workRow)
         {
             var row = Box(workRow ? "timeline-work-row" : "timeline-task-row");
-            row.style.width = TimelineDays * DayWidth;
-            for (int offset = 0; offset < TimelineDays; offset++)
+            row.style.width = timelineDays * DayWidth;
+            for (int offset = 0; offset < timelineDays; offset++)
             {
                 int day = startDay + offset;
                 var cell = Box("timeline-cell");
@@ -696,10 +767,11 @@ namespace ProjectW.MilestonePrototype
             return row;
         }
 
-        private void AddDeadlineMarker(VisualElement row, int day, int startDay, string kind)
+        private void AddDeadlineMarker(VisualElement row, int day, int startDay,
+            int timelineDays, string kind)
         {
             int offset = day - startDay;
-            if (offset < 0 || offset >= TimelineDays) return;
+            if (offset < 0 || offset >= timelineDays) return;
             var marker = Box("deadline-marker");
             marker.AddToClassList("is-" + kind);
             marker.style.left = offset * DayWidth + DayWidth * .5f;
@@ -2522,44 +2594,73 @@ namespace ProjectW.MilestonePrototype
                 });
             }
 
-            Button resizeHandle = ActionButton("↘ 크기 조절", "secondary");
-            bool resizing = false;
-            int resizePointerId = -1;
-            Vector3 resizeStart = Vector3.zero;
-            float widthStart = popupWidth;
-            float heightStart = popupHeight;
-            resizeHandle.RegisterCallback<PointerDownEvent>(pointerEvent =>
+            void AddResizeBorder(string edgeClass, bool resizeFromLeft,
+                bool resizeWidth, bool resizeHeight)
             {
-                resizing = true;
-                resizePointerId = pointerEvent.pointerId;
-                resizeStart = pointerEvent.position;
-                widthStart = popupWidth;
-                heightStart = popupHeight;
-                resizeHandle.CapturePointer(resizePointerId);
-            });
-            resizeHandle.RegisterCallback<PointerMoveEvent>(pointerEvent =>
-            {
-                if (!resizing || pointerEvent.pointerId != resizePointerId) return;
-                Vector3 delta = pointerEvent.position - resizeStart;
-                viewportWidth = root.resolvedStyle.width;
-                viewportHeight = root.resolvedStyle.height;
-                float maximumWidth = Math.Max(280f, viewportWidth - popupLeft - 8f);
-                float maximumHeight = Math.Max(260f, viewportHeight - popupTop - 8f);
-                popupWidth = Math.Max(Math.Min(360f, maximumWidth),
-                    Math.Min(maximumWidth, widthStart + delta.x));
-                popupHeight = Math.Max(Math.Min(320f, maximumHeight),
-                    Math.Min(maximumHeight, heightStart + delta.y));
-                dialog.style.width = popupWidth;
-                dialog.style.height = popupHeight;
-            });
-            resizeHandle.RegisterCallback<PointerUpEvent>(pointerEvent =>
-            {
-                if (!resizing || pointerEvent.pointerId != resizePointerId) return;
-                resizing = false;
-                resizeHandle.ReleasePointer(resizePointerId);
-                resizePointerId = -1;
-            });
-            dialog.Add(resizeHandle);
+                VisualElement resizeBorder = Box("popup-resize-border");
+                resizeBorder.AddToClassList(edgeClass);
+                bool resizing = false;
+                int resizePointerId = -1;
+                Vector3 resizeStart = Vector3.zero;
+                float leftStart = popupLeft;
+                float widthStart = popupWidth;
+                float heightStart = popupHeight;
+                resizeBorder.RegisterCallback<PointerDownEvent>(pointerEvent =>
+                {
+                    resizing = true;
+                    resizePointerId = pointerEvent.pointerId;
+                    resizeStart = pointerEvent.position;
+                    leftStart = popupLeft;
+                    widthStart = popupWidth;
+                    heightStart = popupHeight;
+                    resizeBorder.CapturePointer(resizePointerId);
+                });
+                resizeBorder.RegisterCallback<PointerMoveEvent>(pointerEvent =>
+                {
+                    if (!resizing || pointerEvent.pointerId != resizePointerId) return;
+                    Vector3 delta = pointerEvent.position - resizeStart;
+                    viewportWidth = root.resolvedStyle.width;
+                    viewportHeight = root.resolvedStyle.height;
+                    if (resizeWidth && resizeFromLeft)
+                    {
+                        float rightStart = leftStart + widthStart;
+                        float minimumWidth = Math.Min(360f, Math.Max(1f, rightStart - 8f));
+                        popupLeft = Math.Max(8f, Math.Min(leftStart + delta.x,
+                            rightStart - minimumWidth));
+                        popupWidth = rightStart - popupLeft;
+                        dialog.style.left = popupLeft;
+                        dialog.style.width = popupWidth;
+                    }
+                    else if (resizeWidth)
+                    {
+                        float maximumWidth = Math.Max(1f, viewportWidth - popupLeft - 8f);
+                        float minimumWidth = Math.Min(360f, maximumWidth);
+                        popupWidth = Math.Max(minimumWidth,
+                            Math.Min(maximumWidth, widthStart + delta.x));
+                        dialog.style.width = popupWidth;
+                    }
+                    if (resizeHeight)
+                    {
+                        float maximumHeight = Math.Max(1f, viewportHeight - popupTop - 8f);
+                        float minimumHeight = Math.Min(320f, maximumHeight);
+                        popupHeight = Math.Max(minimumHeight,
+                            Math.Min(maximumHeight, heightStart + delta.y));
+                        dialog.style.height = popupHeight;
+                    }
+                });
+                resizeBorder.RegisterCallback<PointerUpEvent>(pointerEvent =>
+                {
+                    if (!resizing || pointerEvent.pointerId != resizePointerId) return;
+                    resizing = false;
+                    resizeBorder.ReleasePointer(resizePointerId);
+                    resizePointerId = -1;
+                });
+                dialog.Add(resizeBorder);
+            }
+
+            AddResizeBorder("is-left", true, true, false);
+            AddResizeBorder("is-right", false, true, false);
+            AddResizeBorder("is-bottom", false, false, true);
             overlay.Add(dialog);
             modalHost.Add(overlay);
             QueueEntrance(modalHost, "motion-modal-enter");

@@ -65,6 +65,16 @@ namespace ProjectW.MilestonePrototype
         public static int TimelineStartDay(int today, int planningHorizon, int pastDays = 3) =>
             Math.Max(1, Math.Min(Math.Max(1, planningHorizon), today) - Math.Max(0, pastDays));
 
+        public static int ActiveHistoryStartDay(int today, int earliestStartedDay, int pastDays = 3)
+        {
+            int todayStart = Math.Max(1, today - Math.Max(0, pastDays));
+            return earliestStartedDay > 0 ? Math.Min(todayStart, earliestStartedDay) : todayStart;
+        }
+
+        public static int ActiveHistoryDayCount(int startDay, int today, int minimumDays = 21,
+            int futureDays = 17) =>
+            Math.Max(Math.Max(1, minimumDays), today + Math.Max(0, futureDays) - startDay + 1);
+
         public static GanttBarProjection Project(WorkTask task, TaskScheduleEstimate estimate, int today)
         {
             if (task == null) throw new ArgumentNullException(nameof(task));

@@ -25,6 +25,25 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(ProjectWUiProjection.TimelineStartDay(today, horizon), Is.EqualTo(expected));
         }
 
+        [TestCase(20, 0, 17)]
+        [TestCase(20, 14, 14)]
+        [TestCase(3, 1, 1)]
+        public void ActiveHistoryStartsAtEarliestVisibleWorkOrThreeDaysBeforeToday(
+            int today, int earliestStartedDay, int expected)
+        {
+            Assert.That(ProjectWUiProjection.ActiveHistoryStartDay(today, earliestStartedDay),
+                Is.EqualTo(expected));
+        }
+
+        [TestCase(17, 20, 21)]
+        [TestCase(4, 20, 34)]
+        public void ActiveHistoryRangeKeepsForwardPlanningWindow(
+            int startDay, int today, int expectedDays)
+        {
+            Assert.That(ProjectWUiProjection.ActiveHistoryDayCount(startDay, today),
+                Is.EqualTo(expectedDays));
+        }
+
         [Test]
         public void CompletedTaskUsesRecordedHistoryInsteadOfMovingWithToday()
         {
