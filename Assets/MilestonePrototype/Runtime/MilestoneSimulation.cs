@@ -3304,7 +3304,12 @@ namespace ProjectW.MilestonePrototype
                 fallback.TaskId = task.Id;
                 estimates[estimateCount++] = fallback;
             }
-            return estimates;
+            if (estimateCount == estimates.Length) return estimates;
+
+            var compactEstimates = new TaskScheduleEstimate[estimateCount];
+            for (int index = 0; index < estimateCount; index++)
+                compactEstimates[index] = estimates[index];
+            return compactEstimates;
         }
 
         private bool TryPriorityDependencyDay(

@@ -615,7 +615,8 @@ namespace ProjectW.MilestonePrototype
             {
                 AddWorkRow(labels, timeline, work, startDay);
                 foreach (WorkTask task in game.Tasks.Where(task => task.GroupId == work.Id))
-                    AddTaskRow(labels, timeline, task, estimates.FirstOrDefault(item => item.TaskId == task.Id), startDay);
+                    AddTaskRow(labels, timeline, task,
+                        estimates.FirstOrDefault(item => item != null && item.TaskId == task.Id), startDay);
             }
             timelineScroll.Add(timeline);
             body.Add(labels);

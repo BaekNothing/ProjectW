@@ -2761,6 +2761,23 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void PriorityScheduleDoesNotExposeEmptyEntriesWhenFailedTasksAreOmitted()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            UsePlanningTestFixture(data);
+            var game = new MilestoneSimulation(data, 42);
+            WorkTask failed = game.Tasks.Find(task => task.Id == RootTaskId);
+            failed.State = TaskState.Failed;
+
+            TaskScheduleEstimate[] schedule = game.BuildPrioritySchedule();
+
+            Assert.That(schedule.Length, Is.LessThan(game.Tasks.Count));
+            for (int index = 0; index < schedule.Length; index++)
+                Assert.That(schedule[index], Is.Not.Null);
+            Assert.DoesNotThrow(() => ProjectWUiProjection.Dashboard(game));
+        }
+
+        [Test]
         public void OperationsReportCountsDynamicRiskAndLoad()
         {
             TaskSystemData data = TaskSystemDataLoader.Load();

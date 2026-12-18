@@ -119,7 +119,8 @@ namespace ProjectW.MilestonePrototype
                 if (task.State != TaskState.Complete)
                 {
                     incomplete++;
-                    TaskScheduleEstimate estimate = estimates.FirstOrDefault(item => item.TaskId == task.Id);
+                    TaskScheduleEstimate estimate = estimates.FirstOrDefault(item =>
+                        item != null && item.TaskId == task.Id);
                     int completionDay = estimate == null ? game.Day : estimate.CompletionDay;
                     if (completionDay > task.Deadline) delayed++;
                 }
