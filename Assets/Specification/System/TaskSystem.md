@@ -1208,20 +1208,21 @@ Base APK v6 uses the project's active Input System package rather than the disab
 - Base APK v6 preserves the required `Unity.InputSystem` types and embeds the same behavior for
   offline fallback.
 
-### Current Base APK v21 Activation
+### Current Base APK v22 Activation
 
-- The currently supported installed baseline is base APK v21. Base APK v19 added the reviewed
+- The currently supported installed baseline is base APK v22. Base APK v19 added the reviewed
   pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups;
   v20 adds the exact `ScrollView.scrollOffset` getter and setter used by retained Gantt browsing;
   v21 embeds the centered popup, header feedback, fixed footer, corner resize, and interview wrapping styles.
-- Current development patches declare `minBaseVersion = 21`. Earlier base compatibility notes in
+- Current development patches declare `minBaseVersion = 22`. Earlier base compatibility notes in
   this document are historical constraints, not supported alternatives for the active dev channel.
 - The exact approved AOT and Contracts surface remains authoritative in
   `Assets/Specification/Operation/HotUpdateAotSafety.md`; this section does not authorize additional
   Unity, package, platform, native, reflection, serialization, delegate, or generic dependencies.
-- Base APK v21 retains the complete v20 surface and embeds the revised popup interaction styles. It
-  must be installed once before consuming v21 patches because the StudioUI USS
-  resources are fixed-layer dependencies.
+- Base APK v22 retains the complete v21 surface and adds the reviewed layered crew-portrait image
+  surface plus the portrait layout styles. It must be installed once before consuming v22 patches
+  because the StudioUI USS resources and exact background-image AOT references are fixed-layer
+  dependencies.
 - Saturday and Sunday columns use a distinct background treatment and weekday labels so the
   non-working weekend cadence remains identifiable across the full planning horizon.
 - An unassigned Task row shows its next automatic-assignment candidate when one can currently be

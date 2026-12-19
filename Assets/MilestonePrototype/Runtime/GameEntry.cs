@@ -10,7 +10,7 @@ namespace ProjectW.HotUpdate
             MilestonePrototype.TaskSystemDataLoader.Configure(context.DataPath, context.Storage);
 
             var controller = context.Host.AddComponent<MilestonePrototype.ProjectWUiController>();
-            controller.Initialize(context.PatchVersion, context.PatchDiagnostics);
+            controller.Initialize(context.PatchVersion, context.PatchDiagnostics, context.DataPath);
             context.MarkHealthy();
         }
     }

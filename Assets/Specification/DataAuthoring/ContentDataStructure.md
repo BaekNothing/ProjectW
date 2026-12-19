@@ -263,10 +263,16 @@ compatibility itself.
 ### `Crew`
 
 Exactly twelve approved rows are currently required. The designer owns name, portrait label,
-`PortraitAddress`, memo, personality, perks, specialty, and character identity. Portrait addresses
+`PortraitAddress`, `PortraitVersion`, `PortraitSeed`, memo, personality, perks, specialty, and
+character identity. Portrait addresses
 are stable lowercase Addressables keys and the text portrait label remains the loading-failure
 fallback. The address points to the stable complete-image fallback; registered modular-part
-addresses and roster-slot combinations are code-owned catalog data, not spreadsheet fields. Codex
+addresses and recipe expansion are code-owned catalog data, not spreadsheet fields. Version `1`
+uses aligned office portraits for an all-women cast, a suit base, and separately addressable hair,
+face, eyes, brows, mouth, accessory, and condition layers. `PortraitSeed` fixes the recipe so save,
+restore, and UI navigation never reroll a worker's identity. Recruitment requests fix their own
+portrait version and seed when the candidate is named and transfer them unchanged to the hired
+crew member. Codex
 may review competency coverage and suggest numeric alternatives. Exported fields are the current
 `CrewMember` initial-definition fields; runtime condition, assignment, history, and medical fields
 also retain personnel-event state: departure, personal-leave days, planned-leave start, salary

@@ -1,8 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using ProjectW.Contracts;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.UIElements;
 
 namespace ProjectW.MilestonePrototype
@@ -73,8 +77,11 @@ namespace ProjectW.MilestonePrototype
         private bool ganttFollowsToday = true;
         private float ganttVisibleDay = 1f;
         private int ganttRenderedStartDay = 1;
+        private readonly Dictionary<string, Texture2D> crewPortraitTextures =
+            new Dictionary<string, Texture2D>();
+        private bool crewPortraitAssetsLoaded;
 
-        public void Initialize(string version, IPatchDiagnostics patchDiagnostics)
+        public void Initialize(string version, IPatchDiagnostics patchDiagnostics, string dataPath)
         {
             patchVersion = version;
             diagnostics = patchDiagnostics;
@@ -94,6 +101,59 @@ namespace ProjectW.MilestonePrototype
             BindShell();
             BuildNotificationUi();
             ShowTitle();
+            StartCoroutine(LoadCrewPortraitAssets(dataPath));
+        }
+
+        private IEnumerator LoadCrewPortraitAssets(string dataPath)
+        {
+#if !UNITY_EDITOR
+            if (!string.IsNullOrWhiteSpace(dataPath) && Directory.Exists(dataPath))
+            {
+                string catalogPath = Directory.GetFiles(dataPath, "catalog*.bin").FirstOrDefault() ??
+                                     Directory.GetFiles(dataPath, "catalog*.json").FirstOrDefault();
+                if (!string.IsNullOrEmpty(catalogPath))
+                {
+                    Addressables.InternalIdTransformFunc = location =>
+                    {
+                        string internalId = location.InternalId;
+                        int query = internalId.IndexOf('?');
+                        if (query >= 0) internalId = internalId.Substring(0, query);
+                        int slash = Math.Max(internalId.LastIndexOf('/'), internalId.LastIndexOf('\\'));
+                        string localPath = Path.Combine(dataPath,
+                            slash >= 0 ? internalId.Substring(slash + 1) : internalId);
+                        return File.Exists(localPath) ? localPath : location.InternalId;
+                    };
+                    AsyncOperationHandle catalog = Addressables.LoadContentCatalogAsync(catalogPath, false);
+                    yield return catalog;
+                    if (catalog.Status != AsyncOperationStatus.Succeeded)
+                    {
+                        Debug.LogWarning("Crew portrait catalog failed to load; text fallbacks remain active.");
+                        yield break;
+                    }
+                }
+            }
+#endif
+            var handles = new AsyncOperationHandle<Texture2D>[CrewPortraitCatalog.AssetCount];
+            for (int index = 0; index < handles.Length; index++)
+                handles[index] = Addressables.LoadAssetAsync<Texture2D>(
+                    CrewPortraitCatalog.AddressForAsset(index));
+            for (int index = 0; index < handles.Length; index++) yield return handles[index];
+
+            bool complete = true;
+            for (int index = 0; index < handles.Length; index++)
+            {
+                if (handles[index].Status != AsyncOperationStatus.Succeeded)
+                {
+                    complete = false;
+                    continue;
+                }
+                crewPortraitTextures[CrewPortraitCatalog.AddressForAsset(index)] = handles[index].Result;
+            }
+            crewPortraitAssetsLoaded = complete;
+            Debug.Log(complete
+                ? "Layered office crew portraits loaded from the active content catalog."
+                : "Some crew portrait layers failed; complete or text fallbacks remain active.");
+            if (pageContent != null && (activePage == "crew" || activePage == "schedule")) Navigate(activePage);
         }
 
         private void BuildDocument()
@@ -723,13 +783,17 @@ namespace ProjectW.MilestonePrototype
             TaskScheduleEstimate estimate, int startDay, int timelineDays)
         {
             var label = Box("gantt-task-label");
-            label.Add(Text(task.Name, "gantt-task-title"));
+            var labelCopy = Box("gantt-task-copy");
+            labelCopy.Add(Text(task.Name, "gantt-task-title"));
             string owner = task.AssignedCharacter >= 0 && task.AssignedCharacter < game.Crew.Count
                 ? game.Crew[task.AssignedCharacter].Name
                 : task.ScheduledWorker >= 0 && task.ScheduledWorker < game.Crew.Count
                     ? $"{game.Crew[task.ScheduledWorker].Name} · 예약"
                     : AutomaticOwner(task);
-            label.Add(Text($"{StateLabel(task.State)} · {owner}", "caption"));
+            labelCopy.Add(Text($"{StateLabel(task.State)} · {owner}", "caption"));
+            int portraitCrewIndex = TaskPortraitCrewIndex(task);
+            if (portraitCrewIndex >= 0) label.Add(BuildCrewPortrait(game.Crew[portraitCrewIndex], "is-small"));
+            label.Add(labelCopy);
             label.EnableInClassList("is-complete", task.State == TaskState.Complete);
             labels.Add(label);
 
@@ -784,6 +848,16 @@ namespace ProjectW.MilestonePrototype
             return worker >= 0 && worker < game.Crew.Count
                 ? $"{game.Crew[worker].Name} · {source}"
                 : "미배정";
+        }
+
+        private int TaskPortraitCrewIndex(WorkTask task)
+        {
+            if (task.AssignedCharacter >= 0 && task.AssignedCharacter < game.Crew.Count)
+                return task.AssignedCharacter;
+            if (task.ScheduledWorker >= 0 && task.ScheduledWorker < game.Crew.Count)
+                return task.ScheduledWorker;
+            int preview = game.PreviewAutomaticAssignee(task.Id, out _);
+            return preview >= 0 && preview < game.Crew.Count ? preview : -1;
         }
 
         private void BuildCrew()
@@ -857,6 +931,7 @@ namespace ProjectW.MilestonePrototype
             card.style.width = Length.Percent(100f);
 
             var identity = Box("page-toolbar");
+            identity.Add(BuildCrewPortrait(crew, "is-large"));
             var identityCopy = Box("summary-row");
             identityCopy.Add(Badge(crew.Condition, ConditionIntent(crew)));
             identityCopy.Add(Text(crew.Departed ? "퇴사자 인사기록" : "재직 승무원 인사기록", "eyebrow"));
@@ -935,6 +1010,49 @@ namespace ProjectW.MilestonePrototype
             return card;
         }
 
+        private VisualElement BuildCrewPortrait(CrewMember crew, string sizeClass)
+        {
+            int version = crew.PortraitVersion > 0 ? crew.PortraitVersion : CrewPortraitCatalog.CurrentVersion;
+            return BuildCrewPortrait(version, crew.PortraitSeed, crew.Fatigue, crew.InjuryDays,
+                string.IsNullOrEmpty(crew.PortraitLabel) ? crew.Name : crew.PortraitLabel, sizeClass);
+        }
+
+        private VisualElement BuildCrewPortrait(int version, int seed, int fatigue, int injuryDays,
+            string fallback, string sizeClass)
+        {
+            var portrait = Box("crew-portrait");
+            portrait.AddToClassList(sizeClass);
+            if (version == CrewPortraitCatalog.CurrentVersion && seed > 0 && crewPortraitAssetsLoaded)
+            {
+                string[] addresses = CrewPortraitCatalog.LayerAddresses(seed, fatigue, injuryDays);
+                bool layered = true;
+                foreach (string address in addresses)
+                    if (!crewPortraitTextures.ContainsKey(address)) layered = false;
+                if (layered)
+                {
+                    foreach (string address in addresses)
+                    {
+                        var layer = Box("crew-portrait-layer");
+                        layer.style.backgroundImage = new StyleBackground(crewPortraitTextures[address]);
+                        portrait.Add(layer);
+                    }
+                    return portrait;
+                }
+            }
+
+            string completeAddress = CrewPortraitCatalog.CompleteAddress(seed);
+            if (crewPortraitTextures.TryGetValue(completeAddress, out Texture2D complete))
+            {
+                var layer = Box("crew-portrait-layer");
+                layer.style.backgroundImage = new StyleBackground(complete);
+                portrait.Add(layer);
+                return portrait;
+            }
+            portrait.Add(Text(string.IsNullOrEmpty(fallback) ? "NO PHOTO" : fallback,
+                "crew-portrait-fallback"));
+            return portrait;
+        }
+
         private static string CrewPerksText(CrewMember crew)
         {
             if (crew.Perks == null || crew.Perks.Length == 0) return "등록 없음";
@@ -1004,8 +1122,13 @@ namespace ProjectW.MilestonePrototype
                     ? "추가 인력" : request.ReplacementCrewName + " 퇴사자 후임";
                 string candidate = string.IsNullOrEmpty(request.CandidateName)
                     ? "후보 확인 중" : request.CandidateName;
-                scroll.Add(Text($"채용 진행 · {candidate} · {condition} · " +
-                                $"D{request.CompletionDay:00} 합류 예정", "muted"));
+                var candidateRow = Box("recruitment-candidate-row");
+                candidateRow.Add(BuildCrewPortrait(
+                    request.PortraitVersion > 0 ? request.PortraitVersion : CrewPortraitCatalog.CurrentVersion,
+                    request.PortraitSeed, 0, 0, candidate, "is-medium"));
+                candidateRow.Add(Text($"채용 진행 · {candidate} · {condition} · " +
+                                      $"D{request.CompletionDay:00} 합류 예정", "muted"));
+                scroll.Add(candidateRow);
                 activeRecruitments++;
             }
             if (activeRecruitments == 0) scroll.Add(Empty("현재 진행 중인 채용이 없습니다."));

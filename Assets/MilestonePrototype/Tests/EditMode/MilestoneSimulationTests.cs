@@ -243,6 +243,8 @@ namespace ProjectW.MilestonePrototype.Tests
             RecruitmentRequest additional = game.Recruitments[0];
             Assert.That(additional.ReplacementCrewName, Is.Null.Or.Empty);
             Assert.That(IsRecruitmentPoolName(recruitmentData, additional.CandidateName), Is.True);
+            Assert.That(additional.PortraitVersion, Is.EqualTo(CrewPortraitCatalog.CurrentVersion));
+            Assert.That(additional.PortraitSeed, Is.GreaterThan(0));
 
             game.Crew[0].Departed = true;
             game.Crew[0].EmploymentEndDay = game.Day;
@@ -266,6 +268,9 @@ namespace ProjectW.MilestonePrototype.Tests
             CrewMember hired = game.Crew[replacement.HiredCrewIndex];
             Assert.That(hired.Name, Is.EqualTo(replacement.CandidateName));
             Assert.That(hired.Departed, Is.False);
+            Assert.That(hired.PortraitSeed, Is.EqualTo(replacement.PortraitSeed));
+            Assert.That(hired.PortraitAddress,
+                Is.EqualTo(CrewPortraitCatalog.CompleteAddress(replacement.PortraitSeed)));
             Assert.That(game.CrewTenureDays(hired),
                 Is.EqualTo(game.Day - replacement.CompletionDay + 1));
             Assert.That(game.StaffingPlan.CrewPolicies, Has.Length.EqualTo(game.Crew.Count));
@@ -282,6 +287,8 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(restored.Restore(game.CreateSnapshot()), Is.True);
             Assert.That(restored.Crew, Has.Count.EqualTo(game.Crew.Count));
             Assert.That(restored.Crew[0].Departed, Is.True);
+            Assert.That(restored.Crew[replacement.HiredCrewIndex].PortraitSeed,
+                Is.EqualTo(hired.PortraitSeed));
             Assert.That(restored.StaffingPlan.CrewPolicies,
                 Has.Length.EqualTo(restored.Crew.Count));
         }
@@ -1023,7 +1030,10 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.CampaignEndDay, Is.EqualTo(90));
             Assert.That(game.MidpointReviewDay, Is.EqualTo(45));
             Assert.That(game.Crew[0].PortraitLabel, Is.Not.Empty);
-            Assert.That(game.Crew[0].PortraitAddress, Is.EqualTo("portraits/crew/crew-han-tech"));
+            Assert.That(game.Crew[0].PortraitAddress,
+                Is.EqualTo("portraits/crew/office/v1/complete-01"));
+            Assert.That(game.Crew[0].PortraitVersion, Is.EqualTo(CrewPortraitCatalog.CurrentVersion));
+            Assert.That(game.Crew[0].PortraitSeed, Is.EqualTo(1001));
             Assert.That(game.Crew[0].Personality, Is.Not.Empty);
             Assert.That(game.Crew[0].Memo, Is.Not.Empty);
             Assert.That(game.Crew[0].Perks, Is.Not.Null.And.Not.Empty);
@@ -2311,7 +2321,28 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void BaseVersionMatchesCurrentAotBaseline()
         {
-            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(21));
+            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(22));
+        }
+
+        [Test]
+        public void CrewPortraitCatalogProducesStableLayeredRecipes()
+        {
+            CrewPortraitRecipe first = CrewPortraitCatalog.Recipe(1001);
+            CrewPortraitRecipe repeated = CrewPortraitCatalog.Recipe(1001);
+            CrewPortraitRecipe second = CrewPortraitCatalog.Recipe(1002);
+
+            Assert.That(first.Signature, Is.EqualTo(repeated.Signature));
+            Assert.That(second.Signature, Is.Not.EqualTo(first.Signature));
+            Assert.That(CrewPortraitCatalog.LayerAddresses(1001, 0, 0), Has.Length.EqualTo(9));
+            Assert.That(CrewPortraitCatalog.LayerAddresses(1001, 80, 0)[8],
+                Is.EqualTo("portraits/crew/office/v1/status-04"));
+            Assert.That(CrewPortraitCatalog.AddressForAsset(CrewPortraitCatalog.AssetCount - 1),
+                Is.EqualTo("portraits/crew/office/v1/complete-12"));
+            var signatures = new HashSet<string>();
+            for (int slot = 0; slot < MilestoneSimulation.TeamSize; slot++)
+                signatures.Add(CrewPortraitCatalog.Recipe(
+                    CrewPortraitCatalog.StableSeedForRosterSlot(slot)).Signature);
+            Assert.That(signatures, Has.Count.EqualTo(MilestoneSimulation.TeamSize));
         }
 
         [Test]

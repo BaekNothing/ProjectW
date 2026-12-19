@@ -903,7 +903,9 @@
     {
       "Name": "한기술관",
       "PortraitLabel": "한\n기술",
-      "PortraitAddress": "portraits/crew/crew-han-tech",
+      "PortraitAddress": "portraits/crew/office/v1/complete-01",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1001,
       "Personality": "원칙적",
       "Memo": "기지 핵심 설비를 맡는 선임 기술관. 위험한 상황에서도 절차를 우선한다.",
       "Perks": [
@@ -928,7 +930,9 @@
     {
       "Name": "윤분석관",
       "PortraitLabel": "윤\n분석",
-      "PortraitAddress": "portraits/crew/crew-yoon-analysis",
+      "PortraitAddress": "portraits/crew/office/v1/complete-02",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1002,
       "Personality": "분석적",
       "Memo": "불확실한 정보를 빠르게 정리하는 분석관. 현장 조사와 위험 판정에 강하다.",
       "Perks": [
@@ -953,7 +957,9 @@
     {
       "Name": "미관리자",
       "PortraitLabel": "미\n관리",
-      "PortraitAddress": "portraits/crew/crew-mi-management",
+      "PortraitAddress": "portraits/crew/office/v1/complete-03",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1003,
       "Personality": "다정함",
       "Memo": "작업 순서와 자원 배분을 조율하는 관리자. 대원들의 신뢰가 높다.",
       "Perks": [
@@ -978,7 +984,9 @@
     {
       "Name": "강적응관",
       "PortraitLabel": "강\n적응",
-      "PortraitAddress": "portraits/crew/crew-kang-adaptation",
+      "PortraitAddress": "portraits/crew/office/v1/complete-04",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1004,
       "Personality": "대담함",
       "Memo": "예상 밖의 환경 변화에 대응하는 적응관. 고위험 임무에서도 판단이 빠르다.",
       "Perks": [
@@ -1003,7 +1011,9 @@
     {
       "Name": "박설비관",
       "PortraitLabel": "박\n설비",
-      "PortraitAddress": "portraits/crew/crew-han-tech",
+      "PortraitAddress": "portraits/crew/office/v1/complete-05",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1005,
       "Personality": "신중함",
       "Memo": "동력과 배관 설비를 오래 다뤄 온 기술자. 기지 공학이 장기다.",
       "Perks": ["정밀 정비"],
@@ -1018,7 +1028,9 @@
     {
       "Name": "오연구관",
       "PortraitLabel": "오\n연구",
-      "PortraitAddress": "portraits/crew/crew-yoon-analysis",
+      "PortraitAddress": "portraits/crew/office/v1/complete-06",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1006,
       "Personality": "호기심",
       "Memo": "표본과 관측 자료를 끝까지 파고드는 연구관. 과학 탐사가 장기다.",
       "Perks": ["현장 분석"],
@@ -1033,7 +1045,9 @@
     {
       "Name": "서보급관",
       "PortraitLabel": "서\n보급",
-      "PortraitAddress": "portraits/crew/crew-mi-management",
+      "PortraitAddress": "portraits/crew/office/v1/complete-07",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1007,
       "Personality": "현실적",
       "Memo": "재고와 운송 흐름을 조율하는 보급관. 자원 운영이 장기다.",
       "Perks": ["일정 조율"],
@@ -1048,7 +1062,9 @@
     {
       "Name": "임생태관",
       "PortraitLabel": "임\n생태",
-      "PortraitAddress": "portraits/crew/crew-kang-adaptation",
+      "PortraitAddress": "portraits/crew/office/v1/complete-08",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1008,
       "Personality": "유연함",
       "Memo": "생태 변화와 거주 환경을 함께 살피는 적응관. 환경 적응이 장기다.",
       "Perks": ["환경 적응"],
@@ -1063,7 +1079,9 @@
     {
       "Name": "정전력관",
       "PortraitLabel": "정\n전력",
-      "PortraitAddress": "portraits/crew/crew-han-tech",
+      "PortraitAddress": "portraits/crew/office/v1/complete-09",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1009,
       "Personality": "과감함",
       "Memo": "전력망 복구 속도가 빠른 기술관. 기지 공학과 자원 운영이 장기다.",
       "Perks": ["위기 대응"],
@@ -1078,7 +1096,9 @@
     {
       "Name": "최관측관",
       "PortraitLabel": "최\n관측",
-      "PortraitAddress": "portraits/crew/crew-yoon-analysis",
+      "PortraitAddress": "portraits/crew/office/v1/complete-10",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1010,
       "Personality": "집요함",
       "Memo": "장기 관측 기록의 작은 오차도 놓치지 않는 분석관. 과학 탐사가 장기다.",
       "Perks": ["위험 감지"],
@@ -1093,7 +1113,9 @@
     {
       "Name": "문운영관",
       "PortraitLabel": "문\n운영",
-      "PortraitAddress": "portraits/crew/crew-mi-management",
+      "PortraitAddress": "portraits/crew/office/v1/complete-11",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1011,
       "Personality": "사교적",
       "Memo": "조직 갈등을 조정하며 일정을 지키는 운영관. 지휘와 외교가 장기다.",
       "Perks": ["신뢰 형성"],
@@ -1108,7 +1130,9 @@
     {
       "Name": "배환경관",
       "PortraitLabel": "배\n환경",
-      "PortraitAddress": "portraits/crew/crew-kang-adaptation",
+      "PortraitAddress": "portraits/crew/office/v1/complete-12",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1012,
       "Personality": "낙관적",
       "Memo": "생명 유지와 외부 환경 사이의 균형을 찾는 적응관. 생명 유지가 장기다.",
       "Perks": ["안전 우선"],

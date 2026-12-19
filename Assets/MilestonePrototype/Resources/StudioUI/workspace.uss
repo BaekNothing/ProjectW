@@ -90,6 +90,8 @@
 .gantt-labels { width: 300px; min-width: 300px; border-right-width: 1px; border-right-color: var(--border-subtle); }
 .gantt-timeline { position: relative; }
 .gantt-work-label, .gantt-task-label { height: 54px; min-height: 54px; padding-left: 16px; padding-right: 12px; justify-content: center; border-bottom-width: 1px; border-bottom-color: var(--timeline-grid); }
+.gantt-task-label { padding-left: 6px; flex-direction: row; align-items: center; }
+.gantt-task-copy { flex-grow: 1; justify-content: center; }
 .gantt-work-label { height: 60px; min-height: 60px; background-color: var(--surface-raised); }
 .gantt-label-title-row { flex-direction: row; align-items: center; justify-content: space-between; }
 .gantt-work-title { font-size: 13px; -unity-font-style: bold; color: var(--text-primary); }
@@ -98,6 +100,14 @@
 .timeline-work-row, .timeline-task-row { position: relative; overflow: hidden; border-bottom-width: 1px; border-bottom-color: var(--timeline-grid); }
 .timeline-work-row { height: 60px; min-height: 60px; background-color: var(--surface-raised); }
 .timeline-task-row { height: 54px; min-height: 54px; }
+.crew-portrait { position: relative; flex-shrink: 0; overflow: hidden; border-width: 2px; border-color: var(--border-subtle); border-radius: 14px; background-color: rgb(250, 246, 237); }
+.crew-portrait.is-small { width: 44px; height: 44px; margin-right: 8px; border-radius: 10px; }
+.crew-portrait.is-medium { width: 88px; height: 88px; margin-right: 14px; }
+.crew-portrait.is-large { width: 196px; height: 196px; margin-right: 20px; }
+.crew-portrait-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -unity-background-scale-mode: scale-to-fit; }
+.crew-portrait-fallback { position: absolute; left: 6px; top: 6px; right: 6px; bottom: 6px; -unity-text-align: middle-center; white-space: normal; color: rgb(55, 61, 72); -unity-font-style: bold; }
+.recruitment-candidate-row { min-height: 104px; padding: 8px; margin-top: 8px; flex-direction: row; align-items: center; border-width: 1px; border-color: var(--border-subtle); border-radius: 12px; background-color: var(--surface-raised); }
+.recruitment-candidate-row > .muted { flex-grow: 1; white-space: normal; }
 .timeline-cell { position: absolute; top: 0; bottom: 0; border-right-width: 1px; border-right-color: var(--timeline-grid); }
 .timeline-cell.is-weekend { background-color: rgba(120, 130, 150, 0.07); }
 .timeline-cell.is-today { background-color: var(--accent-soft); opacity: 0.55; }

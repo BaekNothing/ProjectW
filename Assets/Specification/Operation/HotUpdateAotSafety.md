@@ -512,3 +512,24 @@ surface. It introduces no new Unity, package, platform, native, Contracts, refle
 delegate, or closed-generic AOT dependency. Patches using the revised popup layout must declare
 `minBaseVersion = 21`; device compatibility still requires an on-device center placement, full-header
 drag, corner resize, fixed-close, and personnel-interview wrapping smoke test.
+
+## Base APK v22 AOT Baseline
+
+Base APK v22 adds the exact UI Toolkit image surface required by layered remote crew portraits.
+
+It must bundle:
+
+- `BaseVersion = 22`;
+- the latest embedded HotUpdate DLL, gameplay data, UXML, and USS resources;
+- the office-crew portrait Addressables catalog and transparent texture layers;
+- a fixed-layer reference to the `StyleBackground(Texture2D)` constructor and the
+  `IStyle.backgroundImage` setter;
+- regenerated Android AOT metadata and the complete v21 preservation surface.
+
+The approved HotUpdate path is limited to assigning already-loaded `Texture2D` assets to stacked
+`VisualElement` backgrounds for crew portraits. Texture loading continues to use the v11-reviewed
+`Addressables.LoadAssetAsync<Texture2D>` and local staged-catalog path. This does not authorize new
+asset types, arbitrary style-image APIs, render textures, custom mesh rendering, runtime texture
+mutation, or unrelated Addressables operations. Patches using layered portraits must declare
+`minBaseVersion = 22`. Device compatibility requires an on-device smoke test of crew detail,
+recruitment candidates, Gantt thumbnails, save restoration, and complete/text fallbacks.

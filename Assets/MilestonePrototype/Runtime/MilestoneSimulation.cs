@@ -945,6 +945,8 @@ namespace ProjectW.MilestonePrototype
                 Name = source.Name,
                 PortraitLabel = source.PortraitLabel,
                 PortraitAddress = source.PortraitAddress,
+                PortraitVersion = source.PortraitVersion,
+                PortraitSeed = source.PortraitSeed,
                 Personality = source.Personality,
                 Memo = source.Memo,
                 Perks = source.Perks == null ? new string[0] : (string[])source.Perks.Clone(),
@@ -1920,6 +1922,8 @@ namespace ProjectW.MilestonePrototype
                 RequestedDay = Day,
                 CompletionDay = Day + random.Next(minimum, maximum + 1),
                 CandidateName = CreateRecruitmentCandidateName(),
+                PortraitVersion = CrewPortraitCatalog.CurrentVersion,
+                PortraitSeed = CreateRecruitmentPortraitSeed(),
                 ReplacementCrewName = former?.Name,
                 TargetSpecialty = specialty,
                 BaselineCrewIndex = baselineIndex,
@@ -1959,6 +1963,20 @@ namespace ProjectW.MilestonePrototype
                 if (request != null && !request.Completed && request.CandidateName == name)
                     return true;
             return false;
+        }
+
+        private int CreateRecruitmentPortraitSeed()
+        {
+            for (int attempt = 0; attempt < 64; attempt++)
+            {
+                int seed = random.Next(1, int.MaxValue);
+                string signature = CrewPortraitCatalog.Recipe(seed).Signature;
+                bool used = Crew.Any(member => CrewPortraitCatalog.Recipe(member.PortraitSeed).Signature == signature) ||
+                            Recruitments.Any(request => request != null && !request.Completed &&
+                                CrewPortraitCatalog.Recipe(request.PortraitSeed).Signature == signature);
+                if (!used) return seed;
+            }
+            return random.Next(1, int.MaxValue);
         }
 
         private int FindBaselineCrewIndex(WorkRole specialty)
@@ -2770,6 +2788,11 @@ namespace ProjectW.MilestonePrototype
                 float outputMultiplier = quality == RecruitmentQuality.Developing ? .75f :
                     quality == RecruitmentQuality.Exceptional ? 1.15f : 1f;
                 var member = CloneCrewDefinition(baseline);
+                member.PortraitVersion = request.PortraitVersion > 0
+                    ? request.PortraitVersion : CrewPortraitCatalog.CurrentVersion;
+                member.PortraitSeed = request.PortraitSeed > 0
+                    ? request.PortraitSeed : CreateRecruitmentPortraitSeed();
+                member.PortraitAddress = CrewPortraitCatalog.CompleteAddress(member.PortraitSeed);
                 member.Name = string.IsNullOrEmpty(request.CandidateName)
                     ? CreateRecruitmentCandidateName()
                     : request.CandidateName;
@@ -4941,6 +4964,11 @@ namespace ProjectW.MilestonePrototype
             for (int i = 0; i < Crew.Count; i++)
             {
                 CrewMember member = Crew[i];
+                if (member.PortraitVersion <= 0) member.PortraitVersion = CrewPortraitCatalog.CurrentVersion;
+                if (member.PortraitSeed <= 0) member.PortraitSeed = CrewPortraitCatalog.StableSeedForRosterSlot(i);
+                if (string.IsNullOrEmpty(member.PortraitAddress) ||
+                    member.PortraitAddress.StartsWith("portraits/crew/crew-", StringComparison.Ordinal))
+                    member.PortraitAddress = CrewPortraitCatalog.CompleteAddress(member.PortraitSeed);
                 member.History = member.History ?? new List<string>();
                 if (member.EmploymentStartDay <= 0) member.EmploymentStartDay = 1;
                 if (member.Departed && member.EmploymentEndDay <= 0)

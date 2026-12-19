@@ -80,6 +80,8 @@ namespace ProjectW.MilestonePrototype
         public string Name;
         public string PortraitLabel;
         public string PortraitAddress;
+        public int PortraitVersion;
+        public int PortraitSeed;
         public string Personality;
         public string Memo;
         public string[] Perks;
@@ -422,6 +424,8 @@ namespace ProjectW.MilestonePrototype
         public int RequestedDay;
         public int CompletionDay;
         public string CandidateName;
+        public int PortraitVersion;
+        public int PortraitSeed;
         public string ReplacementCrewName;
         public WorkRole TargetSpecialty;
         public int BaselineCrewIndex;
