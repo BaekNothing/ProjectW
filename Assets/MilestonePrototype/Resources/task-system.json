@@ -3,6 +3,14 @@
   "CampaignEndDay": 90,
   "MidpointReviewDay": 45,
   "StartingResources": 36,
+  "RecruitmentFamilyNames": [
+    "김", "이", "박", "최", "정", "강", "조", "윤", "장", "임",
+    "한", "오", "서", "신", "권", "황", "안", "송", "전", "홍"
+  ],
+  "RecruitmentGivenNames": [
+    "하준", "서윤", "도윤", "지우", "민준", "수아", "예준", "하린", "시우", "유진",
+    "현우", "다은", "준서", "채원", "지호", "나연", "태윤", "소민", "건우", "은서"
+  ],
   "Balance": {
     "PrimaryProgressDays": 1,
     "ParallelProgressDays": 1,

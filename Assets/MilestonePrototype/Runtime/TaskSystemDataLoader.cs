@@ -94,8 +94,16 @@ namespace ProjectW.MilestonePrototype
                 data.RandomTaskWords == null ||
                 data.RandomTaskWords.Adjectives == null || data.RandomTaskWords.Adjectives.Length == 0 ||
                 data.RandomTaskWords.Targets == null || data.RandomTaskWords.Targets.Length == 0 ||
-                data.RandomTaskWords.Actions == null || data.RandomTaskWords.Actions.Length == 0)
+                data.RandomTaskWords.Actions == null || data.RandomTaskWords.Actions.Length == 0 ||
+                data.RecruitmentFamilyNames == null || data.RecruitmentFamilyNames.Length == 0 ||
+                data.RecruitmentGivenNames == null || data.RecruitmentGivenNames.Length == 0)
                 throw new InvalidOperationException("Task-system data is missing a required section.");
+            foreach (string familyName in data.RecruitmentFamilyNames)
+                if (string.IsNullOrWhiteSpace(familyName))
+                    throw new InvalidOperationException("Recruitment family names cannot be blank.");
+            foreach (string givenName in data.RecruitmentGivenNames)
+                if (string.IsNullOrWhiteSpace(givenName))
+                    throw new InvalidOperationException("Recruitment given names cannot be blank.");
             if (data.Crew.Length != MilestoneSimulation.TeamSize)
                 throw new InvalidOperationException(
                     $"A field team must contain exactly {MilestoneSimulation.TeamSize} crew members.");

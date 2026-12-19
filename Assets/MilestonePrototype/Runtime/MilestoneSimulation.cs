@@ -33,6 +33,8 @@ namespace ProjectW.MilestonePrototype
         private readonly PerkDefinition[] perkDefinitions;
         private readonly StakeholderRequestDefinition[] stakeholderRequestDefinitions;
         private readonly MailEvent[] baseMail;
+        private readonly string[] recruitmentFamilyNames;
+        private readonly string[] recruitmentGivenNames;
         private int nextRandomWorkId;
         private int nextReadyProposalId;
         private int nextProposalBatchDay;
@@ -734,6 +736,8 @@ namespace ProjectW.MilestonePrototype
             stakeholderRequestDefinitions = data.StakeholderRequests ??
                 new StakeholderRequestDefinition[0];
             baseMail = data.Mail ?? new MailEvent[0];
+            recruitmentFamilyNames = data.RecruitmentFamilyNames;
+            recruitmentGivenNames = data.RecruitmentGivenNames;
             crewPortraits = new string[data.Crew.Length];
             crewPortraitAddresses = new string[data.Crew.Length];
             crewPersonalities = new string[data.Crew.Length];
@@ -1915,6 +1919,7 @@ namespace ProjectW.MilestonePrototype
                 Id = $"recruitment-{Day}-{Recruitments.Length + 1}",
                 RequestedDay = Day,
                 CompletionDay = Day + random.Next(minimum, maximum + 1),
+                CandidateName = CreateRecruitmentCandidateName(),
                 ReplacementCrewName = former?.Name,
                 TargetSpecialty = specialty,
                 BaselineCrewIndex = baselineIndex,
@@ -1928,6 +1933,32 @@ namespace ProjectW.MilestonePrototype
             former?.History.Add($"DAY {Day}: 후임 채용 시작 · D{request.CompletionDay:00} 예정");
             Log($"채용 시작: {condition} · D{request.CompletionDay:00} 예정");
             return true;
+        }
+
+        private string CreateRecruitmentCandidateName()
+        {
+            int combinationCount = recruitmentFamilyNames.Length * recruitmentGivenNames.Length;
+            int start = random.Next(combinationCount);
+            for (int offset = 0; offset < combinationCount; offset++)
+            {
+                int combination = (start + offset) % combinationCount;
+                string name = recruitmentFamilyNames[combination / recruitmentGivenNames.Length] +
+                              recruitmentGivenNames[combination % recruitmentGivenNames.Length];
+                if (!RecruitmentNameInUse(name)) return name;
+            }
+            return recruitmentFamilyNames[start / recruitmentGivenNames.Length] +
+                   recruitmentGivenNames[start % recruitmentGivenNames.Length] +
+                   (Crew.Count + Recruitments.Length + 1);
+        }
+
+        private bool RecruitmentNameInUse(string name)
+        {
+            foreach (CrewMember member in Crew)
+                if (member.Name == name) return true;
+            foreach (RecruitmentRequest request in Recruitments)
+                if (request != null && !request.Completed && request.CandidateName == name)
+                    return true;
+            return false;
         }
 
         private int FindBaselineCrewIndex(WorkRole specialty)
@@ -2739,7 +2770,10 @@ namespace ProjectW.MilestonePrototype
                 float outputMultiplier = quality == RecruitmentQuality.Developing ? .75f :
                     quality == RecruitmentQuality.Exceptional ? 1.15f : 1f;
                 var member = CloneCrewDefinition(baseline);
-                member.Name = $"신규 승무원 {Crew.Count + 1}";
+                member.Name = string.IsNullOrEmpty(request.CandidateName)
+                    ? CreateRecruitmentCandidateName()
+                    : request.CandidateName;
+                request.CandidateName = member.Name;
                 member.Memo = string.IsNullOrEmpty(request.ReplacementCrewName)
                     ? "추가 인력 채용으로 합류한 승무원"
                     : request.ReplacementCrewName + " 퇴사자의 후임 승무원";

@@ -2,12 +2,11 @@
 
 ## Document Control
 
-- Version: 1.5
+- Version: 1.6
 - Status: Authoring specification
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Define an authored inclusive review-delay range so every stakeholder plan response
-  takes at least one day and varies without hard-coded timing.
+- Rationale: Define the authored family-name and given-name pools used to name recruited workers.
 - Runtime schema: `ProjectW.MilestonePrototype.TaskSystemData`, schema version 1
 - Runtime artifact: `Assets/MilestonePrototype/Resources/task-system.json`
 - Authoring template: `Docs/DataAuthoring/ProjectW-CoreAuthoringTemplate.md`
@@ -278,6 +277,11 @@ fields are excluded from authored crew templates. Handover retention/delay,
 overload, and recruitment lead time are balance-owned; the `50 / 30 / 20` candidate-quality bands
 are a fixed personnel-system rule.
 
+`RecruitmentFamilyNames` and `RecruitmentGivenNames` are separate non-empty authored arrays at the
+`TaskSystemData` root. A recruitment request combines one value from each pool, rejects blank pool
+entries, and avoids names already used by current crew or another pending recruitment. The chosen
+candidate name is runtime state stored on `RecruitmentRequest`; it is not an authored Crew row.
+
 ### `Codex`
 
 The designer owns category, name, factual intent, and statements about what is or is not implemented.
@@ -382,6 +386,7 @@ The current loader requires:
 - positive campaign and midpoint-review days;
 - non-negative starting resources;
 - non-null Balance, Works, Tasks, Crew, RandomTaskWords, and non-empty Codex and word-pool arrays;
+- non-empty `RecruitmentFamilyNames` and `RecruitmentGivenNames` arrays with no blank entries;
 - exactly twelve crew members;
 - a non-empty portrait Addressables address for every crew member;
 - six `2..7` competency values for every crew member, displayed as `F / D / C / B / A / S`;

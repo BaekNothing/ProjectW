@@ -2,12 +2,12 @@
 
 ## Document Control
 
-- Version: 8.9
+- Version: 9.0
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Center popup windows and make their full header, resize edges, corner, body wrapping,
-  and fixed close action behave like desktop panels.
+- Rationale: Give every recruited worker a data-pool name and make recruitment submission visibly
+  confirm its candidate and arrival date.
 - Idea references: `IDEA.md` items 1, 2, 4, and 8
 
 ## Scope
@@ -1146,6 +1146,11 @@ or the mouse wheel.
   the default roster and remain available through `퇴사자 포함 전체보기`. Every card shows tenure;
   departed tenure stops on the departure day. Crew history keeps interview, handover overload,
   recruitment, and joining records.
+- Starting recruitment immediately fixes a unique candidate name by combining one authored family
+  name and one authored given name. The popup confirms the candidate, condition, and expected join
+  day in a success badge and changes the pressed button to an accepted state; the same event also
+  enters the ordinary activity notification history. Concurrent recruitments cannot reserve the
+  same candidate name.
 - Personnel interview content is contained in a vertically scrollable body and long Korean copy is
   line-broken inside the popup so the request, effects, and decision controls form a vertical stack
   and remain within its bounds without horizontal scrolling.

@@ -421,6 +421,7 @@ namespace ProjectW.MilestonePrototype
         public string Id;
         public int RequestedDay;
         public int CompletionDay;
+        public string CandidateName;
         public string ReplacementCrewName;
         public WorkRole TargetSpecialty;
         public int BaselineCrewIndex;
@@ -441,6 +442,8 @@ namespace ProjectW.MilestonePrototype
         public WorkGroup[] Works;
         public WorkTask[] Tasks;
         public CrewMember[] Crew;
+        public string[] RecruitmentFamilyNames;
+        public string[] RecruitmentGivenNames;
         public PerkDefinition[] PerkDefinitions;
         public RandomTaskWordPool RandomTaskWords;
         public MailEvent[] Mail;

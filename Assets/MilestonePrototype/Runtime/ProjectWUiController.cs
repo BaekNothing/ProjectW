@@ -954,11 +954,19 @@ namespace ProjectW.MilestonePrototype
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.style.maxHeight = 520f;
 
+            Label feedback = Badge("채용 조건을 선택하면 후보와 합류 예정일이 표시됩니다.", "neutral");
+            scroll.Add(feedback);
+
             var recruitActions = Box("button-row");
             Button additional = ActionButton("추가 인력 채용", "primary");
             additional.clicked += () =>
             {
-                game.StartRecruitment();
+                if (game.StartRecruitment())
+                {
+                    RecruitmentRequest started = game.Recruitments[game.Recruitments.Length - 1];
+                    ShowRecruitmentFeedback(feedback, additional, started, "추가 인력");
+                }
+                else ShowRecruitmentFailure(feedback);
                 SaveAndRefresh("crew");
             };
             recruitActions.Add(additional);
@@ -974,8 +982,14 @@ namespace ProjectW.MilestonePrototype
                 replacement.SetEnabled(!active);
                 replacement.clicked += () =>
                 {
-                    game.StartRecruitment(formerName);
-                    replacement.SetEnabled(false);
+                    if (game.StartRecruitment(formerName))
+                    {
+                        RecruitmentRequest started = game.Recruitments[game.Recruitments.Length - 1];
+                        ShowRecruitmentFeedback(feedback, replacement, started,
+                            formerName + " 퇴사자 후임");
+                        replacement.SetEnabled(false);
+                    }
+                    else ShowRecruitmentFailure(feedback);
                     SaveAndRefresh("crew");
                 };
                 recruitActions.Add(replacement);
@@ -988,7 +1002,10 @@ namespace ProjectW.MilestonePrototype
                 if (request == null || request.Completed) continue;
                 string condition = string.IsNullOrEmpty(request.ReplacementCrewName)
                     ? "추가 인력" : request.ReplacementCrewName + " 퇴사자 후임";
-                scroll.Add(Text($"채용 진행 · {condition} · D{request.CompletionDay:00} 합류 예정", "muted"));
+                string candidate = string.IsNullOrEmpty(request.CandidateName)
+                    ? "후보 확인 중" : request.CandidateName;
+                scroll.Add(Text($"채용 진행 · {candidate} · {condition} · " +
+                                $"D{request.CompletionDay:00} 합류 예정", "muted"));
                 activeRecruitments++;
             }
             if (activeRecruitments == 0) scroll.Add(Empty("현재 진행 중인 채용이 없습니다."));
@@ -997,6 +1014,25 @@ namespace ProjectW.MilestonePrototype
             close.clicked += () => ClosePopup(overlay);
             dialog.Add(close);
             ShowFloatingPopup(overlay, dialog);
+        }
+
+        private static void ShowRecruitmentFeedback(Label feedback, Button button,
+            RecruitmentRequest request, string condition)
+        {
+            feedback.text = $"✓ 채용 접수 완료 · {request.CandidateName} · {condition} · " +
+                            $"D{request.CompletionDay:00} 합류 예정";
+            feedback.EnableInClassList("badge-neutral", false);
+            feedback.EnableInClassList("badge-error", false);
+            feedback.EnableInClassList("badge-success", true);
+            button.text = $"✓ {request.CandidateName} 접수 완료";
+        }
+
+        private static void ShowRecruitmentFailure(Label feedback)
+        {
+            feedback.text = "채용 접수에 실패했습니다. 진행 중 조건과 캠페인 상태를 확인하세요.";
+            feedback.EnableInClassList("badge-neutral", false);
+            feedback.EnableInClassList("badge-success", false);
+            feedback.EnableInClassList("badge-error", true);
         }
 
         private bool HasActiveRecruitmentFor(string formerName)

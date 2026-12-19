@@ -235,12 +235,14 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(MilestoneSimulation.RecruitmentQualityFromRoll(99),
                 Is.EqualTo(RecruitmentQuality.Exceptional));
 
-            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 79);
+            TaskSystemData recruitmentData = TaskSystemDataLoader.Load();
+            var game = new MilestoneSimulation(recruitmentData, 79);
             int initialCount = game.Crew.Count;
             Assert.That(game.StartRecruitment(), Is.True,
                 "Additional hiring must be available without a vacancy.");
             RecruitmentRequest additional = game.Recruitments[0];
             Assert.That(additional.ReplacementCrewName, Is.Null.Or.Empty);
+            Assert.That(IsRecruitmentPoolName(recruitmentData, additional.CandidateName), Is.True);
 
             game.Crew[0].Departed = true;
             game.Crew[0].EmploymentEndDay = game.Day;
@@ -251,6 +253,8 @@ namespace ProjectW.MilestonePrototype.Tests
             int completionDay = Math.Max(additional.CompletionDay, replacement.CompletionDay);
             RecruitmentQuality quality = replacement.Quality;
             Assert.That(replacement.ReplacementCrewName, Is.EqualTo(formerName));
+            Assert.That(IsRecruitmentPoolName(recruitmentData, replacement.CandidateName), Is.True);
+            Assert.That(replacement.CandidateName, Is.Not.EqualTo(additional.CandidateName));
             Assert.That(completionDay, Is.GreaterThan(game.Day));
             Assert.That(game.StartRecruitment(0), Is.False);
 
@@ -260,6 +264,7 @@ namespace ProjectW.MilestonePrototype.Tests
                 "Former crew remains a historical profile.");
             Assert.That(game.Crew, Has.Count.EqualTo(initialCount + 2));
             CrewMember hired = game.Crew[replacement.HiredCrewIndex];
+            Assert.That(hired.Name, Is.EqualTo(replacement.CandidateName));
             Assert.That(hired.Departed, Is.False);
             Assert.That(game.CrewTenureDays(hired),
                 Is.EqualTo(game.Day - replacement.CompletionDay + 1));
@@ -279,6 +284,14 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(restored.Crew[0].Departed, Is.True);
             Assert.That(restored.StaffingPlan.CrewPolicies,
                 Has.Length.EqualTo(restored.Crew.Count));
+        }
+
+        private static bool IsRecruitmentPoolName(TaskSystemData data, string name)
+        {
+            foreach (string familyName in data.RecruitmentFamilyNames)
+                foreach (string givenName in data.RecruitmentGivenNames)
+                    if (familyName + givenName == name) return true;
+            return false;
         }
 
         [Test]
