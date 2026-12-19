@@ -37,17 +37,17 @@ native plugins, Android settings, Unity, or HybridCLR change.
 
 ### Current base APK
 
-- Base version: `20`
+- Base version: `21`
 - Artifact: `APK/ProjectW-HybridCLR.apk`
-- Size: `53,050,498` bytes
-- SHA-256: `263d9096629120b3f2e7553a0a0a70aeb62a11d2e332bf515351c8c41d63e93c`
+- Size: `53,051,622` bytes
+- SHA-256: `6c8d5e1a2c75340934c7e43dacf1689b4797eea2d3eee65bc3f8f217f250bdc5`
 - Required for: the StudioUI UI Toolkit title and operations workspace, the reviewed interaction
   and motion system (including focus and reduced motion), the unified remote Addressables
-  catalog/content pipeline, all fixed Bootstrap operations, persistent floating popups with border
-  resizing, and retained manual Gantt scroll position.
+  catalog/content pipeline, all fixed Bootstrap operations, centered floating popups with full-header
+  drag feedback, fixed close actions, border/corner resizing, and retained manual Gantt scroll position.
 
-Patches using retained manual Gantt position require base APK v20. Install this APK once before
-consuming v20 patches.
+Patches using the revised popup layout require base APK v21. Install this APK once before consuming
+v21 patches.
 
 ## Routine code patch workflow
 

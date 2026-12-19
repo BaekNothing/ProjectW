@@ -255,12 +255,40 @@
     transition-duration: 150ms, 240ms, 240ms;
     transition-timing-function: ease-out;
 }
+.popup-window.is-dragging { border-color: var(--accent); }
+.popup-drag-region {
+    position: absolute;
+    left: 8px; right: 8px; top: 0; height: 72px;
+    background-color: rgba(48, 132, 255, 0);
+}
+.popup-drag-region:hover, .popup-drag-region.is-active {
+    background-color: rgba(48, 132, 255, 0.14);
+}
+.popup-window.has-fixed-close { padding-bottom: 88px; }
+.popup-close-button {
+    position: absolute;
+    left: 28px; right: 28px; bottom: 20px;
+    margin-top: 0;
+}
 .popup-resize-border { position: absolute; background-color: rgba(48, 132, 255, 0); }
 .popup-resize-border:hover { background-color: rgba(48, 132, 255, 0.18); }
 .popup-resize-border.is-left { left: -8px; top: 42px; bottom: 8px; width: 16px; }
 .popup-resize-border.is-right { right: -8px; top: 42px; bottom: 8px; width: 16px; }
 .popup-resize-border.is-bottom { left: 8px; right: 8px; bottom: -8px; height: 16px; }
+.popup-resize-border.is-corner { right: -10px; bottom: -10px; width: 28px; height: 28px; }
+.personnel-interview-popup .body,
+.personnel-interview-popup .muted,
+.personnel-interview-popup .caption,
+.personnel-interview-popup .warning-text { white-space: normal; min-width: 0; }
+.personnel-interview-scroll { flex-grow: 1; min-width: 0; }
+.personnel-effect-stack {
+    min-width: 0;
+    padding-top: 12px; padding-bottom: 12px;
+    border-bottom-width: 1px; border-bottom-color: var(--border-subtle);
+}
+.personnel-effect-stack > * { margin-bottom: 8px; }
 .modal-overlay .ds-button { margin-top: 10px; }
+.modal-overlay .popup-close-button { margin-top: 0; }
 
 .motion-page-enter { opacity: 0; translate: 0 8px; }
 .motion-toast-enter { opacity: 0; translate: 0 10px; }

@@ -44,6 +44,16 @@ namespace ProjectW.MilestonePrototype.Tests
                 Is.EqualTo(expectedDays));
         }
 
+        [TestCase(1200f, 560f, 320f)]
+        [TestCase(620f, 560f, 30f)]
+        [TestCase(300f, 560f, 8f)]
+        public void PopupStartsCenteredAndClampsToViewportInset(
+            float viewportSize, float popupSize, float expected)
+        {
+            Assert.That(ProjectWUiProjection.CenteredPopupOffset(viewportSize, popupSize),
+                Is.EqualTo(expected));
+        }
+
         [Test]
         public void CompletedTaskUsesRecordedHistoryInsteadOfMovingWithToday()
         {

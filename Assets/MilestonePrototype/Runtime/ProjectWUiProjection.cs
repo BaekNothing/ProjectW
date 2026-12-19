@@ -75,6 +75,10 @@ namespace ProjectW.MilestonePrototype
             int futureDays = 17) =>
             Math.Max(Math.Max(1, minimumDays), today + Math.Max(0, futureDays) - startDay + 1);
 
+        public static float CenteredPopupOffset(float viewportSize, float popupSize,
+            float inset = 8f) =>
+            Math.Max(Math.Max(0f, inset), (viewportSize - popupSize) * .5f);
+
         public static GanttBarProjection Project(WorkTask task, TaskScheduleEstimate estimate, int today)
         {
             if (task == null) throw new ArgumentNullException(nameof(task));

@@ -2,7 +2,7 @@
 
 ## Document Control
 
-- Version: 1.4
+- Version: 1.5
 - Status: Mandatory
 - Action: Update
 - SSOT Change: Yes
@@ -493,3 +493,22 @@ v19 pointer callbacks detect direct dragging. This does not authorize unrelated 
 new event types, synthetic input, or arbitrary UI Toolkit controls. Patches using retained manual
 Gantt position must declare `minBaseVersion = 20`; device compatibility still requires an on-device
 Gantt drag, day-advance, today-reset, and popup edge-resize smoke test.
+
+## Base APK v21 AOT Baseline
+
+Base APK v21 embeds the revised StudioUI popup presentation required for centered initial placement,
+full-header drag feedback, fixed bottom close actions, bottom-right two-axis resizing, and vertically
+wrapped personnel interviews.
+
+It must bundle:
+
+- `BaseVersion = 21`;
+- the latest embedded HotUpdate DLL, gameplay data, UXML, and USS resources;
+- the popup drag-region, active feedback, fixed-close, corner-resize, and personnel-wrap styles;
+- regenerated Android AOT metadata and the complete v20 preservation surface.
+
+The controller reuses the v19 pointer callback, capture/release, resolved-size, class-list, and style
+surface. It introduces no new Unity, package, platform, native, Contracts, reflection, serialization,
+delegate, or closed-generic AOT dependency. Patches using the revised popup layout must declare
+`minBaseVersion = 21`; device compatibility still requires an on-device center placement, full-header
+drag, corner resize, fixed-close, and personnel-interview wrapping smoke test.

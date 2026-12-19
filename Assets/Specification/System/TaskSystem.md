@@ -2,12 +2,12 @@
 
 ## Document Control
 
-- Version: 8.8
+- Version: 8.9
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Preserve active Work history in the Gantt and make popup borders the primary resize
-  interaction.
+- Rationale: Center popup windows and make their full header, resize edges, corner, body wrapping,
+  and fixed close action behave like desktop panels.
 - Idea references: `IDEA.md` items 1, 2, 4, and 8
 
 ## Scope
@@ -1117,8 +1117,11 @@ or the mouse wheel.
 - Escape closes the active non-minimized window, then the next active window on another press.
 - Nested scroll regions use the region where the gesture began and do not transfer the gesture mid-drag.
 - Detail popups are independent floating windows. Multiple informational popups may remain open,
-  their title area drags the window, the left and right borders resize width, and the bottom border
-  resizes height. The left border keeps the opposite edge fixed while resizing.
+  and each new popup opens centered in the available viewport. The full header area drags the
+  window and shows a blue hover/active treatment while held. The left and right borders resize
+  width, the bottom border resizes height, and the bottom-right corner resizes both dimensions.
+  The left border keeps the opposite edge fixed while resizing. An explicit `닫기` action remains
+  pinned to the panel bottom regardless of body length or panel size.
   Page navigation never implicitly dismisses them. Blocking decision and confirmation popups use
   the same move/resize behavior while retaining their blocking backdrop and required decision.
 - A two-finger pinch on a window changes that window's width and height around the gesture center.
@@ -1144,7 +1147,8 @@ or the mouse wheel.
   departed tenure stops on the departure day. Crew history keeps interview, handover overload,
   recruitment, and joining records.
 - Personnel interview content is contained in a vertically scrollable body and long Korean copy is
-  line-broken inside the popup so the request, effects, and decision controls remain within its bounds.
+  line-broken inside the popup so the request, effects, and decision controls form a vertical stack
+  and remain within its bounds without horizontal scrolling.
 - The crew list, detail, and messenger show trust toward the responsible officer on a 0–100 scale
   with a readable relationship summary.
 - Crew profile metadata is owned by `task-system.json`.
@@ -1199,18 +1203,19 @@ Base APK v6 uses the project's active Input System package rather than the disab
 - Base APK v6 preserves the required `Unity.InputSystem` types and embeds the same behavior for
   offline fallback.
 
-### Current Base APK v20 Activation
+### Current Base APK v21 Activation
 
-- The currently supported installed baseline is base APK v20. Base APK v19 added the reviewed
+- The currently supported installed baseline is base APK v21. Base APK v19 added the reviewed
   pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups;
-  v20 adds the exact `ScrollView.scrollOffset` getter and setter used by retained Gantt browsing.
-- Current development patches declare `minBaseVersion = 20`. Earlier base compatibility notes in
+  v20 adds the exact `ScrollView.scrollOffset` getter and setter used by retained Gantt browsing;
+  v21 embeds the centered popup, header feedback, fixed footer, corner resize, and interview wrapping styles.
+- Current development patches declare `minBaseVersion = 21`. Earlier base compatibility notes in
   this document are historical constraints, not supported alternatives for the active dev channel.
 - The exact approved AOT and Contracts surface remains authoritative in
   `Assets/Specification/Operation/HotUpdateAotSafety.md`; this section does not authorize additional
   Unity, package, platform, native, reflection, serialization, delegate, or generic dependencies.
-- Base APK v20 retains the complete v19 surface and embeds the popup edge-resize styles. It must be
-  installed once before consuming v20 patches because the scroll-state member and StudioUI USS
+- Base APK v21 retains the complete v20 surface and embeds the revised popup interaction styles. It
+  must be installed once before consuming v21 patches because the StudioUI USS
   resources are fixed-layer dependencies.
 - Saturday and Sunday columns use a distinct background treatment and weekday labels so the
   non-working weekend cadence remains identifiable across the full planning horizon.

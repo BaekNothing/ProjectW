@@ -2221,7 +2221,9 @@ namespace ProjectW.MilestonePrototype
             overlay.name = popupName;
             var dialog = Section("인사 면담", crew.Name + " · " +
                 MilestoneSimulation.PersonnelRequestName(request.PersonnelKind));
+            dialog.AddToClassList("personnel-interview-popup");
             var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.AddToClassList("personnel-interview-scroll");
             scroll.style.maxHeight = 520f;
             scroll.Add(Badge("자동 진행 일시정지", request.PersonnelKind == PersonnelRequestKind.JobChange
                 ? "error" : "warning"));
@@ -2246,7 +2248,7 @@ namespace ProjectW.MilestonePrototype
                 return;
             }
 
-            var effects = Box("summary-row");
+            var effects = Box("personnel-effect-stack");
             effects.Add(Text("결정 영향", "summary-title"));
             effects.Add(Text(WrapPopupText(PersonnelApprovalEffect(request.PersonnelKind), 34), "body"));
             effects.Add(Text(WrapPopupText(PersonnelRejectionEffect(request.PersonnelKind), 34), "warning-text"));
@@ -2544,55 +2546,62 @@ namespace ProjectW.MilestonePrototype
             float viewportHeight = root.resolvedStyle.height;
             float popupWidth = viewportWidth > 0f ? Math.Min(560f, Math.Max(280f, viewportWidth - 32f)) : 560f;
             float popupHeight = viewportHeight > 0f ? Math.Min(620f, Math.Max(260f, viewportHeight - 32f)) : 520f;
-            float popupLeft = Math.Min(72f + (popupSequence % 5) * 26f,
-                Math.Max(8f, viewportWidth - popupWidth - 8f));
-            float popupTop = Math.Min(58f + (popupSequence % 4) * 22f,
-                Math.Max(8f, viewportHeight - popupHeight - 8f));
+            float popupLeft = ProjectWUiProjection.CenteredPopupOffset(viewportWidth, popupWidth);
+            float popupTop = ProjectWUiProjection.CenteredPopupOffset(viewportHeight, popupHeight);
+            dialog.AddToClassList("popup-window");
             dialog.style.position = Position.Absolute;
             dialog.style.left = popupLeft;
             dialog.style.top = popupTop;
             dialog.style.width = popupWidth;
             dialog.style.height = popupHeight;
 
-            Label dragHandle = dialog.Q<Label>(className: "section-title");
-            if (dragHandle != null)
+            foreach (Button button in dialog.Query<Button>().ToList())
             {
-                bool dragging = false;
-                int dragPointerId = -1;
-                Vector3 dragStart = Vector3.zero;
-                float leftStart = popupLeft;
-                float topStart = popupTop;
-                dragHandle.text += "  ·  이동";
-                dragHandle.RegisterCallback<PointerDownEvent>(pointerEvent =>
-                {
-                    dragging = true;
-                    dragPointerId = pointerEvent.pointerId;
-                    dragStart = pointerEvent.position;
-                    leftStart = popupLeft;
-                    topStart = popupTop;
-                    dragHandle.CapturePointer(dragPointerId);
-                });
-                dragHandle.RegisterCallback<PointerMoveEvent>(pointerEvent =>
-                {
-                    if (!dragging || pointerEvent.pointerId != dragPointerId) return;
-                    Vector3 delta = pointerEvent.position - dragStart;
-                    viewportWidth = root.resolvedStyle.width;
-                    viewportHeight = root.resolvedStyle.height;
-                    popupLeft = Math.Max(8f, Math.Min(leftStart + delta.x,
-                        Math.Max(8f, viewportWidth - popupWidth - 8f)));
-                    popupTop = Math.Max(8f, Math.Min(topStart + delta.y,
-                        Math.Max(8f, viewportHeight - popupHeight - 8f)));
-                    dialog.style.left = popupLeft;
-                    dialog.style.top = popupTop;
-                });
-                dragHandle.RegisterCallback<PointerUpEvent>(pointerEvent =>
-                {
-                    if (!dragging || pointerEvent.pointerId != dragPointerId) return;
-                    dragging = false;
-                    dragHandle.ReleasePointer(dragPointerId);
-                    dragPointerId = -1;
-                });
+                if (button.text != "닫기") continue;
+                button.AddToClassList("popup-close-button");
+                dialog.AddToClassList("has-fixed-close");
             }
+
+            VisualElement dragHandle = Box("popup-drag-region");
+            bool dragging = false;
+            int dragPointerId = -1;
+            Vector3 dragStart = Vector3.zero;
+            float dragLeftStart = popupLeft;
+            float dragTopStart = popupTop;
+            dragHandle.RegisterCallback<PointerDownEvent>(pointerEvent =>
+            {
+                dragging = true;
+                dragPointerId = pointerEvent.pointerId;
+                dragStart = pointerEvent.position;
+                dragLeftStart = popupLeft;
+                dragTopStart = popupTop;
+                dragHandle.AddToClassList("is-active");
+                dialog.AddToClassList("is-dragging");
+                dragHandle.CapturePointer(dragPointerId);
+            });
+            dragHandle.RegisterCallback<PointerMoveEvent>(pointerEvent =>
+            {
+                if (!dragging || pointerEvent.pointerId != dragPointerId) return;
+                Vector3 delta = pointerEvent.position - dragStart;
+                viewportWidth = root.resolvedStyle.width;
+                viewportHeight = root.resolvedStyle.height;
+                popupLeft = Math.Max(8f, Math.Min(dragLeftStart + delta.x,
+                    Math.Max(8f, viewportWidth - popupWidth - 8f)));
+                popupTop = Math.Max(8f, Math.Min(dragTopStart + delta.y,
+                    Math.Max(8f, viewportHeight - popupHeight - 8f)));
+                dialog.style.left = popupLeft;
+                dialog.style.top = popupTop;
+            });
+            dragHandle.RegisterCallback<PointerUpEvent>(pointerEvent =>
+            {
+                if (!dragging || pointerEvent.pointerId != dragPointerId) return;
+                dragging = false;
+                dragHandle.RemoveFromClassList("is-active");
+                dialog.RemoveFromClassList("is-dragging");
+                dragHandle.ReleasePointer(dragPointerId);
+                dragPointerId = -1;
+            });
+            dialog.Add(dragHandle);
 
             void AddResizeBorder(string edgeClass, bool resizeFromLeft,
                 bool resizeWidth, bool resizeHeight)
@@ -2661,6 +2670,7 @@ namespace ProjectW.MilestonePrototype
             AddResizeBorder("is-left", true, true, false);
             AddResizeBorder("is-right", false, true, false);
             AddResizeBorder("is-bottom", false, false, true);
+            AddResizeBorder("is-corner", false, true, true);
             overlay.Add(dialog);
             modalHost.Add(overlay);
             QueueEntrance(modalHost, "motion-modal-enter");
