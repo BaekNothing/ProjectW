@@ -296,6 +296,7 @@ namespace ProjectW.MilestonePrototype
             Label label = sidebar.Q<Label>(className: "sidebar-label");
             VisualElement spacer = sidebar.Q<VisualElement>(className: "sidebar-spacer");
             VisualElement note = sidebar.Q<VisualElement>(className: "sidebar-note");
+            VisualElement boilingEdge = sidebar.Q<VisualElement>(className: "boiling-edge-sidebar");
             planNavigationButton = new Button { text = "계획" };
             planNavigationButton.AddToClassList("nav-button");
             historyNavigationButton = new Button { text = "작업 기록" };
@@ -304,6 +305,7 @@ namespace ProjectW.MilestonePrototype
             proposalNavigationButton.AddToClassList("nav-button");
 
             sidebar.Clear();
+            if (boilingEdge != null) sidebar.Add(boilingEdge);
             if (label != null) sidebar.Add(label);
             sidebar.Add(overview);
             sidebar.Add(schedule);
@@ -705,6 +707,7 @@ namespace ProjectW.MilestonePrototype
             body.Add(labels);
             body.Add(timelineScroll);
             gantt.Add(body);
+            AddBoilingOutline(gantt, "boiling-outline-gantt");
             pageContent.Add(gantt);
 
             ganttHeaderScroll = headerScroll;
@@ -2847,6 +2850,7 @@ namespace ProjectW.MilestonePrototype
             AddResizeBorder("is-right", false, true, false);
             AddResizeBorder("is-bottom", false, false, true);
             AddResizeBorder("is-corner", false, true, true);
+            AddBoilingOutline(dialog, "boiling-outline-popup");
             overlay.Add(dialog);
             modalHost.Add(overlay);
             QueueEntrance(modalHost, "motion-modal-enter");
@@ -2878,6 +2882,14 @@ namespace ProjectW.MilestonePrototype
             var element = new VisualElement();
             element.AddToClassList(className);
             return element;
+        }
+
+        private static void AddBoilingOutline(VisualElement element, string variantClass)
+        {
+            VisualElement outline = Box("boiling-outline");
+            outline.AddToClassList(variantClass);
+            outline.pickingMode = PickingMode.Ignore;
+            element.Add(outline);
         }
 
         private static Label Text(string value, string className)

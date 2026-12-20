@@ -556,3 +556,24 @@ materials, runtime texture mutation, or unrelated style properties. Patches usin
 tinting must declare `minBaseVersion = 23`. Device compatibility requires an on-device smoke test
 of front/rear hair color agreement, tied-hair overlap, small Gantt portraits, fatigue overlays, and
 complete-image fallback.
+
+## Base APK v24 AOT Baseline
+
+Base APK v24 embeds the restrained boiling-line treatment used on the existing StudioUI layout.
+The base rebuild is required because the UXML and USS resources remain APK-embedded.
+
+It must bundle:
+
+- `BaseVersion = 24`;
+- the latest embedded HotUpdate DLL, gameplay data, UXML, USS, and portrait resources;
+- subtle secondary borders on the top bar, sidebar, command bar, Gantt frame, and popup windows;
+- regenerated Android AOT metadata and the complete v23 preservation surface.
+
+The HotUpdate controller constructs only ordinary `VisualElement` decoration nodes and reuses the
+already reviewed `Add`, class-list, and `pickingMode` operations. It adds no custom mesh rendering,
+shader, resource type, Unity/package/platform/native/Contracts/reflection/serialization/delegate
+surface, or new closed-generic AOT shape. Small controls, list rows, and timeline cells retain their
+single-line presentation so the effect does not reduce operational readability. Patches using the
+v24 StudioUI presentation must declare `minBaseVersion = 24`. Device compatibility requires an
+on-device landscape smoke test of navigation, Gantt scrolling, popup drag/resize/close, and both
+light and dark themes.
