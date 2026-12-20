@@ -268,11 +268,21 @@ character identity. Portrait addresses
 are stable lowercase Addressables keys and the text portrait label remains the loading-failure
 fallback. The address points to the stable complete-image fallback; registered modular-part
 addresses and recipe expansion are code-owned catalog data, not spreadsheet fields. Version `1`
-uses aligned office portraits for an all-women cast, a suit base, and separately addressable hair,
-face, eyes, brows, mouth, accessory, and condition layers. `PortraitSeed` fixes the recipe so save,
+uses aligned office portraits for an all-women cast, a suit base, one fixed face, rear/front hair,
+hair decoration, left/right eyes, left/right brows, mouth, left/right cheek decoration, accessory,
+and left/right condition layers. `PortraitSeed` fixes the recipe so save,
 restore, and UI navigation never reroll a worker's identity. Recruitment requests fix their own
 portrait version and seed when the candidate is named and transfer them unchanged to the hired
-crew member. Codex
+crew member. Every hair design uses a filled rear mass with only an outer contour, a solid front
+scalp cap continuing into the forehead hairline and disconnected side locks, and an untinted
+decoration layer. Neutral-white rear/front PNGs
+receive one code-owned palette tint; hair ties and decorations retain authored colors. Eyes are
+authored slightly larger and positioned so their average center is 5% of the ear height below the
+ear center; mouths follow downward by half of the latest eye adjustment. This keeps condition
+overlays legible in compact portraits. Eyes,
+brows, condition marks, and cheek decoration are independently addressable left/right PNGs; mouths
+remain centered and paired glasses remain one accessory. The single face layer alone owns ears,
+cheeks, and jaw, while the suit layer owns the neck. Codex
 may review competency coverage and suggest numeric alternatives. Exported fields are the current
 `CrewMember` initial-definition fields; runtime condition, assignment, history, and medical fields
 also retain personnel-event state: departure, personal-leave days, planned-leave start, salary

@@ -22,6 +22,8 @@ namespace ProjectW.Bootstrap
             _ = element.resolvedStyle.height;
             _ = element.WorldToLocal(Vector2.zero);
             element.style.backgroundImage = new StyleBackground(Texture2D.whiteTexture);
+            element.style.unityBackgroundImageTintColor = new StyleColor(
+                new Color(1f, 1f, 1f, 1f));
             var scrollView = new ScrollView(ScrollViewMode.Horizontal);
             _ = scrollView.scrollOffset;
             scrollView.scrollOffset = Vector2.zero;

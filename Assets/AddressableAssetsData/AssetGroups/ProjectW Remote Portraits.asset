@@ -15,8 +15,8 @@ MonoBehaviour:
   m_GroupName: ProjectW Remote Portraits
   m_GUID: 6ef37d1ac7cad4f42a2a24025f104a7a
   m_SerializeEntries:
-  - m_GUID: 041be8107e733af43a9254d3cd0808cc
-    m_Address: portraits/crew/office/v1/eyes-03
+  - m_GUID: 0185b0e4e573c904e8367cca9ca08476
+    m_Address: portraits/crew/office/v1/brows-left-01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -25,8 +25,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 08074d5e76f7d5640a2845a88346f37b
+    m_Address: portraits/crew/office/v1/cheek-right-01
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0aa18a202a2ef27409724cfcb1dd7573
     m_Address: portraits/crew/office/v1/complete-10
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0b2db1890e798c1428e68c51f049cee1
+    m_Address: portraits/crew/office/v1/eyes-right-04
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -35,8 +45,8 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 0c2996a2f25da4146b3933eac9991af2
-    m_Address: portraits/crew/office/v1/face-03
+  - m_GUID: 0bffad876dafdda4f91acbf374c9f229
+    m_Address: portraits/crew/office/v1/status-left-02
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -57,6 +67,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 194fc27ec71350747845e83f6231b847
     m_Address: portraits/crew/modular/hair-01-asym-bob
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2378d73cd773d0748aab7d3327959af6
+    m_Address: portraits/crew/office/v1/eyes-right-03
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -90,18 +105,28 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 3c6981d04f5a3b44fbc731dbebd40b49
-    m_Address: portraits/crew/office/v1/brows-03
+  - m_GUID: 3a69a6e0fba96a44b9fa0c7a2a4327e4
+    m_Address: portraits/crew/office/v1/hair-decoration-07
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 3de7a19207df62341a31443f93d4e609
-    m_Address: portraits/crew/office/v1/status-04
+  - m_GUID: 3c36358657d9f604792dda0292a0bb2f
+    m_Address: portraits/crew/office/v1/status-right-04
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3db0a97d08b2ea94fbe6465a11960c92
+    m_Address: portraits/crew/office/v1/cheek-left-02
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3f2a4f73b6e0e704881a0a5fded2ab66
     m_Address: portraits/crew/office/v1/mouth-02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3fd2ef0eb61b67145bffd6da2d809b30
+    m_Address: portraits/crew/office/v1/cheek-left-01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -120,13 +145,33 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 4a7f4e04b87493d4b8b4b174ec5bf628
-    m_Address: portraits/crew/office/v1/face-02
+  - m_GUID: 49bc280f83f4c0943942dbf32e0fe2e8
+    m_Address: portraits/crew/office/v1/eyes-right-02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4a37c9bd7fa7ac74abf68c178981297d
+    m_Address: portraits/crew/office/v1/brows-right-04
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4e7f6b49c1be33e47860e1e83462442e
     m_Address: portraits/crew/office/v1/hair-front-07
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 53a2a82dce713a64fb012a9589ab21a4
+    m_Address: portraits/crew/office/v1/cheek-right-03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 59d9466111add39489c774616c84d025
+    m_Address: portraits/crew/office/v1/brows-right-02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5bf4974b7a95abf4099ffe3d5f5466a3
+    m_Address: portraits/crew/office/v1/eyes-left-04
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -140,6 +185,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5ea45df3aa441fb479de8ec51e7419ba
+    m_Address: portraits/crew/office/v1/hair-decoration-06
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 5f662a5af02b4834a89d7392e5095930
     m_Address: portraits/crew/office/v1/accessory-03
     m_ReadOnly: 0
@@ -150,8 +200,8 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 670234a6227c3d545a4de6dfe76b70c9
-    m_Address: portraits/crew/office/v1/eyes-04
+  - m_GUID: 66747ec3248e3aa469b7ccc49a584a82
+    m_Address: portraits/crew/office/v1/status-left-04
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -170,11 +220,6 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 7421c98b062c1e145a4722e071d68f40
-    m_Address: portraits/crew/office/v1/eyes-01
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 74e3fd1e0533fd84d9b3e8c1b5f91440
     m_Address: portraits/crew/office/v1/mouth-01
     m_ReadOnly: 0
@@ -182,6 +227,16 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 767f5f5f35a2f1d49a2b9d37ece9c640
     m_Address: portraits/crew/office/v1/complete-06
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 784c23a11c1930748a65057bef5f3798
+    m_Address: portraits/crew/office/v1/hair-decoration-04
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7a30e00aca27855428bd528958abecf3
+    m_Address: portraits/crew/office/v1/cheek-right-04
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -195,8 +250,8 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 7f8e01945b1c1e54bab272829af061f7
-    m_Address: portraits/crew/office/v1/status-03
+  - m_GUID: 7fb5237d6a630b247a91adfd82c61a93
+    m_Address: portraits/crew/office/v1/status-left-03
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -210,13 +265,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 89424ee4bd4c3c744804d0a307f920b0
-    m_Address: portraits/crew/modular/mouth-02-smile
+  - m_GUID: 87f5e4bb696f0b748a04129cec55a36a
+    m_Address: portraits/crew/office/v1/eyes-right-01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 8a621c00e96a8684783e322121559cfb
-    m_Address: portraits/crew/office/v1/status-02
+  - m_GUID: 89424ee4bd4c3c744804d0a307f920b0
+    m_Address: portraits/crew/modular/mouth-02-smile
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -235,18 +290,13 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 90a2c5e15b22ad4418db816951a8dfba
-    m_Address: portraits/crew/office/v1/brows-02
+  - m_GUID: 908a56d8ef6ac6c47a0aa22bbf93d10c
+    m_Address: portraits/crew/office/v1/hair-decoration-08
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 90c2f92855a60f046b7d51d67da874c8
-    m_Address: portraits/crew/office/v1/eyes-02
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: 917d23a8b8e9c08408d45896e3975366
-    m_Address: portraits/crew/office/v1/face-04
+  - m_GUID: 9204cf6d604a86249a75eeb48ca9c20b
+    m_Address: portraits/crew/office/v1/status-right-03
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -255,8 +305,28 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 96ca7c730d584ed40a99b01ccde6eea3
+    m_Address: portraits/crew/office/v1/hair-decoration-03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 983aa95df8c2b884887e9a5120c96e37
     m_Address: portraits/crew/modular/hair-03-tousled
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 986c3fa9ccbf83f4bac07babc9cd8e79
+    m_Address: portraits/crew/office/v1/brows-left-02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 988f3f1343a743f41a39a8c416dcdfce
+    m_Address: portraits/crew/office/v1/eyes-left-03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9dd1712edf61c3241b331362b8c69b1b
+    m_Address: portraits/crew/office/v1/status-left-01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -270,6 +340,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a94d1661bc2c7d24688088dd32d0b82a
+    m_Address: portraits/crew/office/v1/brows-left-03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a97e739d225c97d46a292835ef70c7aa
     m_Address: portraits/crew/office/v1/hair-front-06
     m_ReadOnly: 0
@@ -280,13 +355,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: adf77d929f7bcf1448a4c65bfb4f33c4
-    m_Address: portraits/crew/office/v1/brows-04
+  - m_GUID: ae052bdf9eac9a148a96a90dfa23ea6d
+    m_Address: portraits/crew/office/v1/hair-decoration-02
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: afadcb365360b0f4b9de98a8fe280a26
     m_Address: portraits/crew/office/v1/hair-back-03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b0360429d21028b4889927f263591b62
+    m_Address: portraits/crew/office/v1/brows-right-01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -297,6 +377,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b4fb194f45b286e498f841ae18526978
     m_Address: portraits/crew/modular/body-04-adaptation
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bc835ffbadeec1045be78a2ae9008719
+    m_Address: portraits/crew/office/v1/eyes-left-01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -320,8 +405,18 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c78ab1522a448054e8cb4e928eb57e2a
+    m_Address: portraits/crew/office/v1/hair-decoration-05
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: ca452e927032bc74a8ee487cf46910d0
     m_Address: portraits/crew/crew-kang-adaptation
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cf667dc8415ff3c47bb432faedfa9652
+    m_Address: portraits/crew/office/v1/eyes-left-02
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -335,18 +430,23 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d5351aeaaddc431449448fc8263294e6
+    m_Address: portraits/crew/office/v1/cheek-left-04
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d7e406f563ec21e4bb6b897a56bbd298
     m_Address: portraits/crew/office/v1/hair-back-08
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: db9f61d75aa3b314fb1bf7a5a9d4c58a
-    m_Address: portraits/crew/office/v1/hair-back-04
+  - m_GUID: d99d00c9dc315184d89dd37d389ac2af
+    m_Address: portraits/crew/office/v1/hair-decoration-01
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: dda83340291c1fe4395c86aeb991caa0
-    m_Address: portraits/crew/office/v1/status-01
+  - m_GUID: db9f61d75aa3b314fb1bf7a5a9d4c58a
+    m_Address: portraits/crew/office/v1/hair-back-04
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -375,6 +475,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e5d0664085a290741b66943996cc8970
+    m_Address: portraits/crew/office/v1/brows-right-03
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e8ba14bca6511de4eb2a153fcca7ed90
     m_Address: portraits/crew/office/v1/hair-back-07
     m_ReadOnly: 0
@@ -390,6 +495,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e9e71f593b8bca54c9742d68a97a12fe
+    m_Address: portraits/crew/office/v1/cheek-right-02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: eb261c9c4094daf4689bce1af2aa8fd0
     m_Address: portraits/crew/modular/brow-04-calm
     m_ReadOnly: 0
@@ -397,6 +507,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: eb952d95bb2b7c34c9984d0f8cc4402c
     m_Address: portraits/crew/modular/eyes-02-friendly
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f163deba32585db49b8fa430b0f76304
+    m_Address: portraits/crew/office/v1/brows-left-04
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -420,13 +535,23 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f7cf522aede165e4e923a1a9718f61aa
+    m_Address: portraits/crew/office/v1/status-right-01
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f7d14c1bcaf2a4b42801a04dde4e90ad
+    m_Address: portraits/crew/office/v1/status-right-02
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: f81fa91f7cb38a84da68c4afc506431c
     m_Address: portraits/crew/modular/hair-02-low-bun
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
-  - m_GUID: f9d34508e76b1164ea03022dc59efdb8
-    m_Address: portraits/crew/office/v1/brows-01
+  - m_GUID: f98a222797254484d8e557e9458cf17c
+    m_Address: portraits/crew/office/v1/cheek-left-03
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

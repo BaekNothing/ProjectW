@@ -1030,10 +1030,15 @@ namespace ProjectW.MilestonePrototype
                     if (!crewPortraitTextures.ContainsKey(address)) layered = false;
                 if (layered)
                 {
-                    foreach (string address in addresses)
+                    CrewPortraitRecipe recipe = CrewPortraitCatalog.Recipe(seed);
+                    for (int layerIndex = 0; layerIndex < addresses.Length; layerIndex++)
                     {
+                        string address = addresses[layerIndex];
                         var layer = Box("crew-portrait-layer");
                         layer.style.backgroundImage = new StyleBackground(crewPortraitTextures[address]);
+                        if (layerIndex == 0 || layerIndex == 3)
+                            layer.style.unityBackgroundImageTintColor = new StyleColor(
+                                CrewHairTints[recipe.HairColor - 1]);
                         portrait.Add(layer);
                     }
                     return portrait;
@@ -1052,6 +1057,18 @@ namespace ProjectW.MilestonePrototype
                 "crew-portrait-fallback"));
             return portrait;
         }
+
+        private static readonly Color[] CrewHairTints =
+        {
+            new Color(238f / 255f, 112f / 255f, 94f / 255f, 1f),
+            new Color(103f / 255f, 68f / 255f, 66f / 255f, 1f),
+            new Color(76f / 255f, 124f / 255f, 134f / 255f, 1f),
+            new Color(222f / 255f, 160f / 255f, 68f / 255f, 1f),
+            new Color(48f / 255f, 52f / 255f, 70f / 255f, 1f),
+            new Color(166f / 255f, 126f / 255f, 168f / 255f, 1f),
+            new Color(148f / 255f, 55f / 255f, 76f / 255f, 1f),
+            new Color(82f / 255f, 48f / 255f, 62f / 255f, 1f)
+        };
 
         private static string CrewPerksText(CrewMember crew)
         {

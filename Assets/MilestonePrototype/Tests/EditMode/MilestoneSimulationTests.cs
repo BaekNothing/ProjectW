@@ -2321,7 +2321,7 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void BaseVersionMatchesCurrentAotBaseline()
         {
-            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(22));
+            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(23));
         }
 
         [Test]
@@ -2333,9 +2333,21 @@ namespace ProjectW.MilestonePrototype.Tests
 
             Assert.That(first.Signature, Is.EqualTo(repeated.Signature));
             Assert.That(second.Signature, Is.Not.EqualTo(first.Signature));
-            Assert.That(CrewPortraitCatalog.LayerAddresses(1001, 0, 0), Has.Length.EqualTo(9));
-            Assert.That(CrewPortraitCatalog.LayerAddresses(1001, 80, 0)[8],
-                Is.EqualTo("portraits/crew/office/v1/status-04"));
+            Assert.That(first.HairColor, Is.InRange(1, CrewPortraitCatalog.HairColorCount));
+            string[] layers = CrewPortraitCatalog.LayerAddresses(1001, 80, 0);
+            Assert.That(layers, Has.Length.EqualTo(15));
+            Assert.That(layers[2], Is.EqualTo("portraits/crew/office/v1/face-01"));
+            Assert.That(layers[4], Does.Contain("eyes-left-"));
+            Assert.That(layers[5], Does.Contain("eyes-right-"));
+            Assert.That(layers[12], Is.EqualTo("portraits/crew/office/v1/status-left-04"));
+            Assert.That(layers[13], Is.EqualTo("portraits/crew/office/v1/status-right-04"));
+            Assert.That(layers[14], Does.Contain("hair-decoration-"));
+            Assert.That(CrewPortraitCatalog.AssetCount, Is.EqualTo(81));
+            var assetAddresses = new HashSet<string>();
+            for (int index = 0; index < CrewPortraitCatalog.AssetCount; index++)
+                Assert.That(assetAddresses.Add(CrewPortraitCatalog.AddressForAsset(index)), Is.True,
+                    $"Duplicate portrait asset address at catalog index {index}.");
+            Assert.That(assetAddresses, Has.Count.EqualTo(81));
             Assert.That(CrewPortraitCatalog.AddressForAsset(CrewPortraitCatalog.AssetCount - 1),
                 Is.EqualTo("portraits/crew/office/v1/complete-12"));
             var signatures = new HashSet<string>();

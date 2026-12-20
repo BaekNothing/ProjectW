@@ -1210,11 +1210,11 @@ Base APK v6 uses the project's active Input System package rather than the disab
 
 ### Current Base APK v22 Activation
 
-- The currently supported installed baseline is base APK v22. Base APK v19 added the reviewed
+- The currently supported installed baseline is base APK v23. Base APK v19 added the reviewed
   pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups;
   v20 adds the exact `ScrollView.scrollOffset` getter and setter used by retained Gantt browsing;
   v21 embeds the centered popup, header feedback, fixed footer, corner resize, and interview wrapping styles.
-- Current development patches declare `minBaseVersion = 22`. Earlier base compatibility notes in
+- Current development patches declare `minBaseVersion = 23`. Earlier base compatibility notes in
   this document are historical constraints, not supported alternatives for the active dev channel.
 - The exact approved AOT and Contracts surface remains authoritative in
   `Assets/Specification/Operation/HotUpdateAotSafety.md`; this section does not authorize additional
@@ -1223,6 +1223,11 @@ Base APK v6 uses the project's active Input System package rather than the disab
   surface plus the portrait layout styles. It must be installed once before consuming v22 patches
   because the StudioUI USS resources and exact background-image AOT references are fixed-layer
   dependencies.
+- Base APK v23 adds the reviewed `StyleColor(Color)` and
+  `IStyle.unityBackgroundImageTintColor` surface used to apply one deterministic color to matching
+  neutral-white front/rear hair layers. Hair decoration is a separate untinted layer. The portrait
+  catalog uses one fixed face and independent left/right eyes, brows, cheek decoration, and
+  condition overlays. It must be installed before consuming v23 portrait patches.
 - Saturday and Sunday columns use a distinct background treatment and weekday labels so the
   non-working weekend cadence remains identifiable across the full planning horizon.
 - An unassigned Task row shows its next automatic-assignment candidate when one can currently be

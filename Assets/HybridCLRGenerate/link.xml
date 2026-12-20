@@ -26,6 +26,7 @@
     <type fullname="UnityEngine.ResourceManagement.ResourceLocations.IResourceLocation" preserve="all" />
   </assembly>
   <assembly fullname="UnityEngine.CoreModule">
+    <type fullname="UnityEngine.Color" preserve="all" />
     <type fullname="UnityEngine.Component" preserve="all" />
     <type fullname="UnityEngine.Coroutine" preserve="all" />
     <type fullname="UnityEngine.GameObject" preserve="all" />
@@ -64,6 +65,7 @@
     <type fullname="UnityEngine.UIElements.ScrollView" preserve="all" />
     <type fullname="UnityEngine.UIElements.ScrollViewMode" preserve="all" />
     <type fullname="UnityEngine.UIElements.StyleBackground" preserve="all" />
+    <type fullname="UnityEngine.UIElements.StyleColor" preserve="all" />
     <type fullname="UnityEngine.UIElements.StyleEnum`1" preserve="all" />
     <type fullname="UnityEngine.UIElements.StyleFloat" preserve="all" />
     <type fullname="UnityEngine.UIElements.StyleLength" preserve="all" />

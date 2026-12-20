@@ -533,3 +533,26 @@ asset types, arbitrary style-image APIs, render textures, custom mesh rendering,
 mutation, or unrelated Addressables operations. Patches using layered portraits must declare
 `minBaseVersion = 22`. Device compatibility requires an on-device smoke test of crew detail,
 recruitment candidates, Gantt thumbnails, save restoration, and complete/text fallbacks.
+
+## Base APK v23 AOT Baseline
+
+Base APK v23 adds the exact UI Toolkit tint surface required to color neutral-white modular hair
+parts consistently across front and rear portrait layers. A third decoration layer remains
+untinted and uses the already reviewed stacked-background path.
+
+It must bundle:
+
+- `BaseVersion = 23`;
+- the latest embedded HotUpdate DLL, gameplay data, UXML, USS, and portrait resources;
+- a fixed-layer call to the `StyleColor(Color)` constructor and the
+  `IStyle.unityBackgroundImageTintColor` setter;
+- regenerated Android AOT metadata and the complete v22 preservation surface.
+
+The approved HotUpdate use is limited to applying one deterministic palette color to the rear and
+front hair layers of a crew portrait. Independent left/right facial overlays and the untinted hair
+decoration add only more `Texture2D` layers through the v22-reviewed path. This does not authorize
+arbitrary UI Toolkit image effects, shaders,
+materials, runtime texture mutation, or unrelated style properties. Patches using runtime hair
+tinting must declare `minBaseVersion = 23`. Device compatibility requires an on-device smoke test
+of front/rear hair color agreement, tied-hair overlap, small Gantt portraits, fatigue overlays, and
+complete-image fallback.

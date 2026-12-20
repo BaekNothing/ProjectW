@@ -1,0 +1,884 @@
+fileFormatVersion: 2
+guid: 0bffad876dafdda4f91acbf374c9f229
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -1609555077321011743
+    second: status-left-02_0
+  - first:
+      213: 765388060073995041
+    second: status-left-02_1
+  - first:
+      213: 1083743408885802547
+    second: status-left-02_2
+  - first:
+      213: 2844865554494609487
+    second: status-left-02_3
+  - first:
+      213: -2463806100144788457
+    second: status-left-02_4
+  - first:
+      213: -3139479738011702141
+    second: status-left-02_5
+  - first:
+      213: -2572659348150012419
+    second: status-left-02_6
+  - first:
+      213: -7477769768854975246
+    second: status-left-02_7
+  - first:
+      213: 1487530591803917179
+    second: status-left-02_8
+  - first:
+      213: 5942048392142291611
+    second: status-left-02_9
+  - first:
+      213: -2336654796759893322
+    second: status-left-02_10
+  - first:
+      213: -2297119238683433755
+    second: status-left-02_11
+  - first:
+      213: 4540866962352339082
+    second: status-left-02_12
+  - first:
+      213: -2176598899876209000
+    second: status-left-02_13
+  - first:
+      213: 6206188777231250548
+    second: status-left-02_14
+  - first:
+      213: 8582983731178287787
+    second: status-left-02_15
+  - first:
+      213: -1282840585686792060
+    second: status-left-02_16
+  - first:
+      213: 1990607140024449767
+    second: status-left-02_17
+  - first:
+      213: -8136346024471916503
+    second: status-left-02_18
+  - first:
+      213: -5306535581116129050
+    second: status-left-02_19
+  - first:
+      213: 3173610591488017250
+    second: status-left-02_20
+  - first:
+      213: 7727509003016298934
+    second: status-left-02_21
+  - first:
+      213: -7057824302108924389
+    second: status-left-02_22
+  - first:
+      213: -2867904170158834114
+    second: status-left-02_23
+  - first:
+      213: -7811611022206809267
+    second: status-left-02_24
+  - first:
+      213: 1284141288034984224
+    second: status-left-02_25
+  - first:
+      213: 6076964208516939681
+    second: status-left-02_26
+  - first:
+      213: 1523938649533064376
+    second: status-left-02_27
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: status-left-02_0
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 282
+        width: 210
+        height: 197
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1edcad95f26b9a9e0800000000000000
+      internalID: -1609555077321011743
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_1
+      rect:
+        serializedVersion: 2
+        x: 161
+        y: 273
+        width: 13
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 12b290ca2643f9a00800000000000000
+      internalID: 765388060073995041
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_2
+      rect:
+        serializedVersion: 2
+        x: 169
+        y: 261
+        width: 22
+        height: 24
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3362f4273ea3a0f00800000000000000
+      internalID: 1083743408885802547
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_3
+      rect:
+        serializedVersion: 2
+        x: 172
+        y: 208
+        width: 85
+        height: 79
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f485569262efa7720800000000000000
+      internalID: 2844865554494609487
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_4
+      rect:
+        serializedVersion: 2
+        x: 221
+        y: 288
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 71ced6dd76dcecdd0800000000000000
+      internalID: -2463806100144788457
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_5
+      rect:
+        serializedVersion: 2
+        x: 114
+        y: 241
+        width: 32
+        height: 34
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 38ca64cdfc35e64d0800000000000000
+      internalID: -3139479738011702141
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_6
+      rect:
+        serializedVersion: 2
+        x: 123
+        y: 270
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: df53e6114f31c4cd0800000000000000
+      internalID: -2572659348150012419
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_7
+      rect:
+        serializedVersion: 2
+        x: 148
+        y: 253
+        width: 22
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2fc8e3f9300a93890800000000000000
+      internalID: -7477769768854975246
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_8
+      rect:
+        serializedVersion: 2
+        x: 127
+        y: 244
+        width: 6
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b73cff42135c4a410800000000000000
+      internalID: 1487530591803917179
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_9
+      rect:
+        serializedVersion: 2
+        x: 143
+        y: 251
+        width: 9
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b9282d3c785667250800000000000000
+      internalID: 5942048392142291611
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_10
+      rect:
+        serializedVersion: 2
+        x: 153
+        y: 239
+        width: 14
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6baf96ca7d8829fd0800000000000000
+      internalID: -2336654796759893322
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_11
+      rect:
+        serializedVersion: 2
+        x: 163
+        y: 231
+        width: 14
+        height: 24
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5e4ee8b193efe10e0800000000000000
+      internalID: -2297119238683433755
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_12
+      rect:
+        serializedVersion: 2
+        x: 176
+        y: 245
+        width: 12
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a8871579176640f30800000000000000
+      internalID: 4540866962352339082
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_13
+      rect:
+        serializedVersion: 2
+        x: 19
+        y: 111
+        width: 121
+        height: 124
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 89e5f5a25da2bc1e0800000000000000
+      internalID: -2176598899876209000
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_14
+      rect:
+        serializedVersion: 2
+        x: 111
+        y: 191
+        width: 8
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 47472e3afcfc02650800000000000000
+      internalID: 6206188777231250548
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_15
+      rect:
+        serializedVersion: 2
+        x: 123
+        y: 170
+        width: 18
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ba2b6d99a32ec1770800000000000000
+      internalID: 8582983731178287787
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_16
+      rect:
+        serializedVersion: 2
+        x: 127
+        y: 188
+        width: 19
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4884faab84f623ee0800000000000000
+      internalID: -1282840585686792060
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_17
+      rect:
+        serializedVersion: 2
+        x: 130
+        y: 206
+        width: 21
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7ea738ca5ae00ab10800000000000000
+      internalID: 1990607140024449767
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_18
+      rect:
+        serializedVersion: 2
+        x: 140
+        y: 159
+        width: 40
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 92090b12664e51f80800000000000000
+      internalID: -8136346024471916503
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_19
+      rect:
+        serializedVersion: 2
+        x: 157
+        y: 203
+        width: 55
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6e02a9311066b56b0800000000000000
+      internalID: -5306535581116129050
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_20
+      rect:
+        serializedVersion: 2
+        x: 163
+        y: 41
+        width: 66
+        height: 119
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2638f09b40eea0c20800000000000000
+      internalID: 3173610591488017250
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_21
+      rect:
+        serializedVersion: 2
+        x: 196
+        y: 166
+        width: 19
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6b16b630f70ad3b60800000000000000
+      internalID: 7727509003016298934
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_22
+      rect:
+        serializedVersion: 2
+        x: 205
+        y: 188
+        width: 27
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b16ada1f0329d0e90800000000000000
+      internalID: -7057824302108924389
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_23
+      rect:
+        serializedVersion: 2
+        x: 205
+        y: 157
+        width: 19
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e3e32df1a582338d0800000000000000
+      internalID: -2867904170158834114
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_24
+      rect:
+        serializedVersion: 2
+        x: 213
+        y: 147
+        width: 42
+        height: 36
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d4b46d9b925979390800000000000000
+      internalID: -7811611022206809267
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_25
+      rect:
+        serializedVersion: 2
+        x: 229
+        y: 183
+        width: 26
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 021ecb2a2bf22d110800000000000000
+      internalID: 1284141288034984224
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_26
+      rect:
+        serializedVersion: 2
+        x: 248
+        y: 176
+        width: 9
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1af3a6120c6b55450800000000000000
+      internalID: 6076964208516939681
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: status-left-02_27
+      rect:
+        serializedVersion: 2
+        x: 72
+        y: 48
+        width: 9
+        height: 59
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8b428e8a02e162510800000000000000
+      internalID: 1523938649533064376
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      status-left-02_0: -1609555077321011743
+      status-left-02_1: 765388060073995041
+      status-left-02_10: -2336654796759893322
+      status-left-02_11: -2297119238683433755
+      status-left-02_12: 4540866962352339082
+      status-left-02_13: -2176598899876209000
+      status-left-02_14: 6206188777231250548
+      status-left-02_15: 8582983731178287787
+      status-left-02_16: -1282840585686792060
+      status-left-02_17: 1990607140024449767
+      status-left-02_18: -8136346024471916503
+      status-left-02_19: -5306535581116129050
+      status-left-02_2: 1083743408885802547
+      status-left-02_20: 3173610591488017250
+      status-left-02_21: 7727509003016298934
+      status-left-02_22: -7057824302108924389
+      status-left-02_23: -2867904170158834114
+      status-left-02_24: -7811611022206809267
+      status-left-02_25: 1284141288034984224
+      status-left-02_26: 6076964208516939681
+      status-left-02_27: 1523938649533064376
+      status-left-02_3: 2844865554494609487
+      status-left-02_4: -2463806100144788457
+      status-left-02_5: -3139479738011702141
+      status-left-02_6: -2572659348150012419
+      status-left-02_7: -7477769768854975246
+      status-left-02_8: 1487530591803917179
+      status-left-02_9: 5942048392142291611
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

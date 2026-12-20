@@ -6,34 +6,36 @@ namespace ProjectW.MilestonePrototype
     {
         public readonly int Hair;
         public readonly int Suit;
-        public readonly int Face;
         public readonly int Eyes;
         public readonly int Brows;
         public readonly int Mouth;
         public readonly int Accessory;
+        public readonly int HairColor;
 
-        public CrewPortraitRecipe(int hair, int suit, int face, int eyes, int brows, int mouth,
-            int accessory)
+        public CrewPortraitRecipe(int hair, int suit, int eyes, int brows, int mouth,
+            int accessory, int hairColor)
         {
             Hair = hair;
             Suit = suit;
-            Face = face;
             Eyes = eyes;
             Brows = brows;
             Mouth = mouth;
             Accessory = accessory;
+            HairColor = hairColor;
         }
 
-        public string Signature => $"{Hair}:{Suit}:{Face}:{Eyes}:{Brows}:{Mouth}:{Accessory}";
+        public string Signature =>
+            $"{Hair}:{Suit}:{Eyes}:{Brows}:{Mouth}:{Accessory}:{HairColor}";
     }
 
     public static class CrewPortraitCatalog
     {
         public const int CurrentVersion = 1;
         public const int HairCount = 8;
+        public const int HairColorCount = 8;
         public const int VariantCount = 4;
         public const int CompleteCount = 12;
-        public const int AssetCount = HairCount * 2 + VariantCount * 7 + CompleteCount;
+        public const int AssetCount = HairCount * 3 + 1 + VariantCount * 11 + CompleteCount;
         private const string Root = "portraits/crew/office/v1/";
 
         public static CrewPortraitRecipe Recipe(int seed)
@@ -42,11 +44,11 @@ namespace ProjectW.MilestonePrototype
             return new CrewPortraitRecipe(
                 Variant(normalized, 17, HairCount),
                 Variant(normalized, 31, VariantCount),
-                Variant(normalized, 47, VariantCount),
                 Variant(normalized, 61, VariantCount),
                 Variant(normalized, 79, VariantCount),
                 Variant(normalized, 97, VariantCount),
-                Variant(normalized, 113, VariantCount));
+                Variant(normalized, 113, VariantCount),
+                Variant(normalized, 131, HairColorCount));
         }
 
         public static int StableSeedForRosterSlot(int slot) => 1001 + Math.Max(0, slot);
@@ -67,13 +69,19 @@ namespace ProjectW.MilestonePrototype
             {
                 Address("hair-back", recipe.Hair),
                 Address("suit", recipe.Suit),
-                Address("face", recipe.Face),
+                Address("face", 1),
                 Address("hair-front", recipe.Hair),
-                Address("eyes", recipe.Eyes),
-                Address("brows", recipe.Brows),
+                Address("eyes-left", recipe.Eyes),
+                Address("eyes-right", recipe.Eyes),
+                Address("brows-left", recipe.Brows),
+                Address("brows-right", recipe.Brows),
                 Address("mouth", recipe.Mouth),
+                Address("cheek-left", recipe.Accessory),
+                Address("cheek-right", recipe.Accessory),
                 Address("accessory", recipe.Accessory),
-                Address("status", status)
+                Address("status-left", status),
+                Address("status-right", status),
+                Address("hair-decoration", recipe.Hair)
             };
         }
 
@@ -84,16 +92,22 @@ namespace ProjectW.MilestonePrototype
             index -= HairCount;
             if (index < VariantCount) return Address("suit", index + 1);
             index -= VariantCount;
-            if (index < VariantCount) return Address("face", index + 1);
-            index -= VariantCount;
+            if (index == 0) return Address("face", 1);
+            index -= 1;
             if (index < HairCount) return Address("hair-front", index + 1);
             index -= HairCount;
-            string[] groups = { "eyes", "brows", "mouth", "accessory", "status" };
+            string[] groups =
+            {
+                "eyes-left", "eyes-right", "brows-left", "brows-right", "mouth",
+                "cheek-left", "cheek-right", "accessory", "status-left", "status-right"
+            };
             foreach (string group in groups)
             {
                 if (index < VariantCount) return Address(group, index + 1);
                 index -= VariantCount;
             }
+            if (index < HairCount) return Address("hair-decoration", index + 1);
+            index -= HairCount;
             return Root + "complete-" + (index + 1).ToString("00");
         }
 
