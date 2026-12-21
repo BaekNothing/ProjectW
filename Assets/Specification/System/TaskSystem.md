@@ -1046,8 +1046,10 @@ The Task application must present schedule information as a time-based Gantt vie
 - Today, each Work soft deadline, and each Work hard deadline are visually distinct.
 - Each Task row anchors completed history to its recorded start and completion days. Completed bars
   never move forward with the current day.
-- Unstarted Tasks show their reservation or projected start; active Tasks project only their
-  remaining duration from today.
+- Unstarted Tasks show their reservation or projected start. An active Task's filled history always
+  reaches through today's column, while its remaining work is re-forecast from today and extends
+  the bar's completion edge to the right when actual output falls behind plan. The percentage label
+  remains actual work completion and is intentionally independent from the elapsed-time fill.
 - Visible incomplete Works are ordered by the same player-defined priority used by automatic
   assignment. The projected segments reserve current assignees first, then place unassigned Tasks
   into future worker-availability slots in Work-priority and dependency order.
@@ -1282,6 +1284,10 @@ Base APK v6 uses the project's active Input System package rather than the disab
   dividers, section cards, the Gantt frame, and popup windows; compact rows, metric cards, controls,
   and timeline cells retain static borders for readability. It must be installed before consuming
   v25 presentation patches.
+- The live remote StudioUI uses mobile-readable typography with the former smallest labels enlarged
+  by roughly 1.5x, and proportionally larger touch targets, compact controls, Gantt rows, bars, and
+  result tags. Boiling strokes render at 1.5x their authored width while retaining the same motion,
+  geometry, hit testing, and reduced-motion behavior.
 - Base APK v26 makes the remote `ui/studio/root` `VisualTreeAsset` and its USS dependencies the live
   presentation source. Addressables initializes first, then the APK default locators are cleared so
   the active staged catalog owns duplicate addresses before UI binding. The v25 embedded UI remains

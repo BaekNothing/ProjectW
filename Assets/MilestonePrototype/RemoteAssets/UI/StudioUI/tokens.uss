@@ -42,12 +42,12 @@
 }
 
 .eyebrow {
-    font-size: 11px;
+    font-size: 16px;
     -unity-font-style: bold;
     letter-spacing: 1.8px;
     color: var(--accent);
 }
 
-.body { font-size: 14px; color: var(--text-primary); }
-.muted { font-size: 13px; color: var(--text-secondary); white-space: normal; }
-.caption { font-size: 11px; color: var(--text-secondary); }
+.body { font-size: 18px; color: var(--text-primary); }
+.muted { font-size: 17px; color: var(--text-secondary); white-space: normal; }
+.caption { font-size: 16px; color: var(--text-secondary); }

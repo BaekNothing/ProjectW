@@ -8,12 +8,14 @@ namespace ProjectW.MilestonePrototype
         public readonly int StartDay;
         public readonly int EndDayExclusive;
         public readonly float Progress01;
+        public readonly float Elapsed01;
 
-        public GanttBarProjection(int startDay, int endDayExclusive, float progress01)
+        public GanttBarProjection(int startDay, int endDayExclusive, float progress01, float elapsed01)
         {
             StartDay = startDay;
             EndDayExclusive = Math.Max(startDay + 1, endDayExclusive);
             Progress01 = Math.Max(0f, Math.Min(1f, progress01));
+            Elapsed01 = Math.Max(0f, Math.Min(1f, elapsed01));
         }
     }
 
@@ -83,6 +85,7 @@ namespace ProjectW.MilestonePrototype
         {
             if (task == null) throw new ArgumentNullException(nameof(task));
 
+            bool hasStarted = task.StartedDay > 0;
             int start = task.StartedDay > 0
                 ? task.StartedDay
                 : estimate != null && estimate.StartDay > 0 ? estimate.StartDay : Math.Max(1, today);
@@ -90,8 +93,16 @@ namespace ProjectW.MilestonePrototype
                 ? task.CompletedDay + 1
                 : estimate != null && estimate.CompletionDay >= start
                     ? estimate.CompletionDay + 1
-                    : start + Math.Max(1, (int)Math.Ceiling(task.RemainingWork));
-            return new GanttBarProjection(start, end, task.Completion);
+                    : (hasStarted ? Math.Max(start, today) : start) +
+                      Math.Max(1, (int)Math.Ceiling(task.RemainingWork));
+            if (hasStarted && task.CompletedDay <= 0)
+                end = Math.Max(end, Math.Max(start + 1, today + 1));
+            float elapsed = task.CompletedDay > 0
+                ? 1f
+                : hasStarted
+                    ? (Math.Min(today + 1, end) - start) / (float)Math.Max(1, end - start)
+                    : 0f;
+            return new GanttBarProjection(start, end, task.Completion, elapsed);
         }
 
         public static string WorkDeadlineLabel(WorkGroup work, int today)

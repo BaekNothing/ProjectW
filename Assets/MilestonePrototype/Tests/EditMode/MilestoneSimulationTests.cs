@@ -2340,6 +2340,13 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void BoilingLineStrokeIsOneAndAHalfTimesTheAuthoredWidth()
+        {
+            Assert.That(BoilingLineGeometry.ScaledStrokeWidth(1.3f), Is.EqualTo(1.95f).Within(.001f));
+            Assert.That(BoilingLineGeometry.ScaledStrokeWidth(-1f), Is.Zero);
+        }
+
+        [Test]
         public void BoilingLineOffsetsAreDeterministicBoundedAndFrameVariant()
         {
             const float amplitude = 1.2f;

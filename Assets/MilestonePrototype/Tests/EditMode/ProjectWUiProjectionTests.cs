@@ -71,6 +71,7 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(projection.StartDay, Is.EqualTo(6));
             Assert.That(projection.EndDayExclusive, Is.EqualTo(10));
             Assert.That(projection.Progress01, Is.EqualTo(1f));
+            Assert.That(projection.Elapsed01, Is.EqualTo(1f));
         }
 
         [Test]
@@ -84,6 +85,45 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(projection.StartDay, Is.EqualTo(12));
             Assert.That(projection.EndDayExclusive, Is.EqualTo(16));
             Assert.That(projection.Progress01, Is.Zero);
+            Assert.That(projection.Elapsed01, Is.Zero);
+        }
+
+        [Test]
+        public void ActiveTaskFillsThroughTodayAndExtendsForecastForRemainingWork()
+        {
+            var task = new WorkTask
+            {
+                RequiredWork = 10f,
+                Progress = 1f,
+                StartedDay = 1,
+                State = TaskState.Active
+            };
+            var estimate = new TaskScheduleEstimate { StartDay = 2, CompletionDay = 10 };
+
+            GanttBarProjection projection = ProjectWUiProjection.Project(task, estimate, 2);
+
+            Assert.That(projection.StartDay, Is.EqualTo(1));
+            Assert.That(projection.EndDayExclusive, Is.EqualTo(11));
+            Assert.That(projection.Progress01, Is.EqualTo(.1f));
+            Assert.That(projection.Elapsed01, Is.EqualTo(.2f));
+        }
+
+        [Test]
+        public void ActiveTaskWithoutEstimateStillIncludesTodayBeforeRemainingForecast()
+        {
+            var task = new WorkTask
+            {
+                RequiredWork = 8f,
+                Progress = 6f,
+                StartedDay = 2,
+                State = TaskState.Active
+            };
+
+            GanttBarProjection projection = ProjectWUiProjection.Project(task, null, 8);
+
+            Assert.That(projection.StartDay, Is.EqualTo(2));
+            Assert.That(projection.EndDayExclusive, Is.EqualTo(10));
+            Assert.That(projection.Elapsed01, Is.EqualTo(.875f));
         }
 
         [TestCase(20, 15, "D-5")]

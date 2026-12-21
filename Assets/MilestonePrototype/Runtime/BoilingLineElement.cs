@@ -14,6 +14,7 @@ namespace ProjectW.MilestonePrototype
     public static class BoilingLineGeometry
     {
         public const int FrameCount = 3;
+        public const float StrokeScale = 1.5f;
 
         public static int NextFrame(int frame)
         {
@@ -29,6 +30,9 @@ namespace ProjectW.MilestonePrototype
             float normalized = (value & 1023u) / 1023f * 2f - 1f;
             return normalized * Math.Max(0f, amplitude);
         }
+
+        public static float ScaledStrokeWidth(float strokeWidth) =>
+            Math.Max(0f, strokeWidth) * StrokeScale;
     }
 
     public sealed class BoilingLineElement : VisualElement
@@ -47,7 +51,7 @@ namespace ProjectW.MilestonePrototype
         {
             this.mode = mode;
             this.amplitude = amplitude;
-            this.strokeWidth = strokeWidth;
+            this.strokeWidth = BoilingLineGeometry.ScaledStrokeWidth(strokeWidth);
             seed = nextSeed++;
             pickingMode = PickingMode.Ignore;
             generateVisualContent += Draw;

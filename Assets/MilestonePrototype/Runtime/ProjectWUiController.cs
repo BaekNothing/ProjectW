@@ -864,7 +864,7 @@ namespace ProjectW.MilestonePrototype
             bar.EnableInClassList("is-complete", task.State == TaskState.Complete);
             bar.EnableInClassList("is-active", task.State == TaskState.Active);
             var progress = Box("gantt-bar-progress");
-            progress.style.width = Length.Percent(projection.Progress01 * 100f);
+            progress.style.width = Length.Percent(projection.Elapsed01 * 100f);
             bar.Add(progress);
             bar.Add(Text($"{projection.Progress01 * 100f:0}%", "gantt-bar-text"));
             row.Add(bar);
@@ -880,7 +880,7 @@ namespace ProjectW.MilestonePrototype
                     outcome.text = TaskOutcomeMark(record.Outcome);
                     outcome.AddToClassList("gantt-outcome-chip");
                     outcome.AddToClassList("is-" + TaskOutcomeIntent(record.Outcome));
-                    outcome.style.left = (record.Day - startDay) * DayWidth + DayWidth * .5f - 11f;
+                    outcome.style.left = (record.Day - startDay) * DayWidth + DayWidth * .5f - 15f;
                     outcome.clicked += () => ShowTaskOutcomePopup(selectedTask, selectedRecord);
                     outcome.Add(Box("gantt-outcome-tail"));
                     row.Add(outcome);
