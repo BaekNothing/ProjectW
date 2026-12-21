@@ -4091,6 +4091,7 @@ namespace ProjectW.MilestonePrototype
             ExtractWeeklyFieldItemsFromMail();
             AssignmentRules.Clear();
             if (snapshot.AssignmentRules != null) AssignmentRules.AddRange(snapshot.AssignmentRules);
+            SynchronizeBaseCrewNames(snapshot.DiscoveredCrewTraitSources);
             DiscoveredTaskWordIds.Clear();
             if (snapshot.DiscoveredTaskWordIds != null)
             {
@@ -4150,6 +4151,53 @@ namespace ProjectW.MilestonePrototype
             DeliverWeeklyFieldReport();
             if (!HasActiveCriticalEvent) TriggerCriticalEvent();
             return true;
+        }
+
+        private void SynchronizeBaseCrewNames(string[] discoveredTraitSources)
+        {
+            var oldNames = new string[baseCrew.Length];
+            var newNames = new string[baseCrew.Length];
+            int changeCount = 0;
+            foreach (CrewMember member in Crew)
+            {
+                if (member == null || string.IsNullOrEmpty(member.Id)) continue;
+                CrewMember definition = null;
+                foreach (CrewMember candidate in baseCrew)
+                    if (candidate != null && candidate.Id == member.Id)
+                    {
+                        definition = candidate;
+                        break;
+                    }
+                if (definition == null || member.Name == definition.Name) continue;
+                oldNames[changeCount] = member.Name;
+                newNames[changeCount] = definition.Name;
+                changeCount++;
+                member.Name = definition.Name;
+                member.PortraitLabel = definition.PortraitLabel;
+            }
+            if (changeCount == 0) return;
+
+            foreach (WorkTask task in Tasks)
+            {
+                if (task?.Records == null) continue;
+                foreach (TaskRecord record in task.Records)
+                    for (int index = 0; index < changeCount; index++)
+                        if (record != null && record.Actor == oldNames[index])
+                            record.Actor = newNames[index];
+            }
+            foreach (AssignmentRule rule in AssignmentRules)
+                for (int index = 0; index < changeCount; index++)
+                    if (rule != null && rule.CrewName == oldNames[index])
+                        rule.CrewName = newNames[index];
+            foreach (RecruitmentRequest recruitment in Recruitments)
+                for (int index = 0; index < changeCount; index++)
+                    if (recruitment != null && recruitment.ReplacementCrewName == oldNames[index])
+                        recruitment.ReplacementCrewName = newNames[index];
+            if (discoveredTraitSources == null) return;
+            for (int sourceIndex = 0; sourceIndex < discoveredTraitSources.Length; sourceIndex++)
+                for (int index = 0; index < changeCount; index++)
+                    if (discoveredTraitSources[sourceIndex] == oldNames[index])
+                        discoveredTraitSources[sourceIndex] = newNames[index];
         }
 
         private void MergeMissingStakeholderRequestMail()

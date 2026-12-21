@@ -657,8 +657,9 @@ Version 0.1 retains deterministic progress and the prototype accident outcome wh
 - Automatic staffing adds a bounded preference for workers who like and coordinate well with the
   already planned or assigned crew on that Work. Competency, role, availability, fatigue, recovery
   policy, and deadline rules remain valid and can outweigh relationship preference.
-- Crew detail shows every directional affinity, shared teamwork, readable interpretation, and the
-  latest reason for change. Assignment previews include the effective teamwork multiplier.
+- The crew card's `관계 보기` action opens a floating popup showing every directional affinity,
+  shared teamwork, readable interpretation, and latest reason for change. Assignment previews
+  include the effective teamwork multiplier.
 - Relationship state and a bounded recent history are campaign save data. Older saves create
   missing pairs at the configured defaults. Regeneration retains established relationships while
   using the new personality for subsequent compatibility. Departed workers retain historical
@@ -1051,6 +1052,11 @@ The Task application must present schedule information as a time-based Gantt vie
   assignment. The projected segments reserve current assignees first, then place unassigned Tasks
   into future worker-availability slots in Work-priority and dependency order.
 - Completed progress and projected remaining work use distinguishable portions of the same bar.
+- Every persisted daily output record appears over its campaign-day position as a compact result
+  speech tag that is visibly smaller than the schedule bar. Great Success uses a dark-green `★`,
+  Success uses a green `✓`, and Failure uses a red `!`. Selecting the tag opens a non-blocking
+  popup with day, worker, Task, output, and primary/parallel context; the tag never expands the row
+  or replaces the schedule bar.
 - Locked Tasks remain visible and state why they cannot be entered.
 - The Task application is Gantt-only; it does not combine a Task detail panel with the timeline.
 - The left Work/Task column stays horizontally fixed while only the timeline pans.
@@ -1170,7 +1176,9 @@ or the mouse wheel.
 - The crew page uses a horizontally scrollable row of crew-name tabs. Selecting a tab shows one
   spacious personnel card below instead of placing every crew card in a single grid.
 - The selected personnel card shows identity and employment data, memo, perks, condition and
-  relationship gauges, all competency grades, current assignments, and work-history access.
+  officer-trust and condition gauges, all competency grades, current assignments, and work-history
+  access. Person-to-person relationship gauges are opened through `관계 보기` in a separate
+  scrollable floating popup so eleven pair rows do not lengthen the personnel card.
 - Work history includes persisted Task events, accumulated output, touched and closed Tasks,
   success outcomes, parallel support, and derived achievements. Selecting `업무기록 · 업적` from
   the crew panel opens this section without changing assignment state.

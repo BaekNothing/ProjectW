@@ -1355,7 +1355,7 @@ namespace ProjectW.MilestonePrototype.Tests
 
             Assert.That(restored.Crew, Has.Count.EqualTo(MilestoneSimulation.TeamSize));
             Assert.That(restored.Crew[0].Dissatisfaction, Is.EqualTo(37));
-            Assert.That(restored.Crew[4].Name, Is.EqualTo("박설비관"));
+            Assert.That(restored.Crew[4].Name, Is.EqualTo(TaskSystemDataLoader.Load().Crew[4].Name));
         }
 
         [Test]
@@ -2825,6 +2825,50 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(restored.Restore(snapshot), Is.True);
             Assert.That(restored.Relationship(0, 1).AffinityAToB, Is.EqualTo(77));
             Assert.That(restored.Teamwork(0, 1), Is.EqualTo(68));
+        }
+
+        [Test]
+        public void InitialCrewNamesComeFromAuthoredRecruitmentNamePools()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+
+            foreach (CrewMember member in data.Crew)
+            {
+                bool matched = false;
+                foreach (string familyName in data.RecruitmentFamilyNames)
+                    foreach (string givenName in data.RecruitmentGivenNames)
+                        if (member.Name == familyName + givenName) matched = true;
+                Assert.That(matched, Is.True, member.Name);
+            }
+        }
+
+        [Test]
+        public void RestoreMigratesLegacyInitialCrewNamesAndHistoricalReferences()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            var game = new MilestoneSimulation(data, 1);
+            CampaignSnapshot snapshot = game.CreateSnapshot();
+            string currentName = data.Crew[0].Name;
+            snapshot.Crew[0].Name = "한기술관";
+            snapshot.Crew[0].PortraitLabel = "한\n기술";
+            snapshot.Tasks[0].Records.Add(new TaskRecord
+            {
+                Day = 1,
+                Actor = "한기술관",
+                Kind = RecordKind.Output,
+                Outcome = TaskOutcome.Success
+            });
+            snapshot.AssignmentRules = new[]
+            {
+                new AssignmentRule { CrewName = "한기술관" }
+            };
+            var restored = new MilestoneSimulation(data, 2);
+
+            Assert.That(restored.Restore(snapshot), Is.True);
+            Assert.That(restored.Crew[0].Name, Is.EqualTo(currentName));
+            Assert.That(restored.Crew[0].PortraitLabel, Is.EqualTo(data.Crew[0].PortraitLabel));
+            Assert.That(restored.Tasks[0].Records[0].Actor, Is.EqualTo(currentName));
+            Assert.That(restored.AssignmentRules[0].CrewName, Is.EqualTo(currentName));
         }
 
         [Test]

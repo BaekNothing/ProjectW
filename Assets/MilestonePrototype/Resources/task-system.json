@@ -929,8 +929,8 @@
   "Crew": [
     {
       "Id": "crew-han-tech",
-      "Name": "한기술관",
-      "PortraitLabel": "한\n기술",
+      "Name": "한서윤",
+      "PortraitLabel": "한\n서윤",
       "PortraitAddress": "portraits/crew/office/v1/complete-01",
       "PortraitVersion": 1,
       "PortraitSeed": 1001,
@@ -957,8 +957,8 @@
     },
     {
       "Id": "crew-yun-analysis",
-      "Name": "윤분석관",
-      "PortraitLabel": "윤\n분석",
+      "Name": "윤지우",
+      "PortraitLabel": "윤\n지우",
       "PortraitAddress": "portraits/crew/office/v1/complete-02",
       "PortraitVersion": 1,
       "PortraitSeed": 1002,
@@ -985,8 +985,8 @@
     },
     {
       "Id": "crew-mi-manager",
-      "Name": "미관리자",
-      "PortraitLabel": "미\n관리",
+      "Name": "김수아",
+      "PortraitLabel": "김\n수아",
       "PortraitAddress": "portraits/crew/office/v1/complete-03",
       "PortraitVersion": 1,
       "PortraitSeed": 1003,
@@ -1013,8 +1013,8 @@
     },
     {
       "Id": "crew-kang-adaptation",
-      "Name": "강적응관",
-      "PortraitLabel": "강\n적응",
+      "Name": "강하린",
+      "PortraitLabel": "강\n하린",
       "PortraitAddress": "portraits/crew/office/v1/complete-04",
       "PortraitVersion": 1,
       "PortraitSeed": 1004,
@@ -1041,8 +1041,8 @@
     },
     {
       "Id": "crew-park-facility",
-      "Name": "박설비관",
-      "PortraitLabel": "박\n설비",
+      "Name": "박유진",
+      "PortraitLabel": "박\n유진",
       "PortraitAddress": "portraits/crew/office/v1/complete-05",
       "PortraitVersion": 1,
       "PortraitSeed": 1005,
@@ -1059,8 +1059,8 @@
     },
     {
       "Id": "crew-oh-research",
-      "Name": "오연구관",
-      "PortraitLabel": "오\n연구",
+      "Name": "오다은",
+      "PortraitLabel": "오\n다은",
       "PortraitAddress": "portraits/crew/office/v1/complete-06",
       "PortraitVersion": 1,
       "PortraitSeed": 1006,
@@ -1077,8 +1077,8 @@
     },
     {
       "Id": "crew-seo-supply",
-      "Name": "서보급관",
-      "PortraitLabel": "서\n보급",
+      "Name": "서채원",
+      "PortraitLabel": "서\n채원",
       "PortraitAddress": "portraits/crew/office/v1/complete-07",
       "PortraitVersion": 1,
       "PortraitSeed": 1007,
@@ -1095,8 +1095,8 @@
     },
     {
       "Id": "crew-lim-ecology",
-      "Name": "임생태관",
-      "PortraitLabel": "임\n생태",
+      "Name": "임나연",
+      "PortraitLabel": "임\n나연",
       "PortraitAddress": "portraits/crew/office/v1/complete-08",
       "PortraitVersion": 1,
       "PortraitSeed": 1008,
@@ -1113,8 +1113,8 @@
     },
     {
       "Id": "crew-jeong-power",
-      "Name": "정전력관",
-      "PortraitLabel": "정\n전력",
+      "Name": "정소민",
+      "PortraitLabel": "정\n소민",
       "PortraitAddress": "portraits/crew/office/v1/complete-09",
       "PortraitVersion": 1,
       "PortraitSeed": 1009,
@@ -1131,8 +1131,8 @@
     },
     {
       "Id": "crew-choi-observer",
-      "Name": "최관측관",
-      "PortraitLabel": "최\n관측",
+      "Name": "최은서",
+      "PortraitLabel": "최\n은서",
       "PortraitAddress": "portraits/crew/office/v1/complete-10",
       "PortraitVersion": 1,
       "PortraitSeed": 1010,
@@ -1149,8 +1149,8 @@
     },
     {
       "Id": "crew-moon-operations",
-      "Name": "문운영관",
-      "PortraitLabel": "문\n운영",
+      "Name": "장시우",
+      "PortraitLabel": "장\n시우",
       "PortraitAddress": "portraits/crew/office/v1/complete-11",
       "PortraitVersion": 1,
       "PortraitSeed": 1011,
@@ -1167,8 +1167,8 @@
     },
     {
       "Id": "crew-bae-environment",
-      "Name": "배환경관",
-      "PortraitLabel": "배\n환경",
+      "Name": "안지호",
+      "PortraitLabel": "안\n지호",
       "PortraitAddress": "portraits/crew/office/v1/complete-12",
       "PortraitVersion": 1,
       "PortraitSeed": 1012,
@@ -2575,7 +2575,7 @@
       "Id": "guide-trust-personality",
       "Category": "작업자",
       "Name": "신뢰와 성격",
-      "Description": "신뢰는 대원이 플레이어인 운영 담당자를 어떻게 보는지 나타내는 0~100 값입니다. 승무원끼리는 방향성 호감도와 공동 협업도를 별도로 가집니다. 같은 일에서 성공하면 협업도가 오르고 대성공은 상대의 호감도도 높입니다. 평상 피로에서 반복 실패하면 호감과 협업이 낮아질 수 있습니다.\n\n부상·병가·휴가·검진 공백으로 같은 일의 동료가 계속 작업하면 동료는 부담을 느껴 호감과 협업이 낮아지고, 쉬는 쪽은 일을 떠받친 동료에게 고마움을 느낍니다. 성격은 외부 사회 축으로 정의되어 긍정적 관계 성장과 공백 반응을 보정합니다. 자동 배치는 역량·피로·마감 판단 뒤에 기존 호감과 협업이 좋은 조합을 약하게 선호합니다."
+      "Description": "신뢰는 대원이 플레이어인 운영 담당자를 어떻게 보는지 나타내는 0~100 값입니다. 승무원끼리는 방향성 호감도와 공동 협업도를 별도로 가집니다. 같은 일에서 성공하면 협업도가 오르고 대성공은 상대의 호감도도 높입니다. 평상 피로에서 반복 실패하면 호감과 협업이 낮아질 수 있습니다.\n\n부상·병가·휴가·검진 공백으로 같은 일의 동료가 계속 작업하면 동료는 부담을 느껴 호감과 협업이 낮아지고, 쉬는 쪽은 일을 떠받친 동료에게 고마움을 느낍니다. 성격은 외부 사회 축으로 정의되어 긍정적 관계 성장과 공백 반응을 보정합니다. 자동 배치는 역량·피로·마감 판단 뒤에 기존 호감과 협업이 좋은 조합을 약하게 선호합니다. 승무원 인사카드의 관계 보기 버튼은 방향별 호감, 공동 협업, 최근 변화 이유를 별도 팝업으로 엽니다."
     },
     {
       "Id": "guide-perks",
@@ -2623,7 +2623,7 @@
       "Id": "guide-reports",
       "Category": "상호작용",
       "Name": "보고서와 마일스톤",
-      "Description": "보고서는 완료·진행·대기·잠김 작업 수, 지연, 고위험 작업, 과로 또는 부상 대원 수와 최근 결과를 요약합니다. 마일스톤 앱은 시작되었거나 끝난 일을 최신 활동 순으로 누적하는 프로젝트 히스토리입니다. 각 일의 기간과 소요 일수, 참여자, 완료 작업과 누적 산출, 획득 자원, 성과·기록·사건 로그를 보여줍니다. 아직 시작하지 않은 계획은 간트에서 확인합니다. 간트는 일과 작업의 시간 배치, 오늘, 마감선, 실제 진행, 예상 잔여, 담당자, 선행 화살표를 함께 보여줍니다.\n\n완료 막대는 실제 시작일과 완료일에 고정됩니다. 미완료 예상 막대는 현재 상태가 바뀔 때 다시 계산되므로 확정 예약이 아닙니다. 세 화면은 같은 시뮬레이션 상태를 서로 다른 의사결정 관점으로 표현합니다."
+      "Description": "보고서는 완료·진행·대기·잠김 작업 수, 지연, 고위험 작업, 과로 또는 부상 대원 수와 최근 결과를 요약합니다. 마일스톤 앱은 시작되었거나 끝난 일을 최신 활동 순으로 누적하는 프로젝트 히스토리입니다. 각 일의 기간과 소요 일수, 참여자, 완료 작업과 누적 산출, 획득 자원, 성과·기록·사건 로그를 보여줍니다. 아직 시작하지 않은 계획은 간트에서 확인합니다. 간트는 일과 작업의 시간 배치, 오늘, 마감선, 실제 진행, 예상 잔여, 담당자, 선행 화살표를 함께 보여줍니다.\n\n작업 막대 위의 작은 말풍선 딱지는 해당 날짜의 결과입니다. 대성공은 진한 녹색 별, 성공은 녹색 체크, 실패는 붉은 느낌표로 표시되며 누르면 담당자와 산출을 확인할 수 있습니다. 완료 막대는 실제 시작일과 완료일에 고정됩니다. 미완료 예상 막대는 현재 상태가 바뀔 때 다시 계산되므로 확정 예약이 아닙니다. 세 화면은 같은 시뮬레이션 상태를 서로 다른 의사결정 관점으로 표현합니다."
     },
     {
       "Id": "guide-codex",

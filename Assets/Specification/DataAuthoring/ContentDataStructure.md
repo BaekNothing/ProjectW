@@ -303,6 +303,13 @@ stores `CrewAId`, `CrewBId`, directional affinity values, shared teamwork, last-
 a bounded history. New campaigns and missing legacy-save pairs use external Balance defaults.
 Recruitment creates a stable runtime Crew ID and initializes relationships with all current workers.
 
+Initial Crew display names use the same authored `RecruitmentFamilyNames` and
+`RecruitmentGivenNames` combination space as later hires. Role-like placeholder names are invalid
+presentation data. Stable Crew IDs, portrait seeds, specialties, and identity remain unchanged when
+a display name is corrected. Save restoration migrates the original roster's display names and
+name-based Task records or learned assignment rules to the current definitions; recruited workers
+retain their generated names.
+
 `RecruitmentFamilyNames` and `RecruitmentGivenNames` are separate non-empty authored arrays at the
 `TaskSystemData` root. A recruitment request combines one value from each pool, rejects blank pool
 entries, and avoids names already used by current crew or another pending recruitment. The chosen

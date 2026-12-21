@@ -198,12 +198,12 @@ Difficulty : 3
 
 # Crew
 
-## 한기술관
+## 한서윤
 
-Name : 한기술관
+Name : 한서윤
 PortraitLabel : |
   한
-  기술
+  서윤
 PortraitAddress : portraits/crew/crew-han-tech
 Personality : 원칙적
 Memo : 기지 핵심 설비를 맡는 선임 기술관. 위험한 상황에서도 절차를 우선한다.
@@ -216,12 +216,12 @@ Pride : 45
 Authority : 35
 DailyOutput : 1
 
-## 윤분석관
+## 윤지우
 
-Name : 윤분석관
+Name : 윤지우
 PortraitLabel : |
   윤
-  분석
+  지우
 PortraitAddress : portraits/crew/crew-yoon-analysis
 Personality : 분석적
 Memo : 불확실한 정보를 빠르게 정리하는 분석관. 현장 조사와 위험 판정에 강하다.
@@ -234,12 +234,12 @@ Pride : 55
 Authority : 30
 DailyOutput : 1
 
-## 미관리자
+## 김수아
 
-Name : 미관리자
+Name : 김수아
 PortraitLabel : |
-  미
-  관리
+  김
+  수아
 PortraitAddress : portraits/crew/crew-mi-management
 Personality : 다정함
 Memo : 작업 순서와 자원 배분을 조율하는 관리자. 대원들의 신뢰가 높다.
@@ -252,12 +252,12 @@ Pride : 40
 Authority : 50
 DailyOutput : 1
 
-## 강적응관
+## 강하린
 
-Name : 강적응관
+Name : 강하린
 PortraitLabel : |
   강
-  적응
+  하린
 PortraitAddress : portraits/crew/crew-kang-adaptation
 Personality : 대담함
 Memo : 예상 밖의 환경 변화에 대응하는 적응관. 고위험 임무에서도 판단이 빠르다.

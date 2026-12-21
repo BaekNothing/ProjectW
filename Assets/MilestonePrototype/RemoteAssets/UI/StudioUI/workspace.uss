@@ -125,3 +125,11 @@
 .gantt-bar-text { margin-left: 8px; color: white; font-size: 10px; -unity-font-style: bold; }
 .gantt-bar.is-complete { opacity: 0.55; border-color: var(--text-secondary); background-color: var(--surface-pressed); }
 .gantt-bar.is-complete > .gantt-bar-progress { background-color: var(--text-secondary); }
+.gantt-outcome-chip { position: absolute; top: 2px; width: 22px; min-width: 22px; height: 18px; min-height: 18px; padding: 0; margin: 0; border-width: 1px; border-radius: 5px; -unity-text-align: middle-center; font-size: 10px; -unity-font-style: bold; color: white; }
+.gantt-outcome-chip.is-great { background-color: rgb(28, 135, 87); border-color: rgb(17, 99, 62); }
+.gantt-outcome-chip.is-success { background-color: rgb(64, 157, 105); border-color: rgb(38, 122, 77); }
+.gantt-outcome-chip.is-failure { background-color: rgb(194, 69, 73); border-color: rgb(142, 43, 48); }
+.gantt-outcome-tail { position: absolute; left: 8px; top: 14px; width: 6px; height: 6px; rotate: 45deg; border-right-width: 1px; border-bottom-width: 1px; }
+.gantt-outcome-chip.is-great > .gantt-outcome-tail { background-color: rgb(28, 135, 87); border-color: rgb(17, 99, 62); }
+.gantt-outcome-chip.is-success > .gantt-outcome-tail { background-color: rgb(64, 157, 105); border-color: rgb(38, 122, 77); }
+.gantt-outcome-chip.is-failure > .gantt-outcome-tail { background-color: rgb(194, 69, 73); border-color: rgb(142, 43, 48); }

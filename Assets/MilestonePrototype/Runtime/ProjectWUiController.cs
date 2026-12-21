@@ -868,7 +868,53 @@ namespace ProjectW.MilestonePrototype
             bar.Add(progress);
             bar.Add(Text($"{projection.Progress01 * 100f:0}%", "gantt-bar-text"));
             row.Add(bar);
+            if (task.Records != null)
+                foreach (TaskRecord record in task.Records)
+                {
+                    if (record == null || record.Kind != RecordKind.Output ||
+                        record.Outcome == TaskOutcome.None ||
+                        record.Day < startDay || record.Day >= startDay + timelineDays) continue;
+                    TaskRecord selectedRecord = record;
+                    WorkTask selectedTask = task;
+                    var outcome = new Button();
+                    outcome.text = TaskOutcomeMark(record.Outcome);
+                    outcome.AddToClassList("gantt-outcome-chip");
+                    outcome.AddToClassList("is-" + TaskOutcomeIntent(record.Outcome));
+                    outcome.style.left = (record.Day - startDay) * DayWidth + DayWidth * .5f - 11f;
+                    outcome.clicked += () => ShowTaskOutcomePopup(selectedTask, selectedRecord);
+                    outcome.Add(Box("gantt-outcome-tail"));
+                    row.Add(outcome);
+                }
             timeline.Add(row);
+        }
+
+        private static string TaskOutcomeMark(TaskOutcome outcome) =>
+            outcome == TaskOutcome.GreatSuccess ? "★" :
+            outcome == TaskOutcome.Success ? "✓" : "!";
+
+        private static string TaskOutcomeIntent(TaskOutcome outcome) =>
+            outcome == TaskOutcome.GreatSuccess ? "great" :
+            outcome == TaskOutcome.Success ? "success" : "failure";
+
+        private static string TaskOutcomeLabel(TaskOutcome outcome) =>
+            outcome == TaskOutcome.GreatSuccess ? "대성공" :
+            outcome == TaskOutcome.Success ? "성공" : "실패";
+
+        private void ShowTaskOutcomePopup(WorkTask task, TaskRecord record)
+        {
+            if (task == null || record == null) return;
+            var overlay = Box("modal-overlay");
+            var dialog = Section(TaskOutcomeLabel(record.Outcome),
+                $"D{record.Day:00} · {record.Actor} · {task.Name}");
+            dialog.Add(Badge(TaskOutcomeLabel(record.Outcome),
+                record.Outcome == TaskOutcome.Failure ? "error" : "success"));
+            dialog.Add(Text($"산출 +{record.Output:0.#}인일", "summary-title"));
+            dialog.Add(Text(record.Parallel ? "병행 작업으로 수행" : "주 작업으로 수행", "body"));
+            dialog.Add(Text(string.IsNullOrEmpty(record.Text) ? "기록된 설명 없음" : record.Text, "caption"));
+            Button close = ActionButton("닫기", "secondary");
+            close.clicked += () => ClosePopup(overlay);
+            dialog.Add(close);
+            ShowFloatingPopup(overlay, dialog);
         }
 
         private VisualElement TimelineRow(int startDay, int timelineDays, bool workRow)
@@ -1027,27 +1073,6 @@ namespace ProjectW.MilestonePrototype
             detailGrid.Add(profile);
             card.Add(detailGrid);
 
-            var relationships = Section("승무원 관계", "호감도는 이 승무원이 상대를 보는 방향이며, 협업도는 두 사람의 공동 경험입니다.");
-            int relationshipCount = 0;
-            for (int otherIndex = 0; otherIndex < game.Crew.Count; otherIndex++)
-            {
-                if (otherIndex == crewIndex) continue;
-                CrewMember other = game.Crew[otherIndex];
-                CrewRelationship relationship = game.Relationship(crewIndex, otherIndex);
-                if (relationship == null) continue;
-                var row = Box("list-row");
-                row.Add(Text($"{other.Name} · {game.RelationshipSummary(crewIndex, otherIndex)}", "body"));
-                row.Add(Progress("호감도", game.Affinity(crewIndex, otherIndex)));
-                row.Add(Progress("협업도", game.Teamwork(crewIndex, otherIndex)));
-                row.Add(Text(string.IsNullOrEmpty(relationship.LastReason)
-                    ? "아직 함께한 관계 기록이 없습니다."
-                    : $"최근 D{relationship.LastChangedDay:00} · {relationship.LastReason}", "caption"));
-                relationships.Add(row);
-                relationshipCount++;
-            }
-            if (relationshipCount == 0) relationships.Add(Empty("표시할 동료 관계가 없습니다."));
-            card.Add(relationships);
-
             var competencies = Section("역량 상세", "등급과 수치를 함께 표시합니다.");
             var competencyGrid = Box("metric-grid");
             for (int index = 0; index < CrewMember.CompetencyCount; index++)
@@ -1079,10 +1104,13 @@ namespace ProjectW.MilestonePrototype
             rest.clicked += () => { game.Rest(crewIndex); SaveAndRefresh("crew"); };
             mode.SetEnabled(!crew.Departed);
             rest.SetEnabled(!crew.Departed);
+            Button relationships = ActionButton("관계 보기", "secondary");
+            relationships.clicked += () => ShowCrewRelationshipsPopup(crewIndex);
             Button history = ActionButton("업무기록 · 업적", "primary");
             history.clicked += () => ShowCrewHistory(crewIndex);
             actions.Add(mode);
             actions.Add(rest);
+            actions.Add(relationships);
             actions.Add(history);
             card.Add(actions);
             return card;
@@ -1376,6 +1404,40 @@ namespace ProjectW.MilestonePrototype
             if (added == 0) timeline.Add(Text("세부 이벤트가 아직 없습니다.", "muted"));
             card.Add(timeline);
             return card;
+        }
+
+        private void ShowCrewRelationshipsPopup(int crewIndex)
+        {
+            if (crewIndex < 0 || crewIndex >= game.Crew.Count) return;
+            CrewMember crew = game.Crew[crewIndex];
+            var overlay = Box("modal-overlay");
+            var dialog = Section(crew.Name + " · 승무원 관계",
+                "호감은 각자의 시선, 협업은 두 사람이 함께 쌓은 호흡입니다.");
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1f;
+            int relationshipCount = 0;
+            for (int otherIndex = 0; otherIndex < game.Crew.Count; otherIndex++)
+            {
+                if (otherIndex == crewIndex) continue;
+                CrewMember other = game.Crew[otherIndex];
+                CrewRelationship relationship = game.Relationship(crewIndex, otherIndex);
+                if (relationship == null) continue;
+                var row = Section(other.Name, game.RelationshipSummary(crewIndex, otherIndex));
+                row.Add(Progress(crew.Name + "의 호감", game.Affinity(crewIndex, otherIndex)));
+                row.Add(Progress(other.Name + "의 호감", game.Affinity(otherIndex, crewIndex)));
+                row.Add(Progress("협업", game.Teamwork(crewIndex, otherIndex)));
+                row.Add(Text(string.IsNullOrEmpty(relationship.LastReason)
+                    ? "아직 함께한 관계 기록이 없습니다."
+                    : $"최근 D{relationship.LastChangedDay:00} · {relationship.LastReason}", "caption"));
+                scroll.Add(row);
+                relationshipCount++;
+            }
+            if (relationshipCount == 0) scroll.Add(Empty("표시할 동료 관계가 없습니다."));
+            dialog.Add(scroll);
+            Button close = ActionButton("닫기", "secondary");
+            close.clicked += () => ClosePopup(overlay);
+            dialog.Add(close);
+            ShowFloatingPopup(overlay, dialog);
         }
 
         private void ShowCrewHistory(int crewIndex)
