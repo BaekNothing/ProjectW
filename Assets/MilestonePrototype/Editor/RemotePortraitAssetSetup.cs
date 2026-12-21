@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
@@ -20,6 +21,14 @@ namespace ProjectW.MilestonePrototype.Editor
             if (settings == null) throw new InvalidOperationException("Addressables settings are missing.");
             AddressableAssetGroup group = settings.FindGroup(GroupName);
             if (group == null) throw new InvalidOperationException($"Addressables group '{GroupName}' is missing.");
+
+            foreach (AddressableAssetEntry entry in
+                     new List<AddressableAssetEntry>(group.entries))
+            {
+                if (entry.address.StartsWith("portraits/crew/", StringComparison.Ordinal) &&
+                    !entry.address.StartsWith(AddressRoot, StringComparison.Ordinal))
+                    settings.RemoveAssetEntry(entry.guid, false);
+            }
 
             foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { AssetRoot }))
             {
