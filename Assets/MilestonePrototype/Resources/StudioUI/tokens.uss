@@ -16,7 +16,7 @@
     --error-soft: rgb(255, 230, 232);
     --timeline-grid: rgb(228, 232, 239);
     --focus-ring: rgb(18, 113, 255);
-    --boiling-line: rgba(75, 61, 54, 0.22);
+    --boiling-line: rgba(75, 61, 54, 0.52);
     color: var(--text-primary);
 }
 
@@ -38,7 +38,7 @@
     --error-soft: rgb(83, 38, 43);
     --timeline-grid: rgb(57, 64, 78);
     --focus-ring: rgb(130, 188, 255);
-    --boiling-line: rgba(224, 228, 236, 0.2);
+    --boiling-line: rgba(224, 228, 236, 0.42);
 }
 
 .eyebrow {

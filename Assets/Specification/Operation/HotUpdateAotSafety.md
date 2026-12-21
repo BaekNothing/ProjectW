@@ -577,3 +577,31 @@ single-line presentation so the effect does not reduce operational readability. 
 v24 StudioUI presentation must declare `minBaseVersion = 24`. Device compatibility requires an
 on-device landscape smoke test of navigation, Gantt scrolling, popup drag/resize/close, and both
 light and dark themes.
+
+## Base APK v25 AOT Baseline
+
+Base APK v25 replaces the v24 static secondary borders with genuine code-drawn boiling lines. The
+line geometry cycles through three deterministic irregular frames every 120 ms while attached to a
+panel. Reduced motion fixes every line to frame zero. The base rebuild is required because this is
+the first approved HotUpdate use of UI Toolkit custom vector drawing and element scheduling.
+
+It must bundle:
+
+- `BaseVersion = 25`;
+- the latest embedded HotUpdate DLL, gameplay data, UXML, USS, and portrait resources;
+- fixed-layer references to `VisualElement.generateVisualContent`, `MarkDirtyRepaint()`,
+  `VisualElement.schedule`, `IVisualElementScheduler.Execute(Action)`, and
+  `IVisualElementScheduledItem.Every(long)`;
+- fixed-layer references to `IResolvedStyle.color`, `MeshGenerationContext.painter2D`, and the
+  exact `Painter2D` members used by the renderer: `lineWidth`, `strokeColor`, `lineCap`, `lineJoin`,
+  `BeginPath()`, `MoveTo(Vector2)`, `LineTo(Vector2)`,
+  `QuadraticCurveTo(Vector2, Vector2)`, `ClosePath()`, and `Stroke()`;
+- regenerated Android AOT metadata and the complete v24 preservation surface.
+
+The custom renderer is limited to thin untextured strokes on the title panel, major shell dividers,
+section cards, the Gantt frame, and popup windows. It does not allocate textures, shaders, materials,
+render textures, or arbitrary mesh buffers, and it leaves compact rows, metric cards, controls, and
+timeline cells on the existing static presentation. A detached element's scheduler is lifecycle
+bound by UI Toolkit. Patches using the v25 renderer must declare `minBaseVersion = 25`. Device
+compatibility requires an on-device landscape smoke test of line animation, page replacement,
+notification rebuilding, popup drag/resize/close, light/dark themes, and reduced motion.

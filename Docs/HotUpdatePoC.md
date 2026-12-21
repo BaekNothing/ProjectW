@@ -37,20 +37,20 @@ native plugins, Android settings, Unity, or HybridCLR change.
 
 ### Current base APK
 
-- Base version: `24`
+- Base version: `25`
 - Artifact: `APK/ProjectW-HybridCLR.apk`
-- Size: `53,337,178` bytes
-- SHA-256: `79a183dd7e785f193e65b931f5601c89c85d1aa48e3a37b701a631d5c3a11393`
+- Size: `53,353,434` bytes (`50.88 MiB`)
+- SHA-256: `93a647c52cfe311729243014cc4684aec29a4638461461f1a5d1a36322237dc7`
 - Required for: the StudioUI UI Toolkit title and operations workspace, the reviewed interaction
   and motion system (including focus and reduced motion), the unified remote Addressables
   catalog/content pipeline, all fixed Bootstrap operations, centered floating popups with full-header
   drag feedback, fixed close actions, border/corner resizing, retained manual Gantt scroll position,
   layered remote crew portraits using `StyleBackground(Texture2D)`, and deterministic runtime tint
   for neutral-white rear/front hair layers using `IStyle.unityBackgroundImageTintColor`, plus the
-  restrained double-line treatment on major workspace boundaries, the Gantt frame, and popups.
+  code-drawn three-frame boiling-line treatment on major workspace boundaries and section panels.
 
-Patches using the embedded boiling-line StudioUI resources require base APK v24. Install this APK
-once before consuming v24 patches.
+Patches using the animated boiling-line StudioUI renderer require base APK v25. Install this APK
+once before consuming v25 patches.
 
 ## Routine code patch workflow
 

@@ -2321,7 +2321,29 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void BaseVersionMatchesCurrentAotBaseline()
         {
-            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(24));
+            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(25));
+        }
+
+        [Test]
+        public void BoilingLineFramesCycleAcrossThreeStableShapes()
+        {
+            Assert.That(BoilingLineGeometry.NextFrame(0), Is.EqualTo(1));
+            Assert.That(BoilingLineGeometry.NextFrame(1), Is.EqualTo(2));
+            Assert.That(BoilingLineGeometry.NextFrame(2), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void BoilingLineOffsetsAreDeterministicBoundedAndFrameVariant()
+        {
+            const float amplitude = 1.2f;
+            float first = BoilingLineGeometry.Offset(17, 0, 4, amplitude);
+            float repeated = BoilingLineGeometry.Offset(17, 0, 4, amplitude);
+            float nextFrame = BoilingLineGeometry.Offset(17, 1, 4, amplitude);
+
+            Assert.That(repeated, Is.EqualTo(first));
+            Assert.That(Math.Abs(first), Is.LessThanOrEqualTo(amplitude));
+            Assert.That(Math.Abs(nextFrame), Is.LessThanOrEqualTo(amplitude));
+            Assert.That(nextFrame, Is.Not.EqualTo(first));
         }
 
         [Test]

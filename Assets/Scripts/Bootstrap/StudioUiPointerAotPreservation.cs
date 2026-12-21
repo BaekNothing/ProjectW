@@ -20,7 +20,12 @@ namespace ProjectW.Bootstrap
             element.pickingMode = PickingMode.Position;
             _ = element.resolvedStyle.width;
             _ = element.resolvedStyle.height;
+            _ = element.resolvedStyle.color;
             _ = element.WorldToLocal(Vector2.zero);
+            element.generateVisualContent += OnGenerateVisualContent;
+            element.MarkDirtyRepaint();
+            IVisualElementScheduledItem scheduled = element.schedule.Execute(OnScheduled);
+            scheduled.Every(120);
             element.style.backgroundImage = new StyleBackground(Texture2D.whiteTexture);
             element.style.unityBackgroundImageTintColor = new StyleColor(
                 new Color(1f, 1f, 1f, 1f));
@@ -47,6 +52,25 @@ namespace ProjectW.Bootstrap
         {
             _ = pointerEvent.position;
             _ = pointerEvent.pointerId;
+        }
+
+        private static void OnGenerateVisualContent(MeshGenerationContext context)
+        {
+            Painter2D painter = context.painter2D;
+            painter.lineWidth = 1f;
+            painter.strokeColor = Color.white;
+            painter.lineCap = LineCap.Round;
+            painter.lineJoin = LineJoin.Round;
+            painter.BeginPath();
+            painter.MoveTo(Vector2.zero);
+            painter.LineTo(Vector2.one);
+            painter.QuadraticCurveTo(Vector2.one, Vector2.zero);
+            painter.ClosePath();
+            painter.Stroke();
+        }
+
+        private static void OnScheduled()
+        {
         }
     }
 }

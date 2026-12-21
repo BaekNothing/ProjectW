@@ -1208,13 +1208,13 @@ Base APK v6 uses the project's active Input System package rather than the disab
 - Base APK v6 preserves the required `Unity.InputSystem` types and embeds the same behavior for
   offline fallback.
 
-### Current Base APK v24 Activation
+### Current Base APK v25 Activation
 
-- The currently supported installed baseline is base APK v24. Base APK v19 added the reviewed
+- The currently supported installed baseline is base APK v25. Base APK v19 added the reviewed
   pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups;
   v20 adds the exact `ScrollView.scrollOffset` getter and setter used by retained Gantt browsing;
   v21 embeds the centered popup, header feedback, fixed footer, corner resize, and interview wrapping styles.
-- Current development patches declare `minBaseVersion = 24`. Earlier base compatibility notes in
+- Current development patches declare `minBaseVersion = 25`. Earlier base compatibility notes in
   this document are historical constraints, not supported alternatives for the active dev channel.
 - The exact approved AOT and Contracts surface remains authoritative in
   `Assets/Specification/Operation/HotUpdateAotSafety.md`; this section does not authorize additional
@@ -1232,6 +1232,12 @@ Base APK v6 uses the project's active Input System package rather than the disab
   Gantt frame, and popup windows. It uses ordinary decoration `VisualElement` nodes with ignored
   picking and does not alter the compact rows, timeline grid, focus states, or popup interaction
   geometry. It must be installed before consuming v24 presentation patches.
+- Base APK v25 replaces those static secondary lines with code-drawn boiling strokes. Each line has
+  three deterministic irregular shapes and advances at a 120 ms cadence only while its element is
+  attached. `모션 줄이기` fixes the line at its first shape. The renderer is used on major shell
+  dividers, section cards, the Gantt frame, and popup windows; compact rows, metric cards, controls,
+  and timeline cells retain static borders for readability. It must be installed before consuming
+  v25 presentation patches.
 - Saturday and Sunday columns use a distinct background treatment and weekday labels so the
   non-working weekend cadence remains identifiable across the full planning horizon.
 - An unassigned Task row shows its next automatic-assignment candidate when one can currently be

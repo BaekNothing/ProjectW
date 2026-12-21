@@ -52,8 +52,14 @@
     <type fullname="UnityEngine.UIElements.IEventHandler" preserve="all" />
     <type fullname="UnityEngine.UIElements.IResolvedStyle" preserve="all" />
     <type fullname="UnityEngine.UIElements.IStyle" preserve="all" />
+    <type fullname="UnityEngine.UIElements.IVisualElementScheduledItem" preserve="all" />
+    <type fullname="UnityEngine.UIElements.IVisualElementScheduler" preserve="all" />
     <type fullname="UnityEngine.UIElements.Label" preserve="all" />
     <type fullname="UnityEngine.UIElements.Length" preserve="all" />
+    <type fullname="UnityEngine.UIElements.LineCap" preserve="all" />
+    <type fullname="UnityEngine.UIElements.LineJoin" preserve="all" />
+    <type fullname="UnityEngine.UIElements.MeshGenerationContext" preserve="all" />
+    <type fullname="UnityEngine.UIElements.Painter2D" preserve="all" />
     <type fullname="UnityEngine.UIElements.PanelSettings" preserve="all" />
     <type fullname="UnityEngine.UIElements.PickingMode" preserve="all" />
     <type fullname="UnityEngine.UIElements.PointerCaptureHelper" preserve="all" />
@@ -80,6 +86,7 @@
   </assembly>
   <assembly fullname="mscorlib">
     <type fullname="System.Action" preserve="all" />
+    <type fullname="System.Action`1" preserve="all" />
     <type fullname="System.ArgumentNullException" preserve="all" />
     <type fullname="System.ArgumentOutOfRangeException" preserve="all" />
     <type fullname="System.Array" preserve="all" />
@@ -92,6 +99,7 @@
     <type fullname="System.Collections.Generic.List`1" preserve="all" />
     <type fullname="System.Collections.Generic.List`1/Enumerator" preserve="all" />
     <type fullname="System.Collections.IEnumerator" preserve="all" />
+    <type fullname="System.Delegate" preserve="all" />
     <type fullname="System.Diagnostics.DebuggableAttribute" preserve="all" />
     <type fullname="System.Diagnostics.DebuggableAttribute/DebuggingModes" preserve="all" />
     <type fullname="System.Diagnostics.DebuggerBrowsableAttribute" preserve="all" />

@@ -206,6 +206,14 @@ namespace ProjectW.MilestonePrototype
             Require<Button>("theme-button").clicked += ToggleTheme;
             nextDayButton.clicked += HandleNextDayButton;
             AddPlanNavigation();
+            AddBoilingLine(root.Q<VisualElement>(className: "title-card"),
+                BoilingLineMode.Frame, "boiling-line-title", 1.15f, 1.35f);
+            AddBoilingLine(root.Q<VisualElement>(className: "topbar"),
+                BoilingLineMode.Horizontal, "boiling-line-topbar", 0.85f, 1.3f);
+            AddBoilingLine(Require<Button>("nav-mail").parent,
+                BoilingLineMode.Vertical, "boiling-line-sidebar", 0.85f, 1.3f);
+            AddBoilingLine(nextDayButton.parent,
+                BoilingLineMode.Horizontal, "boiling-line-command", 0.85f, 1.3f);
             skipEventButton.clicked += () =>
             {
                 skipToNextEvent = !skipToNextEvent;
@@ -296,7 +304,6 @@ namespace ProjectW.MilestonePrototype
             Label label = sidebar.Q<Label>(className: "sidebar-label");
             VisualElement spacer = sidebar.Q<VisualElement>(className: "sidebar-spacer");
             VisualElement note = sidebar.Q<VisualElement>(className: "sidebar-note");
-            VisualElement boilingEdge = sidebar.Q<VisualElement>(className: "boiling-edge-sidebar");
             planNavigationButton = new Button { text = "계획" };
             planNavigationButton.AddToClassList("nav-button");
             historyNavigationButton = new Button { text = "작업 기록" };
@@ -305,7 +312,6 @@ namespace ProjectW.MilestonePrototype
             proposalNavigationButton.AddToClassList("nav-button");
 
             sidebar.Clear();
-            if (boilingEdge != null) sidebar.Add(boilingEdge);
             if (label != null) sidebar.Add(label);
             sidebar.Add(overview);
             sidebar.Add(schedule);
@@ -334,6 +340,8 @@ namespace ProjectW.MilestonePrototype
             desktopScreen.Add(notificationToastHost);
 
             notificationPanel = Box("section-card");
+            AddBoilingLine(notificationPanel, BoilingLineMode.Frame,
+                "boiling-line-frame", 0.95f, 1.25f);
             notificationPanel.AddToClassList("notification-panel");
             notificationPanel.style.position = Position.Absolute;
             notificationPanel.style.right = 18f;
@@ -373,6 +381,8 @@ namespace ProjectW.MilestonePrototype
         private void RebuildNotificationHistory()
         {
             notificationPanel.Clear();
+            AddBoilingLine(notificationPanel, BoilingLineMode.Frame,
+                "boiling-line-frame", 0.95f, 1.25f);
             var header = Box("page-toolbar");
             header.Add(Text($"알림 이력 · {notifications.Count}", "section-title"));
             Button clear = ActionButton("모두 지우기", "secondary");
@@ -707,7 +717,8 @@ namespace ProjectW.MilestonePrototype
             body.Add(labels);
             body.Add(timelineScroll);
             gantt.Add(body);
-            AddBoilingOutline(gantt, "boiling-outline-gantt");
+            AddBoilingLine(gantt, BoilingLineMode.Frame,
+                "boiling-line-frame", 1.1f, 1.35f);
             pageContent.Add(gantt);
 
             ganttHeaderScroll = headerScroll;
@@ -2547,6 +2558,7 @@ namespace ProjectW.MilestonePrototype
         private void ApplyMotionPreference()
         {
             if (appRoot == null) return;
+            BoilingLineElement.SetReducedMotion(reduceMotion);
             appRoot.EnableInClassList("reduce-motion", reduceMotion);
             if (!reduceMotion) return;
             ReleaseEntranceClasses();
@@ -2850,7 +2862,6 @@ namespace ProjectW.MilestonePrototype
             AddResizeBorder("is-right", false, true, false);
             AddResizeBorder("is-bottom", false, false, true);
             AddResizeBorder("is-corner", false, true, true);
-            AddBoilingOutline(dialog, "boiling-outline-popup");
             overlay.Add(dialog);
             modalHost.Add(overlay);
             QueueEntrance(modalHost, "motion-modal-enter");
@@ -2884,12 +2895,14 @@ namespace ProjectW.MilestonePrototype
             return element;
         }
 
-        private static void AddBoilingOutline(VisualElement element, string variantClass)
+        private static void AddBoilingLine(VisualElement element, BoilingLineMode mode,
+            string variantClass, float amplitude, float strokeWidth)
         {
-            VisualElement outline = Box("boiling-outline");
-            outline.AddToClassList(variantClass);
-            outline.pickingMode = PickingMode.Ignore;
-            element.Add(outline);
+            if (element == null) return;
+            var line = new BoilingLineElement(mode, amplitude, strokeWidth);
+            line.AddToClassList("boiling-line");
+            line.AddToClassList(variantClass);
+            element.Add(line);
         }
 
         private static Label Text(string value, string className)
@@ -2902,6 +2915,8 @@ namespace ProjectW.MilestonePrototype
         private static VisualElement Section(string title, string subtitle)
         {
             var section = Box("section-card");
+            AddBoilingLine(section, BoilingLineMode.Frame,
+                "boiling-line-frame", 0.95f, 1.25f);
             section.Add(Text(title, "section-title"));
             if (!string.IsNullOrEmpty(subtitle)) section.Add(Text(subtitle, "muted"));
             return section;
