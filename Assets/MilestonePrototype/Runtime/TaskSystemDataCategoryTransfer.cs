@@ -22,6 +22,7 @@ namespace ProjectW.MilestonePrototype
             {
                 case Characters:
                     transfer.Crew = source.Crew;
+                    transfer.PersonalityDefinitions = source.PersonalityDefinitions;
                     transfer.PerkDefinitions = source.PerkDefinitions;
                     break;
                 case Balance: transfer.Balance = source.Balance; break;
@@ -53,6 +54,9 @@ namespace ProjectW.MilestonePrototype
                     case Characters:
                         if (transfer.Crew == null) throw new InvalidOperationException("Characters JSON requires Crew.");
                         candidate.Crew = transfer.Crew;
+                        if (transfer.PersonalityDefinitions == null)
+                            throw new InvalidOperationException("Characters JSON requires PersonalityDefinitions.");
+                        candidate.PersonalityDefinitions = transfer.PersonalityDefinitions;
                         if (transfer.PerkDefinitions == null)
                             throw new InvalidOperationException("Characters JSON requires PerkDefinitions.");
                         candidate.PerkDefinitions = transfer.PerkDefinitions;

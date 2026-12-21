@@ -32,6 +32,7 @@ namespace ProjectW.MilestonePrototype
         private readonly CriticalEventDefinition[] criticalEvents;
         private readonly PerkDefinition[] perkDefinitions;
         private readonly StakeholderRequestDefinition[] stakeholderRequestDefinitions;
+        private readonly PersonalitySocialDefinition[] personalityDefinitions;
         private readonly MailEvent[] baseMail;
         private readonly string[] recruitmentFamilyNames;
         private readonly string[] recruitmentGivenNames;
@@ -62,6 +63,7 @@ namespace ProjectW.MilestonePrototype
         public bool IsLost => Resources <= 0;
         public List<WorkTask> Tasks { get; } = new List<WorkTask>();
         public List<CrewMember> Crew { get; } = new List<CrewMember>();
+        public CrewRelationship[] CrewRelationships { get; private set; } = new CrewRelationship[0];
         public List<WorkGroup> Groups { get; } = new List<WorkGroup>();
         public List<MailEvent> Mail { get; } = new List<MailEvent>();
         private readonly List<MailEvent> pendingWeeklyFieldItems = new List<MailEvent>();
@@ -126,6 +128,19 @@ namespace ProjectW.MilestonePrototype
         public bool MustResolveCriticalChoice =>
             HasPendingCriticalChoice && Day >= CriticalResponseDeadlineDay;
         public bool CanForceCriticalEvent => !IsLost && !HasActiveCriticalEvent && criticalEvents.Length > 0;
+
+        private sealed class DailyCrewTaskResult
+        {
+            public string GroupId;
+            public int CrewIndex;
+            public bool Paused;
+            public PersonnelRequestKind AbsenceKind;
+            public bool Injury;
+            public bool MedicalLeave;
+            public int FatigueAtStart;
+            public float Progress;
+            public TaskOutcome Outcome;
+        }
 
         public bool IsWorkVisible(WorkGroup group) => group != null &&
             !group.AwaitingAcceptance && (group.RevealDay <= 0 || Day >= group.RevealDay) &&
@@ -459,7 +474,8 @@ namespace ProjectW.MilestonePrototype
                         continue;
                     CrewMember member = Crew[crewIndex];
                     float score = AssignmentEfficiencyMultiplier(task.Id, crewIndex) * 100f -
-                                  plannedCounts[crewIndex] * 20f - member.Fatigue * .25f;
+                                  plannedCounts[crewIndex] * 20f - member.Fatigue * .25f +
+                                  RelationshipStaffingPreference(task, crewIndex);
                     if (score <= bestScore) continue;
                     bestScore = score;
                     bestWorker = crewIndex;
@@ -735,6 +751,8 @@ namespace ProjectW.MilestonePrototype
             perkDefinitions = data.PerkDefinitions ?? new PerkDefinition[0];
             stakeholderRequestDefinitions = data.StakeholderRequests ??
                 new StakeholderRequestDefinition[0];
+            personalityDefinitions = data.PersonalityDefinitions ??
+                new PersonalitySocialDefinition[0];
             baseMail = data.Mail ?? new MailEvent[0];
             recruitmentFamilyNames = data.RecruitmentFamilyNames;
             recruitmentGivenNames = data.RecruitmentGivenNames;
@@ -770,6 +788,8 @@ namespace ProjectW.MilestonePrototype
             Tasks.AddRange(data.Tasks);
             EnsurePlanningPipeline();
             for (int i = 0; i < data.Crew.Length; i++) Crew.Add(CloneCrewDefinition(data.Crew[i]));
+            NormalizeCrewIds();
+            EnsureCrewRelationships();
             StaffingPlan = CreateDefaultStaffingPlan();
             Mail.AddRange(baseMail);
             ExtractWeeklyFieldItemsFromMail();
@@ -942,6 +962,7 @@ namespace ProjectW.MilestonePrototype
         {
             return new CrewMember
             {
+                Id = source.Id,
                 Name = source.Name,
                 PortraitLabel = source.PortraitLabel,
                 PortraitAddress = source.PortraitAddress,
@@ -966,6 +987,7 @@ namespace ProjectW.MilestonePrototype
                 RestScheduled = source.RestScheduled,
                 Departed = source.Departed,
                 PersonalLeaveDays = source.PersonalLeaveDays,
+                ActiveAbsenceKind = source.ActiveAbsenceKind,
                 PlannedLeaveStartDay = source.PlannedLeaveStartDay,
                 SalaryAdjustment = source.SalaryAdjustment,
                 LastPersonnelEventDay = source.LastPersonnelEventDay,
@@ -976,6 +998,87 @@ namespace ProjectW.MilestonePrototype
                 EmploymentEndDay = source.EmploymentEndDay
             };
         }
+
+        private void NormalizeCrewIds()
+        {
+            for (int index = 0; index < Crew.Count; index++)
+            {
+                CrewMember member = Crew[index];
+                if (!string.IsNullOrEmpty(member.Id)) continue;
+                member.Id = index < baseCrew.Length && !string.IsNullOrEmpty(baseCrew[index].Id)
+                    ? baseCrew[index].Id
+                    : "crew-runtime-" + (index + 1);
+            }
+        }
+
+        private void EnsureCrewRelationships()
+        {
+            NormalizeCrewIds();
+            for (int first = 0; first < Crew.Count; first++)
+                for (int second = first + 1; second < Crew.Count; second++)
+                    RelationshipBetween(Crew[first].Id, Crew[second].Id, true);
+        }
+
+        private CrewRelationship RelationshipBetween(string firstId, string secondId, bool create)
+        {
+            if (string.IsNullOrEmpty(firstId) || string.IsNullOrEmpty(secondId) || firstId == secondId)
+                return null;
+            string crewA = string.CompareOrdinal(firstId, secondId) < 0 ? firstId : secondId;
+            string crewB = crewA == firstId ? secondId : firstId;
+            foreach (CrewRelationship relationship in CrewRelationships)
+                if (relationship != null && relationship.CrewAId == crewA && relationship.CrewBId == crewB)
+                    return relationship;
+            if (!create) return null;
+            var created = new CrewRelationship
+            {
+                CrewAId = crewA,
+                CrewBId = crewB,
+                AffinityAToB = ClampGauge(balance.RelationshipInitialAffinity),
+                AffinityBToA = ClampGauge(balance.RelationshipInitialAffinity),
+                Teamwork = ClampGauge(balance.RelationshipInitialTeamwork)
+            };
+            var expanded = new CrewRelationship[CrewRelationships.Length + 1];
+            for (int index = 0; index < CrewRelationships.Length; index++)
+                expanded[index] = CrewRelationships[index];
+            expanded[expanded.Length - 1] = created;
+            CrewRelationships = expanded;
+            return created;
+        }
+
+        public CrewRelationship Relationship(int firstCrewIndex, int secondCrewIndex)
+        {
+            if (firstCrewIndex < 0 || firstCrewIndex >= Crew.Count ||
+                secondCrewIndex < 0 || secondCrewIndex >= Crew.Count ||
+                firstCrewIndex == secondCrewIndex) return null;
+            return RelationshipBetween(Crew[firstCrewIndex].Id, Crew[secondCrewIndex].Id, true);
+        }
+
+        public int Affinity(int sourceCrewIndex, int targetCrewIndex)
+        {
+            CrewRelationship relationship = Relationship(sourceCrewIndex, targetCrewIndex);
+            if (relationship == null) return balance.RelationshipInitialAffinity;
+            return relationship.CrewAId == Crew[sourceCrewIndex].Id
+                ? relationship.AffinityAToB : relationship.AffinityBToA;
+        }
+
+        public int Teamwork(int firstCrewIndex, int secondCrewIndex)
+        {
+            CrewRelationship relationship = Relationship(firstCrewIndex, secondCrewIndex);
+            return relationship == null ? balance.RelationshipInitialTeamwork : relationship.Teamwork;
+        }
+
+        public string RelationshipSummary(int sourceCrewIndex, int targetCrewIndex)
+        {
+            int affinity = Affinity(sourceCrewIndex, targetCrewIndex);
+            int teamwork = Teamwork(sourceCrewIndex, targetCrewIndex);
+            string affinityText = affinity >= 80 ? "매우 좋아함" : affinity >= 60 ? "호의적" :
+                affinity >= 40 ? "중립" : affinity >= 20 ? "불편함" : "강한 반감";
+            string teamworkText = teamwork >= 80 ? "완벽한 호흡" : teamwork >= 60 ? "잘 맞음" :
+                teamwork >= 40 ? "익숙해지는 중" : teamwork >= 20 ? "아직 서툼" : "자주 엇갈림";
+            return affinityText + " · " + teamworkText;
+        }
+
+        private static int ClampGauge(int value) => Math.Max(0, Math.Min(100, value));
 
         private void AddStakeholderState(StakeholderRequestState state)
         {
@@ -1776,6 +1879,7 @@ namespace ProjectW.MilestonePrototype
                     Resources = Math.Max(0, Resources - balance.UnscheduledCheckupResourceCost);
                     member.PersonalLeaveDays = Math.Max(member.PersonalLeaveDays,
                         balance.PersonnelSickLeaveDays);
+                    member.ActiveAbsenceKind = PersonnelRequestKind.Illness;
                     member.Fatigue = Math.Max(0, member.Fatigue - 10);
                     member.Trust += 12;
                     member.Dissatisfaction -= 10;
@@ -2684,11 +2788,19 @@ namespace ProjectW.MilestonePrototype
             ApplyAutomaticParallelSupport(report);
             var pausedCrew = new bool[Crew.Count];
             var pausedConditions = new string[Crew.Count];
+            var pausedInjury = new bool[Crew.Count];
+            var pausedAbsenceKinds = new PersonnelRequestKind[Crew.Count];
+            var pausedMedicalLeave = new bool[Crew.Count];
+            var startingFatigue = new int[Crew.Count];
             for (int crewIndex = 0; crewIndex < Crew.Count; crewIndex++)
             {
                 CrewMember member = Crew[crewIndex];
                 bool allOutAssignment = HasAllOutAssignment(crewIndex);
                 bool medicalLeave = member.MedicalLeaveDay == Day;
+                pausedInjury[crewIndex] = member.InjuryDays > 0;
+                pausedAbsenceKinds[crewIndex] = member.ActiveAbsenceKind;
+                pausedMedicalLeave[crewIndex] = medicalLeave;
+                startingFatigue[crewIndex] = member.Fatigue;
                 pausedCrew[crewIndex] = weekendRest && !allOutAssignment ||
                                         medicalLeave && !allOutAssignment ||
                                         member.InjuryDays > 0 || member.PersonalLeaveDays > 0 ||
@@ -2703,6 +2815,8 @@ namespace ProjectW.MilestonePrototype
                     member.Fatigue = Math.Max(0, member.Fatigue - balance.RestRecovery);
                     member.Mental = Math.Min(100, member.Mental + balance.WeekendMentalRecovery);
                     report.Lines.Add($"{member.Name}: 승인된 휴가·병가 · 남은 {member.PersonalLeaveDays}일");
+                    if (member.PersonalLeaveDays <= 0)
+                        member.ActiveAbsenceKind = PersonnelRequestKind.None;
                     continue;
                 }
                 if (weekendRest && !allOutAssignment)
@@ -2729,15 +2843,34 @@ namespace ProjectW.MilestonePrototype
                 report.Lines.Add($"{member.Name}: 휴식으로 피로 {restRecovery} 회복");
             }
 
+            var dailyTaskResults = new DailyCrewTaskResult[Tasks.Count];
+            int dailyTaskResultCount = 0;
             foreach (WorkTask task in Tasks.Where(candidate =>
                          candidate.AssignedCharacter >= 0 &&
                          candidate.State != TaskState.Complete &&
                          candidate.State != TaskState.Failed)
                          .OrderBy(candidate => candidate.IsParallelAssignment).ToList())
-                ProcessTask(task, report, pausedCrew[task.AssignedCharacter],
-                    pausedConditions[task.AssignedCharacter],
-                    !HasAllOutAssignment(task.AssignedCharacter) &&
-                    (regularFridayCheckup || Crew[task.AssignedCharacter].MedicalHalfDay == Day) ? .5f : 1f);
+            {
+                int worker = task.AssignedCharacter;
+                CrewMember member = Crew[worker];
+                var dailyResult = new DailyCrewTaskResult
+                {
+                    GroupId = task.GroupId,
+                    CrewIndex = worker,
+                    Paused = pausedCrew[worker],
+                    AbsenceKind = pausedAbsenceKinds[worker],
+                    Injury = pausedInjury[worker],
+                    MedicalLeave = pausedMedicalLeave[worker],
+                    FatigueAtStart = startingFatigue[worker]
+                };
+                ProcessTask(task, report, pausedCrew[worker], pausedConditions[worker],
+                    !HasAllOutAssignment(worker) &&
+                    (regularFridayCheckup || member.MedicalHalfDay == Day) ? .5f : 1f);
+                dailyResult.Progress = task.LastOutput;
+                dailyResult.Outcome = task.LastOutcome;
+                dailyTaskResults[dailyTaskResultCount++] = dailyResult;
+            }
+            ResolveDailyCrewRelationships(dailyTaskResults, dailyTaskResultCount, report, weekendRest);
 
             ApplyPayroll(report);
             Day++;
@@ -2768,6 +2901,7 @@ namespace ProjectW.MilestonePrototype
                     member.PlannedLeaveStartDay > Day) continue;
                 member.PersonalLeaveDays = Math.Max(member.PersonalLeaveDays,
                     balance.PersonnelVacationDays);
+                member.ActiveAbsenceKind = PersonnelRequestKind.Vacation;
                 member.PlannedLeaveStartDay = 0;
                 member.History.Add($"DAY {Day}: 승인된 휴가 시작");
                 report.Lines.Add($"{member.Name}: 승인된 휴가 시작 · {member.PersonalLeaveDays}일");
@@ -2796,6 +2930,7 @@ namespace ProjectW.MilestonePrototype
                 member.Name = string.IsNullOrEmpty(request.CandidateName)
                     ? CreateRecruitmentCandidateName()
                     : request.CandidateName;
+                member.Id = "crew-hire-" + request.Id;
                 request.CandidateName = member.Name;
                 member.Memo = string.IsNullOrEmpty(request.ReplacementCrewName)
                     ? "추가 인력 채용으로 합류한 승무원"
@@ -2824,6 +2959,7 @@ namespace ProjectW.MilestonePrototype
                 member.MedicalFileMental = 0;
                 member.MedicalFileTrust = 0;
                 member.PersonalLeaveDays = 0;
+                member.ActiveAbsenceKind = PersonnelRequestKind.None;
                 member.PlannedLeaveStartDay = 0;
                 member.SalaryAdjustment = 0;
                 member.LastPersonnelEventDay = Day;
@@ -2835,6 +2971,7 @@ namespace ProjectW.MilestonePrototype
                                    RecruitmentQualityLabel(quality));
                 int crewIndex = Crew.Count;
                 Crew.Add(member);
+                EnsureCrewRelationships();
                 ExtendStaffingPlanForNewCrew(crewIndex);
                 request.Completed = true;
                 request.HiredCrewIndex = crewIndex;
@@ -3449,7 +3586,8 @@ namespace ProjectW.MilestonePrototype
                 highChance * balance.HighOutputMultiplier / 100f;
             float dailyOutput = Crew[crewIndex].DailyOutput > 0f ? Crew[crewIndex].DailyOutput : 1f;
             float output = dailyOutput * balance.PrimaryProgressDays *
-                           AssignmentEfficiencyMultiplier(Crew[crewIndex], task) * expectedMultiplier;
+                           AssignmentEfficiencyMultiplier(Crew[crewIndex], task) *
+                           RelationshipEfficiencyMultiplier(task, crewIndex) * expectedMultiplier;
             return output > .001f ? output : .001f;
         }
 
@@ -3467,6 +3605,57 @@ namespace ProjectW.MilestonePrototype
             return task == null || crewIndex < 0 || crewIndex >= Crew.Count
                 ? 0
                 : AssignmentDissatisfactionGain(Crew[crewIndex], task, parallel);
+        }
+
+        public float RelationshipEfficiencyMultiplier(string taskId, int crewIndex)
+        {
+            WorkTask task = Tasks.FirstOrDefault(candidate => candidate.Id == taskId);
+            return task == null ? 1f : RelationshipEfficiencyMultiplier(task, crewIndex);
+        }
+
+        private float RelationshipEfficiencyMultiplier(WorkTask task, int crewIndex)
+        {
+            if (task == null || crewIndex < 0 || crewIndex >= Crew.Count) return 1f;
+            int teamworkTotal = 0;
+            int collaboratorCount = 0;
+            for (int other = 0; other < Crew.Count; other++)
+            {
+                if (other == crewIndex || Crew[other].Departed ||
+                    !IsCrewCollaboratingOnGroup(task.GroupId, other, task.Id)) continue;
+                teamworkTotal += Teamwork(crewIndex, other);
+                collaboratorCount++;
+            }
+            if (collaboratorCount == 0) return 1f;
+            float teamwork = teamworkTotal / (float)collaboratorCount;
+            if (teamwork <= 50f)
+                return 1f - (1f - balance.RelationshipMinimumEfficiency) * (50f - teamwork) / 50f;
+            return 1f + (balance.RelationshipMaximumEfficiency - 1f) * (teamwork - 50f) / 50f;
+        }
+
+        private bool IsCrewCollaboratingOnGroup(string groupId, int crewIndex, string exceptTaskId)
+        {
+            if (string.IsNullOrEmpty(groupId)) return false;
+            foreach (WorkTask candidate in Tasks)
+                if (candidate != null && candidate.Id != exceptTaskId && candidate.GroupId == groupId &&
+                    candidate.State != TaskState.Complete && candidate.State != TaskState.Failed &&
+                    (candidate.AssignedCharacter == crewIndex || candidate.PlannedCharacter == crewIndex))
+                    return true;
+            return false;
+        }
+
+        private float RelationshipStaffingPreference(WorkTask task, int crewIndex)
+        {
+            if (task == null || crewIndex < 0 || crewIndex >= Crew.Count) return 0f;
+            float total = 0f;
+            int count = 0;
+            for (int other = 0; other < Crew.Count; other++)
+            {
+                if (other == crewIndex || !IsCrewCollaboratingOnGroup(task.GroupId, other, task.Id)) continue;
+                total += (Affinity(crewIndex, other) - 50f) / 50f * .6f +
+                         (Teamwork(crewIndex, other) - 50f) / 50f * .4f;
+                count++;
+            }
+            return count == 0 ? 0f : total / count * balance.RelationshipStaffingScoreWeight;
         }
 
         private float AssignmentEfficiencyMultiplier(CrewMember member, WorkTask task)
@@ -3868,7 +4057,8 @@ namespace ProjectW.MilestonePrototype
             StaffingPlan = StaffingPlan,
             StakeholderRequests = StakeholderRequests,
             NextPersonnelChallengeDay = nextPersonnelChallengeDay,
-            Recruitments = Recruitments
+            Recruitments = Recruitments,
+            CrewRelationships = CrewRelationships
         };
 
         public bool Restore(CampaignSnapshot snapshot)
@@ -3887,6 +4077,9 @@ namespace ProjectW.MilestonePrototype
             Crew.AddRange(restoredCrew);
             for (int i = restoredCrewCount; i < baseCrew.Length; i++)
                 Crew.Add(CloneCrewDefinition(baseCrew[i]));
+            NormalizeCrewIds();
+            CrewRelationships = snapshot.CrewRelationships ?? new CrewRelationship[0];
+            EnsureCrewRelationships();
             StaffingPlan = NormalizeStaffingPlan(snapshot.StaffingPlan);
             Recruitments = snapshot.Recruitments ?? new RecruitmentRequest[0];
             MigrateLegacyRecruitments();
@@ -3971,6 +4164,200 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
+        private void ResolveDailyCrewRelationships(
+            DailyCrewTaskResult[] results, int resultCount, DayReport report, bool weekendRest)
+        {
+            if (weekendRest || results == null || resultCount < 2) return;
+            for (int firstCrew = 0; firstCrew < Crew.Count; firstCrew++)
+            {
+                for (int secondCrew = firstCrew + 1; secondCrew < Crew.Count; secondCrew++)
+                {
+                    if (Crew[firstCrew].Departed || Crew[secondCrew].Departed) continue;
+                    if (!ShareDailyGroup(results, resultCount, firstCrew, secondCrew)) continue;
+                    DailyCrewTaskResult first = BestSharedDailyResult(
+                        results, resultCount, firstCrew, secondCrew);
+                    DailyCrewTaskResult second = BestSharedDailyResult(
+                        results, resultCount, secondCrew, firstCrew);
+                    if (first == null || second == null) continue;
+                    bool firstAbsent = IsRelationshipAbsence(first);
+                    bool secondAbsent = IsRelationshipAbsence(second);
+                    bool firstWorked = !first.Paused && first.Progress > 0f;
+                    bool secondWorked = !second.Paused && second.Progress > 0f;
+                    if (firstAbsent && secondWorked)
+                    {
+                        int loss = AbsenceAffinityLoss(secondCrew);
+                        ApplyRelationshipChange(firstCrew, secondCrew, 1, -loss,
+                            -balance.RelationshipAbsenceTeamworkLoss,
+                            AbsenceReason(first) + " 공백을 " + Crew[secondCrew].Name + "이 부담", report);
+                        continue;
+                    }
+                    if (secondAbsent && firstWorked)
+                    {
+                        int loss = AbsenceAffinityLoss(firstCrew);
+                        ApplyRelationshipChange(firstCrew, secondCrew, -loss, 1,
+                            -balance.RelationshipAbsenceTeamworkLoss,
+                            AbsenceReason(second) + " 공백을 " + Crew[firstCrew].Name + "이 부담", report);
+                        continue;
+                    }
+                    if (!firstWorked || !secondWorked) continue;
+
+                    bool firstFailed = first.Outcome == TaskOutcome.Failure;
+                    bool secondFailed = second.Outcome == TaskOutcome.Failure;
+                    if (firstFailed || secondFailed)
+                    {
+                        int firstToSecond = secondFailed && second.FatigueAtStart < 55
+                            ? -balance.RelationshipHealthyFailureAffinityLoss : 0;
+                        int secondToFirst = firstFailed && first.FatigueAtStart < 55
+                            ? -balance.RelationshipHealthyFailureAffinityLoss : 0;
+                        ApplyRelationshipChange(firstCrew, secondCrew, firstToSecond, secondToFirst, -1,
+                            "공동 작업의 실패와 지연", report);
+                        continue;
+                    }
+
+                    int teamworkGain = balance.RelationshipSuccessTeamworkGain;
+                    bool firstGreat = first.Outcome == TaskOutcome.GreatSuccess;
+                    bool secondGreat = second.Outcome == TaskOutcome.GreatSuccess;
+                    if (firstGreat || secondGreat)
+                        teamworkGain += balance.RelationshipGreatSuccessTeamworkGain;
+                    int firstToSecondGain = secondGreat
+                        ? balance.RelationshipGreatSuccessAffinityGain : 0;
+                    int secondToFirstGain = firstGreat
+                        ? balance.RelationshipGreatSuccessAffinityGain : 0;
+                    ApplyRelationshipChange(firstCrew, secondCrew,
+                        firstToSecondGain, secondToFirstGain, teamworkGain,
+                        firstGreat || secondGreat ? "공동 작업에서 뛰어난 성과" : "공동 작업을 안정적으로 수행", report);
+                }
+            }
+        }
+
+        private static bool ShareDailyGroup(
+            DailyCrewTaskResult[] results, int resultCount, int firstCrew, int secondCrew)
+        {
+            for (int firstIndex = 0; firstIndex < resultCount; firstIndex++)
+            {
+                DailyCrewTaskResult first = results[firstIndex];
+                if (first.CrewIndex != firstCrew || string.IsNullOrEmpty(first.GroupId)) continue;
+                for (int secondIndex = 0; secondIndex < resultCount; secondIndex++)
+                {
+                    DailyCrewTaskResult second = results[secondIndex];
+                    if (second.CrewIndex == secondCrew && second.GroupId == first.GroupId) return true;
+                }
+            }
+            return false;
+        }
+
+        private static DailyCrewTaskResult BestSharedDailyResult(
+            DailyCrewTaskResult[] results, int resultCount, int crewIndex, int otherCrewIndex)
+        {
+            DailyCrewTaskResult best = null;
+            for (int index = 0; index < resultCount; index++)
+            {
+                DailyCrewTaskResult result = results[index];
+                if (result.CrewIndex != crewIndex ||
+                    !CrewHasDailyGroup(results, resultCount, otherCrewIndex, result.GroupId)) continue;
+                if (best == null || result.Progress > best.Progress ||
+                    result.Outcome == TaskOutcome.GreatSuccess) best = result;
+            }
+            return best;
+        }
+
+        private static bool CrewHasDailyGroup(
+            DailyCrewTaskResult[] results, int resultCount, int crewIndex, string groupId)
+        {
+            for (int index = 0; index < resultCount; index++)
+            {
+                DailyCrewTaskResult result = results[index];
+                if (result.CrewIndex == crewIndex && result.GroupId == groupId) return true;
+            }
+            return false;
+        }
+
+        private static bool IsRelationshipAbsence(DailyCrewTaskResult result) =>
+            result.Paused && (result.Injury || result.MedicalLeave ||
+                              result.AbsenceKind == PersonnelRequestKind.Illness ||
+                              result.AbsenceKind == PersonnelRequestKind.Vacation);
+
+        private static string AbsenceReason(DailyCrewTaskResult result)
+        {
+            if (result.Injury) return "부상";
+            if (result.AbsenceKind == PersonnelRequestKind.Illness) return "병가";
+            if (result.AbsenceKind == PersonnelRequestKind.Vacation) return "휴가";
+            return "검진";
+        }
+
+        private int AbsenceAffinityLoss(int observerCrewIndex)
+        {
+            PersonalitySocialDefinition personality = PersonalityFor(Crew[observerCrewIndex]);
+            int loss = balance.RelationshipAbsenceAffinityLoss;
+            if (personality != null && personality.Empathy <= -1) loss++;
+            return Math.Max(1, loss);
+        }
+
+        private PersonalitySocialDefinition PersonalityFor(CrewMember member)
+        {
+            foreach (PersonalitySocialDefinition definition in personalityDefinitions)
+                if (definition != null && definition.Name == member.Personality) return definition;
+            return null;
+        }
+
+        private float PersonalityCompatibility(int firstCrewIndex, int secondCrewIndex)
+        {
+            PersonalitySocialDefinition first = PersonalityFor(Crew[firstCrewIndex]);
+            PersonalitySocialDefinition second = PersonalityFor(Crew[secondCrewIndex]);
+            if (first == null || second == null) return 1f;
+            int distance = AbsoluteDifference(first.Pace, second.Pace) +
+                           AbsoluteDifference(first.Risk, second.Risk) +
+                           AbsoluteDifference(first.Flexibility, second.Flexibility) +
+                           AbsoluteDifference(first.Sociability, second.Sociability) +
+                           AbsoluteDifference(first.Empathy, second.Empathy);
+            return Math.Max(.75f, Math.Min(1.25f, 1.25f - distance * .025f));
+        }
+
+        private static int AbsoluteDifference(int first, int second) =>
+            first >= second ? first - second : second - first;
+
+        private void ApplyRelationshipChange(int firstCrewIndex, int secondCrewIndex,
+            int firstToSecondDelta, int secondToFirstDelta, int teamworkDelta,
+            string reason, DayReport report)
+        {
+            CrewRelationship relationship = Relationship(firstCrewIndex, secondCrewIndex);
+            if (relationship == null) return;
+            float compatibility = PersonalityCompatibility(firstCrewIndex, secondCrewIndex);
+            if (firstToSecondDelta > 0)
+                firstToSecondDelta = Math.Max(1, (int)(firstToSecondDelta * compatibility + .5f));
+            if (secondToFirstDelta > 0)
+                secondToFirstDelta = Math.Max(1, (int)(secondToFirstDelta * compatibility + .5f));
+            if (teamworkDelta > 0)
+                teamworkDelta = Math.Max(1, (int)(teamworkDelta * compatibility + .5f));
+            firstToSecondDelta = Math.Max(-balance.RelationshipDailyAffinityLimit,
+                Math.Min(balance.RelationshipDailyAffinityLimit, firstToSecondDelta));
+            secondToFirstDelta = Math.Max(-balance.RelationshipDailyAffinityLimit,
+                Math.Min(balance.RelationshipDailyAffinityLimit, secondToFirstDelta));
+            teamworkDelta = Math.Max(-balance.RelationshipDailyTeamworkLimit,
+                Math.Min(balance.RelationshipDailyTeamworkLimit, teamworkDelta));
+
+            bool firstIsA = relationship.CrewAId == Crew[firstCrewIndex].Id;
+            if (firstIsA)
+            {
+                relationship.AffinityAToB = ClampGauge(relationship.AffinityAToB + firstToSecondDelta);
+                relationship.AffinityBToA = ClampGauge(relationship.AffinityBToA + secondToFirstDelta);
+            }
+            else
+            {
+                relationship.AffinityBToA = ClampGauge(relationship.AffinityBToA + firstToSecondDelta);
+                relationship.AffinityAToB = ClampGauge(relationship.AffinityAToB + secondToFirstDelta);
+            }
+            relationship.Teamwork = ClampGauge(relationship.Teamwork + teamworkDelta);
+            relationship.LastChangedDay = Day;
+            relationship.LastReason = reason;
+            string history = $"DAY {Day}: {reason} · 호감 {firstToSecondDelta:+#;-#;0}/{secondToFirstDelta:+#;-#;0} · 협업 {teamworkDelta:+#;-#;0}";
+            if (relationship.History == null) relationship.History = new List<string>();
+            relationship.History.Add(history);
+            if (relationship.History.Count > 12) relationship.History.RemoveAt(0);
+            report.Lines.Add($"관계: {Crew[firstCrewIndex].Name} ↔ {Crew[secondCrewIndex].Name} · " +
+                             $"{reason} (협업 {teamworkDelta:+#;-#;0})");
+        }
+
         private void ProcessTask(WorkTask task, DayReport report, bool pausedByCondition,
             string pausedCondition, float workdayMultiplier = 1f)
         {
@@ -4001,6 +4388,7 @@ namespace ProjectW.MilestonePrototype
                 ? balance.ParallelProgressDays
                 : balance.PrimaryProgressDays;
             baseOutput *= AssignmentEfficiencyMultiplier(member, task);
+            baseOutput *= RelationshipEfficiencyMultiplier(task, task.AssignedCharacter);
             if (planningTask)
                 baseOutput *= PlanningOutputMultiplier(task.AssignedCharacter);
             int lowOutputChance;
@@ -4158,7 +4546,7 @@ namespace ProjectW.MilestonePrototype
 
             string source = string.IsNullOrEmpty(crewName) ? "기록 미상 작업자" : crewName;
             string description = personality
-                ? $"{source} 작업자에게서 처음 확인된 성격 특성입니다. 성격은 작업자 상세 정보에 표시되며, 같은 상황을 설명하는 메신저 답변의 말투와 표현 방식에 반영됩니다. 재생 시술 뒤 성격이 바뀌더라도 이미 확인한 특성 기록은 도감에 남습니다. 현재 별도의 수치 보정이나 성공 확률 효과는 명세되지 않았습니다."
+                ? $"{source} 작업자에게서 처음 확인된 성격 특성입니다. 성격은 메신저 말투와 관계의 긍정적 성장 속도, 질병·휴가 공백을 받아들이는 반응에 반영됩니다. 재생 시술 뒤 성격이 바뀌더라도 이미 확인한 특성 기록과 기존 관계는 남고 이후 변화 방식만 새 성격을 따릅니다."
                 : $"{source} 작업자에게서 처음 확인된 퍽입니다. 퍽은 작업자 상세 정보와 재생 시술의 퍽 인계 대상에 포함됩니다. 이 도감은 발견 사실과 이름을 보존하며, 퍽의 구체적인 작업 보정 수치는 외부 게임 데이터에 명시된 효과만 적용합니다. 작업자가 퍽을 잃거나 재생되더라도 한번 확인한 기록은 도감에 남습니다.";
             Codex.AddRange(new[]
             {
@@ -4802,17 +5190,18 @@ namespace ProjectW.MilestonePrototype
             CrewOperatingPolicy policy = CrewPolicy(worker);
             float starter = policy.Mode == CrewOperatingMode.Starter ? 8f : 0f;
             float emergency = policy.Mode == CrewOperatingMode.Emergency && urgent ? 6f : 0f;
+            float relationship = RelationshipStaffingPreference(task, worker);
             switch (StaffingPlan.Style)
             {
                 case OperationsStyle.Continuity:
-                    return 160f - rank * 36f + multiplier * 14f - Crew[worker].Fatigue * .2f + starter;
+                    return 160f - rank * 36f + multiplier * 14f - Crew[worker].Fatigue * .2f + starter + relationship;
                 case OperationsStyle.Deadline:
-                    return 90f - rank * 12f + multiplier * 60f - Crew[worker].Fatigue * .2f + starter + emergency;
+                    return 90f - rank * 12f + multiplier * 60f - Crew[worker].Fatigue * .2f + starter + emergency + relationship;
                 case OperationsStyle.Growth:
                     return 120f - rank * 10f - Crew[worker].Fatigue * .5f +
-                           (2f - multiplier) * 12f + starter;
+                           (2f - multiplier) * 12f + starter + relationship;
                 default:
-                    return 120f - rank * 22f + multiplier * 32f - Crew[worker].Fatigue * .35f + starter;
+                    return 120f - rank * 22f + multiplier * 32f - Crew[worker].Fatigue * .35f + starter + relationship;
             }
         }
 

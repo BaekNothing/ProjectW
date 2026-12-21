@@ -53,6 +53,19 @@
     "HandoverMaximumDelayDays": 3,
     "HandoverFatigue": 8,
     "HandoverDissatisfaction": 5,
+    "RelationshipInitialAffinity": 50,
+    "RelationshipInitialTeamwork": 20,
+    "RelationshipDailyAffinityLimit": 3,
+    "RelationshipDailyTeamworkLimit": 4,
+    "RelationshipHealthyFailureAffinityLoss": 1,
+    "RelationshipAbsenceAffinityLoss": 1,
+    "RelationshipAbsenceTeamworkLoss": 1,
+    "RelationshipSuccessTeamworkGain": 1,
+    "RelationshipGreatSuccessAffinityGain": 1,
+    "RelationshipGreatSuccessTeamworkGain": 2,
+    "RelationshipMinimumEfficiency": 0.9,
+    "RelationshipMaximumEfficiency": 1.1,
+    "RelationshipStaffingScoreWeight": 12,
     "RegenerationPersonalityRetentionWeight": 60,
     "PayrollIntervalDays": 30,
     "BaseSalary": 1,
@@ -899,8 +912,23 @@
       "WeekendRecoveryMultiplier": 1
     }
   ],
+  "PersonalityDefinitions": [
+    { "Name": "원칙적", "Pace": -1, "Risk": -2, "Flexibility": -2, "Sociability": -1, "Empathy": 0 },
+    { "Name": "분석적", "Pace": -1, "Risk": -1, "Flexibility": 0, "Sociability": -1, "Empathy": 0 },
+    { "Name": "다정함", "Pace": 0, "Risk": -1, "Flexibility": 1, "Sociability": 2, "Empathy": 2 },
+    { "Name": "대담함", "Pace": 2, "Risk": 2, "Flexibility": 1, "Sociability": 1, "Empathy": 0 },
+    { "Name": "신중함", "Pace": -2, "Risk": -2, "Flexibility": -1, "Sociability": -1, "Empathy": 1 },
+    { "Name": "호기심", "Pace": 1, "Risk": 1, "Flexibility": 2, "Sociability": 0, "Empathy": 0 },
+    { "Name": "현실적", "Pace": 0, "Risk": -1, "Flexibility": 0, "Sociability": -1, "Empathy": -1 },
+    { "Name": "유연함", "Pace": 0, "Risk": 0, "Flexibility": 2, "Sociability": 1, "Empathy": 1 },
+    { "Name": "과감함", "Pace": 2, "Risk": 2, "Flexibility": 0, "Sociability": 0, "Empathy": -1 },
+    { "Name": "집요함", "Pace": -1, "Risk": 0, "Flexibility": -2, "Sociability": -2, "Empathy": -1 },
+    { "Name": "사교적", "Pace": 1, "Risk": 0, "Flexibility": 1, "Sociability": 2, "Empathy": 1 },
+    { "Name": "낙관적", "Pace": 1, "Risk": 1, "Flexibility": 1, "Sociability": 2, "Empathy": 2 }
+  ],
   "Crew": [
     {
+      "Id": "crew-han-tech",
       "Name": "한기술관",
       "PortraitLabel": "한\n기술",
       "PortraitAddress": "portraits/crew/office/v1/complete-01",
@@ -928,6 +956,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-yun-analysis",
       "Name": "윤분석관",
       "PortraitLabel": "윤\n분석",
       "PortraitAddress": "portraits/crew/office/v1/complete-02",
@@ -955,6 +984,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-mi-manager",
       "Name": "미관리자",
       "PortraitLabel": "미\n관리",
       "PortraitAddress": "portraits/crew/office/v1/complete-03",
@@ -982,6 +1012,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-kang-adaptation",
       "Name": "강적응관",
       "PortraitLabel": "강\n적응",
       "PortraitAddress": "portraits/crew/office/v1/complete-04",
@@ -1009,6 +1040,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-park-facility",
       "Name": "박설비관",
       "PortraitLabel": "박\n설비",
       "PortraitAddress": "portraits/crew/office/v1/complete-05",
@@ -1026,6 +1058,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-oh-research",
       "Name": "오연구관",
       "PortraitLabel": "오\n연구",
       "PortraitAddress": "portraits/crew/office/v1/complete-06",
@@ -1043,6 +1076,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-seo-supply",
       "Name": "서보급관",
       "PortraitLabel": "서\n보급",
       "PortraitAddress": "portraits/crew/office/v1/complete-07",
@@ -1060,6 +1094,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-lim-ecology",
       "Name": "임생태관",
       "PortraitLabel": "임\n생태",
       "PortraitAddress": "portraits/crew/office/v1/complete-08",
@@ -1077,6 +1112,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-jeong-power",
       "Name": "정전력관",
       "PortraitLabel": "정\n전력",
       "PortraitAddress": "portraits/crew/office/v1/complete-09",
@@ -1094,6 +1130,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-choi-observer",
       "Name": "최관측관",
       "PortraitLabel": "최\n관측",
       "PortraitAddress": "portraits/crew/office/v1/complete-10",
@@ -1111,6 +1148,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-moon-operations",
       "Name": "문운영관",
       "PortraitLabel": "문\n운영",
       "PortraitAddress": "portraits/crew/office/v1/complete-11",
@@ -1128,6 +1166,7 @@
       "DailyOutput": 1
     },
     {
+      "Id": "crew-bae-environment",
       "Name": "배환경관",
       "PortraitLabel": "배\n환경",
       "PortraitAddress": "portraits/crew/office/v1/complete-12",
@@ -2536,7 +2575,7 @@
       "Id": "guide-trust-personality",
       "Category": "작업자",
       "Name": "신뢰와 성격",
-      "Description": "신뢰는 대원이 플레이어인 운영 담당자를 어떻게 보는지 나타내는 0~100 값입니다. 현재는 대원 목록, 상세, 메신저에서 수치와 관계 설명을 표시하고 저장하지만 명령 수용이나 능력치에는 아직 영향을 주지 않습니다.\n\n성격은 외부 데이터로 정의됩니다. 현재 원칙적, 분석적, 다정함, 대담함 네 성격이 있으며 동일한 상태·작업 정보도 메신저 문장 표현이 달라집니다. 현재 성격 효과는 말투 차이에 한정됩니다. 향후 선택 성향, 갈등, 자율 행동에 연결할 수 있도록 분리된 데이터입니다."
+      "Description": "신뢰는 대원이 플레이어인 운영 담당자를 어떻게 보는지 나타내는 0~100 값입니다. 승무원끼리는 방향성 호감도와 공동 협업도를 별도로 가집니다. 같은 일에서 성공하면 협업도가 오르고 대성공은 상대의 호감도도 높입니다. 평상 피로에서 반복 실패하면 호감과 협업이 낮아질 수 있습니다.\n\n부상·병가·휴가·검진 공백으로 같은 일의 동료가 계속 작업하면 동료는 부담을 느껴 호감과 협업이 낮아지고, 쉬는 쪽은 일을 떠받친 동료에게 고마움을 느낍니다. 성격은 외부 사회 축으로 정의되어 긍정적 관계 성장과 공백 반응을 보정합니다. 자동 배치는 역량·피로·마감 판단 뒤에 기존 호감과 협업이 좋은 조합을 약하게 선호합니다."
     },
     {
       "Id": "guide-perks",
@@ -2578,7 +2617,7 @@
       "Id": "guide-messenger",
       "Category": "상호작용",
       "Name": "메신저와 대원 보고",
-      "Description": "메신저에서는 대원별 현재 상태와 작업 현황을 질문할 수 있습니다. 질문과 답변은 하나의 대화 항목으로 저장됩니다. 작업 산출, 완료, 사고 같은 TaskRecord도 같은 대원의 날짜순 대화 흐름에 합쳐 표시됩니다. 새 기록 수는 바탕화면 배지에 반영되고 메신저를 열면 확인 처리됩니다.\n\n상태 답변은 피로, 부상, 휴식 예정, 신뢰 관계를 설명합니다. 작업 답변은 주 작업과 병행 작업의 이름과 진행률을 보고합니다. 성격은 같은 사실의 표현을 바꾸지만 현재 선택지나 관계 수치를 변화시키지는 않습니다."
+      "Description": "메신저에서는 대원별 현재 상태와 작업 현황을 질문할 수 있습니다. 질문과 답변은 하나의 대화 항목으로 저장됩니다. 작업 산출, 완료, 사고 같은 TaskRecord도 같은 대원의 날짜순 대화 흐름에 합쳐 표시됩니다. 새 기록 수는 바탕화면 배지에 반영되고 메신저를 열면 확인 처리됩니다.\n\n상태 답변은 피로, 부상, 휴식 예정, 신뢰 관계를 설명합니다. 작업 답변은 주 작업과 병행 작업의 이름과 진행률을 보고합니다. 성격은 같은 사실의 표현뿐 아니라 동료 관계가 좋아지는 속도와 병가·휴가 공백을 받아들이는 반응에도 사용됩니다."
     },
     {
       "Id": "guide-reports",

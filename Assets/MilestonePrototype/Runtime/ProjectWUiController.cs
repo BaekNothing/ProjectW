@@ -1027,6 +1027,27 @@ namespace ProjectW.MilestonePrototype
             detailGrid.Add(profile);
             card.Add(detailGrid);
 
+            var relationships = Section("승무원 관계", "호감도는 이 승무원이 상대를 보는 방향이며, 협업도는 두 사람의 공동 경험입니다.");
+            int relationshipCount = 0;
+            for (int otherIndex = 0; otherIndex < game.Crew.Count; otherIndex++)
+            {
+                if (otherIndex == crewIndex) continue;
+                CrewMember other = game.Crew[otherIndex];
+                CrewRelationship relationship = game.Relationship(crewIndex, otherIndex);
+                if (relationship == null) continue;
+                var row = Box("list-row");
+                row.Add(Text($"{other.Name} · {game.RelationshipSummary(crewIndex, otherIndex)}", "body"));
+                row.Add(Progress("호감도", game.Affinity(crewIndex, otherIndex)));
+                row.Add(Progress("협업도", game.Teamwork(crewIndex, otherIndex)));
+                row.Add(Text(string.IsNullOrEmpty(relationship.LastReason)
+                    ? "아직 함께한 관계 기록이 없습니다."
+                    : $"최근 D{relationship.LastChangedDay:00} · {relationship.LastReason}", "caption"));
+                relationships.Add(row);
+                relationshipCount++;
+            }
+            if (relationshipCount == 0) relationships.Add(Empty("표시할 동료 관계가 없습니다."));
+            card.Add(relationships);
+
             var competencies = Section("역량 상세", "등급과 수치를 함께 표시합니다.");
             var competencyGrid = Box("metric-grid");
             for (int index = 0; index < CrewMember.CompetencyCount; index++)
@@ -2247,9 +2268,11 @@ namespace ProjectW.MilestonePrototype
                  item.PlannedCharacter == crewIndex) &&
                 item.State != TaskState.Complete && item.State != TaskState.Failed);
             float efficiency = game.AssignmentEfficiencyMultiplier(task.Id, crewIndex);
+            float relationshipEfficiency = game.RelationshipEfficiencyMultiplier(task.Id, crewIndex);
             int dissatisfaction = game.AssignmentDissatisfactionGain(task.Id, crewIndex, parallel);
             return $"{grade} · {(crew.Specialty == task.RequiredRole ? "전문 일치" : "전문 불일치")} · " +
-                   $"효율 {efficiency * 100f:0}% · 불만 +{dissatisfaction}";
+                   $"효율 {efficiency * relationshipEfficiency * 100f:0}% · " +
+                   $"협업 ×{relationshipEfficiency:0.00} · 불만 +{dissatisfaction}";
         }
 
         private static string StakeholderSlotLabel(WorkTask task) => task.ContributionWeight >= 60

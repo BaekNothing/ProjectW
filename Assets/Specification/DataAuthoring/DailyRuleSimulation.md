@@ -2,12 +2,12 @@
 
 ## Document Control
 
-- Version: 1.3
+- Version: 1.4
 - Status: Authoring specification
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Align the deterministic day cycle with the Stakeholder Request core loop, including
-  future clarification delivery and one-time weighted stakeholder-fit resolution.
+- Rationale: Resolve shared-work relationship observations after all Task output so affinity and
+  teamwork are deterministic, order-independent, and sensitive to illness and other absences.
 - SSOT relationship: This document explains how to simulate the day cycle defined by
   `Assets/Specification/System/TaskSystem.md` and implemented by `MilestoneSimulation`.
 - Runtime data source: `Assets/MilestonePrototype/Resources/task-system.json`
@@ -105,21 +105,24 @@ For current day `D`, a conforming simulation performs the following sequence.
 10. Decrement existing injury duration.
 11. Apply weekend recovery, medical leave, or scheduled-rest recovery.
 12. Process assigned incomplete Tasks, primary Tasks before parallel Tasks.
-13. Charge payroll when `D` is a configured payroll interval.
-14. Increment the calendar from `D` to `D + 1`.
-15. Resolve due Stakeholder Request calls/meetings, increase clarity, reveal newly eligible authored
+13. Resolve crew relationships from the complete daily Task result set. Only workers attached to
+    the same Work interact; apply success, failure, injury, illness, vacation, and medical-absence
+    observations once per pair and clamp them to the configured daily limits.
+14. Charge payroll when `D` is a configured payroll interval.
+15. Increment the calendar from `D` to `D + 1`.
+16. Resolve due Stakeholder Request calls/meetings, increase clarity, reveal newly eligible authored
     guidance, and resolve a waiting delivery score when all required Tasks were already complete.
-16. On Monday, collect due ordinary schedule-changing mini incidents into one
+17. On Monday, collect due ordinary schedule-changing mini incidents into one
     `주간현장 현황공유` mail. Do not apply their schedule deltas before item approval.
-17. Deliver due medical results.
-18. Refresh Work and Task states.
-19. Apply soft- and hard-deadline results against the new current day.
-20. Issue the midpoint review when due.
-21. Refresh states again.
-22. Generate structured inbound boss requests when eligible.
-23. Deliver scheduled critical-event mail.
-24. Trigger an eligible critical event.
-25. Persist the report and derived state.
+18. Deliver due medical results.
+19. Refresh Work and Task states.
+20. Apply soft- and hard-deadline results against the new current day.
+21. Issue the midpoint review when due.
+22. Refresh states again.
+23. Generate structured inbound boss requests when eligible.
+24. Deliver scheduled critical-event mail.
+25. Trigger an eligible critical event.
+26. Persist the report and derived state.
 
 The order is observable. In particular, daily output and payroll occur before the day increments,
 while deadline checks and newly generated side missions occur after it increments.
@@ -233,6 +236,40 @@ dissatisfactionGain = SpecialtyMismatchDissatisfaction when specialty mismatches
 - An accident assigns 2–4 injury days, preserves assignment, and removes `0.5` Task progress down to
   a minimum of zero.
 - Completion is checked only when the accident branch does not occur.
+
+## Crew Relationship Resolution
+
+Relationship resolution consumes the complete set of Task observations after every Task has been
+processed. A pair is eligible only when both workers were assigned to Tasks under the same Work on
+that day. Multiple Tasks do not create multiple uncapped changes; the pair receives one bounded
+daily result.
+
+```text
+teamworkEfficiency = lerp(RelationshipMinimumEfficiency, 1.0, teamwork / 50)
+                     when teamwork <= 50
+                   = lerp(1.0, RelationshipMaximumEfficiency, (teamwork - 50) / 50)
+                     otherwise
+
+staffingRelationshipPreference = average(
+    0.6 * normalized directional affinity
+  + 0.4 * normalized shared teamwork
+) * RelationshipStaffingScoreWeight
+```
+
+- Two workers producing non-Failure output raise teamwork. Great Success adds the authored extra
+  teamwork and raises the collaborator's affinity toward the high performer.
+- A Failure lowers teamwork. It lowers the observing worker's affinity only when the failed worker
+  began the Task below fatigue `55`; high-fatigue underperformance is treated as an operating-state
+  failure rather than an ordinary personal failure.
+- If injury, approved illness leave, approved vacation, or an unscheduled medical absence pauses one
+  worker while the other continues the same Work, the covering worker loses affinity and the pair
+  loses teamwork. The absent worker gains affinity toward the covering colleague.
+- Personality compatibility scales positive gains within `0.75..1.25`. Low empathy can add one
+  point to the covering worker's absence-related affinity loss. Negative consequences are otherwise
+  not erased by compatibility.
+- Clamp every gauge to `0..100` and every pair's daily affinity/teamwork delta to its external
+  balance limit. Base relationship resolution adds no random calls, preserving the existing seeded
+  simulation call order.
 
 ## Rest, Injury, and Medical Rules
 

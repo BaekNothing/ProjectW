@@ -89,6 +89,7 @@ namespace ProjectW.MilestonePrototype
             if (data == null || data.SchemaVersion != SupportedSchema)
                 throw new InvalidOperationException($"Unsupported task-system schema {data?.SchemaVersion ?? 0}.");
             if (data.Balance == null || data.Works == null || data.Tasks == null || data.Crew == null ||
+                data.PersonalityDefinitions == null || data.PersonalityDefinitions.Length == 0 ||
                 data.PerkDefinitions == null || data.PerkDefinitions.Length == 0 ||
                 data.Codex == null || data.Codex.Length == 0 ||
                 data.RandomTaskWords == null ||
@@ -124,11 +125,22 @@ namespace ProjectW.MilestonePrototype
                 data.Balance.HandoverMinimumDelayDays < 0 ||
                 data.Balance.HandoverMaximumDelayDays < data.Balance.HandoverMinimumDelayDays ||
                 data.Balance.HandoverFatigue < 0 ||
-                data.Balance.HandoverDissatisfaction < 0)
+                data.Balance.HandoverDissatisfaction < 0 ||
+                data.Balance.RelationshipInitialAffinity < 0 ||
+                data.Balance.RelationshipInitialAffinity > 100 ||
+                data.Balance.RelationshipInitialTeamwork < 0 ||
+                data.Balance.RelationshipInitialTeamwork > 100 ||
+                data.Balance.RelationshipDailyAffinityLimit < 1 ||
+                data.Balance.RelationshipDailyTeamworkLimit < 1 ||
+                data.Balance.RelationshipMinimumEfficiency <= 0f ||
+                data.Balance.RelationshipMinimumEfficiency > 1f ||
+                data.Balance.RelationshipMaximumEfficiency < 1f ||
+                data.Balance.RelationshipStaffingScoreWeight < 0f)
                 throw new InvalidOperationException("Personnel challenge balance values are invalid.");
             foreach (CrewMember member in data.Crew)
             {
-                if (member == null || string.IsNullOrWhiteSpace(member.Personality))
+                if (member == null || string.IsNullOrWhiteSpace(member.Id) ||
+                    string.IsNullOrWhiteSpace(member.Personality))
                     throw new InvalidOperationException("Every crew member requires a personality.");
                 if (string.IsNullOrWhiteSpace(member.PortraitAddress))
                     throw new InvalidOperationException("Every crew member requires a portrait address.");
@@ -150,6 +162,34 @@ namespace ProjectW.MilestonePrototype
                         if (!found)
                             throw new InvalidOperationException($"Crew perk '{perkName}' has no definition.");
                     }
+            }
+            for (int index = 0; index < data.Crew.Length; index++)
+            {
+                for (int previous = 0; previous < index; previous++)
+                    if (data.Crew[previous].Id == data.Crew[index].Id)
+                        throw new InvalidOperationException($"Crew id '{data.Crew[index].Id}' is duplicated.");
+                bool hasPersonality = false;
+                foreach (PersonalitySocialDefinition definition in data.PersonalityDefinitions)
+                    if (definition != null && definition.Name == data.Crew[index].Personality)
+                        hasPersonality = true;
+                if (!hasPersonality)
+                    throw new InvalidOperationException(
+                        $"Crew personality '{data.Crew[index].Personality}' has no social definition.");
+            }
+            for (int index = 0; index < data.PersonalityDefinitions.Length; index++)
+            {
+                PersonalitySocialDefinition definition = data.PersonalityDefinitions[index];
+                if (definition == null || string.IsNullOrWhiteSpace(definition.Name) ||
+                    definition.Pace < -2 || definition.Pace > 2 ||
+                    definition.Risk < -2 || definition.Risk > 2 ||
+                    definition.Flexibility < -2 || definition.Flexibility > 2 ||
+                    definition.Sociability < -2 || definition.Sociability > 2 ||
+                    definition.Empathy < -2 || definition.Empathy > 2)
+                    throw new InvalidOperationException("Personality social definitions require a name and -2..2 axes.");
+                for (int previous = 0; previous < index; previous++)
+                    if (data.PersonalityDefinitions[previous].Name == definition.Name)
+                        throw new InvalidOperationException(
+                            $"Personality definition '{definition.Name}' is duplicated.");
             }
             for (int index = 0; index < data.PerkDefinitions.Length; index++)
             {

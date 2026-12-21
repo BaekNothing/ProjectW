@@ -21,6 +21,30 @@ namespace ProjectW.MilestonePrototype
     public enum RecruitmentQuality { None, Developing, Standard, Exceptional }
 
     [Serializable]
+    public sealed class CrewRelationship
+    {
+        public string CrewAId;
+        public string CrewBId;
+        public int AffinityAToB = 50;
+        public int AffinityBToA = 50;
+        public int Teamwork = 20;
+        public int LastChangedDay;
+        public string LastReason;
+        public List<string> History = new List<string>();
+    }
+
+    [Serializable]
+    public sealed class PersonalitySocialDefinition
+    {
+        public string Name;
+        public int Pace;
+        public int Risk;
+        public int Flexibility;
+        public int Sociability;
+        public int Empathy;
+    }
+
+    [Serializable]
     public sealed class WorkTask
     {
         public string Id;
@@ -77,6 +101,7 @@ namespace ProjectW.MilestonePrototype
         public const int MinimumCompetency = 2;
         public const int MaximumCompetency = 7;
 
+        public string Id;
         public string Name;
         public string PortraitLabel;
         public string PortraitAddress;
@@ -108,6 +133,7 @@ namespace ProjectW.MilestonePrototype
         public int MedicalFileTrust;
         public bool Departed;
         public int PersonalLeaveDays;
+        public PersonnelRequestKind ActiveAbsenceKind;
         public int PlannedLeaveStartDay;
         public int SalaryAdjustment;
         public int LastPersonnelEventDay;
@@ -224,6 +250,19 @@ namespace ProjectW.MilestonePrototype
         public int HandoverMaximumDelayDays = 3;
         public int HandoverFatigue = 8;
         public int HandoverDissatisfaction = 5;
+        public int RelationshipInitialAffinity = 50;
+        public int RelationshipInitialTeamwork = 20;
+        public int RelationshipDailyAffinityLimit = 3;
+        public int RelationshipDailyTeamworkLimit = 4;
+        public int RelationshipHealthyFailureAffinityLoss = 1;
+        public int RelationshipAbsenceAffinityLoss = 1;
+        public int RelationshipAbsenceTeamworkLoss = 1;
+        public int RelationshipSuccessTeamworkGain = 1;
+        public int RelationshipGreatSuccessAffinityGain = 1;
+        public int RelationshipGreatSuccessTeamworkGain = 2;
+        public float RelationshipMinimumEfficiency = .9f;
+        public float RelationshipMaximumEfficiency = 1.1f;
+        public float RelationshipStaffingScoreWeight = 12f;
         public int RegenerationPersonalityRetentionWeight = 60;
         public int PayrollIntervalDays = 30;
         public int BaseSalary = 1;
@@ -446,6 +485,7 @@ namespace ProjectW.MilestonePrototype
         public WorkGroup[] Works;
         public WorkTask[] Tasks;
         public CrewMember[] Crew;
+        public PersonalitySocialDefinition[] PersonalityDefinitions;
         public string[] RecruitmentFamilyNames;
         public string[] RecruitmentGivenNames;
         public PerkDefinition[] PerkDefinitions;
@@ -718,6 +758,7 @@ namespace ProjectW.MilestonePrototype
         public StakeholderRequestState[] StakeholderRequests;
         public int NextPersonnelChallengeDay;
         public RecruitmentRequest[] Recruitments;
+        public CrewRelationship[] CrewRelationships;
     }
 
 }

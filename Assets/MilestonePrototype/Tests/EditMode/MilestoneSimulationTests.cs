@@ -2725,6 +2725,7 @@ namespace ProjectW.MilestonePrototype.Tests
             foreach (CrewMember member in data.Crew) member.DailyOutput = 1f;
             ForceSuccessOutcome(data);
             var game = new MilestoneSimulation(data, 1);
+            game.SetCompetencyAutoAssignment(false);
             CompleteRootTask(game);
             Assert.That(game.Assign(DependentTaskAId, 0), Is.True);
             WorkTask optional = game.Tasks.Find(task => task.Id == OptionalTaskId);
@@ -2749,6 +2750,7 @@ namespace ProjectW.MilestonePrototype.Tests
             foreach (CrewMember member in data.Crew) member.DailyOutput = 1f;
             ForceSuccessOutcome(data);
             var game = new MilestoneSimulation(data, 1);
+            game.SetCompetencyAutoAssignment(false);
             CompleteRootTask(game);
             WorkTask dependent = game.Tasks.Find(task => task.Id == DependentTaskBId);
             Assert.That(game.Assign(dependent.Id, 0), Is.True);
@@ -2759,6 +2761,70 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(dependent.ContextCostDays, Is.EqualTo(1f));
             Assert.That(dependent.EffectiveRequiredWork, Is.EqualTo(dependent.RequiredWork + 1f));
             Assert.That(dependent.SplitCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SharedSuccessfulWorkBuildsTeamworkAndGreatPerformanceBuildsAffinity()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            UsePlanningTestFixture(data);
+            data.Balance.RandomWorkLimit = 0;
+            ForceSuccessOutcome(data);
+            data.Balance.HighOutputChance = 100;
+            data.Balance.LowOutputChance = 0;
+            data.Balance.FreshHighOutputChance = 100;
+            data.Balance.FreshLowOutputChance = 0;
+            var game = new MilestoneSimulation(data, 1);
+            game.SetCompetencyAutoAssignment(false);
+            CompleteRootTask(game);
+            Assert.That(game.Assign(DependentTaskAId, 0), Is.True);
+            Assert.That(game.Assign(DependentTaskBId, 1), Is.True);
+
+            game.AdvanceDay();
+
+            Assert.That(game.Teamwork(0, 1), Is.GreaterThan(data.Balance.RelationshipInitialTeamwork));
+            Assert.That(game.Affinity(0, 1), Is.GreaterThan(data.Balance.RelationshipInitialAffinity));
+            Assert.That(game.Affinity(1, 0), Is.GreaterThan(data.Balance.RelationshipInitialAffinity));
+        }
+
+        [Test]
+        public void IllnessDelayCostsCoworkerAffinityAndTeamworkWhileBuildingGratitude()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            UsePlanningTestFixture(data);
+            data.Balance.RandomWorkLimit = 0;
+            ForceSuccessOutcome(data);
+            var game = new MilestoneSimulation(data, 1);
+            game.SetCompetencyAutoAssignment(false);
+            CompleteRootTask(game);
+            Assert.That(game.Assign(DependentTaskAId, 0), Is.True);
+            Assert.That(game.Assign(DependentTaskBId, 1), Is.True);
+            game.Crew[1].PersonalLeaveDays = 1;
+            game.Crew[1].ActiveAbsenceKind = PersonnelRequestKind.Illness;
+
+            game.AdvanceDay();
+
+            Assert.That(game.Affinity(0, 1), Is.LessThan(data.Balance.RelationshipInitialAffinity));
+            Assert.That(game.Affinity(1, 0), Is.GreaterThan(data.Balance.RelationshipInitialAffinity));
+            Assert.That(game.Teamwork(0, 1), Is.LessThan(data.Balance.RelationshipInitialTeamwork));
+            Assert.That(game.LastReport.Lines, Has.Some.Contains("병가 공백"));
+        }
+
+        [Test]
+        public void CrewRelationshipsSurviveCampaignSaveAndRestore()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            var game = new MilestoneSimulation(data, 1);
+            CrewRelationship relationship = game.Relationship(0, 1);
+            relationship.AffinityAToB = 77;
+            relationship.Teamwork = 68;
+
+            CampaignSnapshot snapshot = game.CreateSnapshot();
+            var restored = new MilestoneSimulation(data, 2);
+
+            Assert.That(restored.Restore(snapshot), Is.True);
+            Assert.That(restored.Relationship(0, 1).AffinityAToB, Is.EqualTo(77));
+            Assert.That(restored.Teamwork(0, 1), Is.EqualTo(68));
         }
 
         [Test]

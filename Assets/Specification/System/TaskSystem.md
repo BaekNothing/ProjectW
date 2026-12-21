@@ -2,12 +2,12 @@
 
 ## Document Control
 
-- Version: 9.0
+- Version: 10.0
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
-- Rationale: Give every recruited worker a data-pool name and make recruitment submission visibly
-  confirm its candidate and arrival date.
+- Rationale: Add directional crew affinity and shared teamwork so staffing, illness, leave, injury,
+  and daily results create persistent person-to-person operating consequences.
 - Idea references: `IDEA.md` items 1, 2, 4, and 8
 
 ## Scope
@@ -627,6 +627,42 @@ Version 0.1 retains deterministic progress and the prototype accident outcome wh
   specified. This version exposes and preserves the relationship value without changing it implicitly.
 - Restoring an older campaign with fewer than twelve crew members appends the missing current
   roster definitions without changing the saved state of existing workers.
+
+## Crew Relationships
+
+- Every crew member has a stable `Id`. Names remain presentation and may not be used as relationship
+  keys. A recruited worker receives a stable runtime ID derived from its recruitment request.
+- Every unordered pair owns one `CrewRelationship`. It stores directional affinity `A → B` and
+  `B → A`, plus one shared teamwork value. All gauges are clamped to `0..100`.
+- Affinity represents whether one worker personally likes and supports the other. Teamwork represents
+  learned coordination and is shared by the pair. Default values and daily caps are external balance
+  data; the production baseline starts at affinity `50` and teamwork `20`.
+- A pair interacts only when both workers own Tasks in the same Work on the same campaign day.
+  Ordinary presence elsewhere in the organization does not change relationships.
+- Successful shared work raises teamwork. Great Success also raises the other worker's affinity
+  toward the high performer. Failure at ordinary fatigue can lower the observer's affinity and the
+  pair's teamwork.
+- Injury, approved illness leave, approved vacation, and an unscheduled medical absence count as
+  observable schedule gaps when another worker continues the same Work. The covering worker loses
+  affinity toward the absent worker and the pair loses teamwork; the absent worker gains affinity
+  toward the colleague carrying the work. Personality empathy can increase the negative response
+  for low-empathy workers but never removes the schedule consequence entirely.
+- Weekend rest alone never changes relationships. A scheduled recovery day without an injury,
+  illness, vacation, or medical absence is not treated as interpersonal abandonment.
+- Personality social axes are external data in the range `-2..2`: pace, risk, flexibility,
+  sociability, and empathy. Pair compatibility modifies the rate of positive relationship growth;
+  it is not a third visible gauge and never changes relationships without a shared event.
+- Teamwork applies a bounded multiplier only while workers collaborate on the same Work. The
+  production baseline ranges from `0.90` at teamwork `0`, through `1.00` at `50`, to `1.10` at `100`.
+- Automatic staffing adds a bounded preference for workers who like and coordinate well with the
+  already planned or assigned crew on that Work. Competency, role, availability, fatigue, recovery
+  policy, and deadline rules remain valid and can outweigh relationship preference.
+- Crew detail shows every directional affinity, shared teamwork, readable interpretation, and the
+  latest reason for change. Assignment previews include the effective teamwork multiplier.
+- Relationship state and a bounded recent history are campaign save data. Older saves create
+  missing pairs at the configured defaults. Regeneration retains established relationships while
+  using the new personality for subsequent compatibility. Departed workers retain historical
+  relationships but no longer participate in daily resolution.
 
 ## External Data
 

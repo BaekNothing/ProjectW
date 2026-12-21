@@ -293,6 +293,16 @@ fields are excluded from authored crew templates. Handover retention/delay,
 overload, and recruitment lead time are balance-owned; the `50 / 30 / 20` candidate-quality bands
 are a fixed personnel-system rule.
 
+Every authored Crew row also owns a unique, immutable `Id`. Relationship state references this ID,
+never the display name or roster index. The character authoring category includes
+`PersonalityDefinitions`, with one unique row for every personality used by Crew. Each definition
+authors integer `-2..2` axes for `Pace`, `Risk`, `Flexibility`, `Sociability`, and `Empathy`.
+
+`CrewRelationship` is runtime state rather than an authored Crew row. One row per unordered pair
+stores `CrewAId`, `CrewBId`, directional affinity values, shared teamwork, last-change metadata, and
+a bounded history. New campaigns and missing legacy-save pairs use external Balance defaults.
+Recruitment creates a stable runtime Crew ID and initializes relationships with all current workers.
+
 `RecruitmentFamilyNames` and `RecruitmentGivenNames` are separate non-empty authored arrays at the
 `TaskSystemData` root. A recruitment request combines one value from each pool, rejects blank pool
 entries, and avoids names already used by current crew or another pending recruitment. The chosen
@@ -404,6 +414,8 @@ The current loader requires:
 - non-null Balance, Works, Tasks, Crew, RandomTaskWords, and non-empty Codex and word-pool arrays;
 - non-empty `RecruitmentFamilyNames` and `RecruitmentGivenNames` arrays with no blank entries;
 - exactly twelve crew members;
+- unique non-empty Crew IDs and one valid social definition for every used personality;
+- unique personality definitions with all five social axes in `-2..2`;
 - a non-empty portrait Addressables address for every crew member;
 - six `2..7` competency values for every crew member, displayed as `F / D / C / B / A / S`;
 - one to three unique competency indices per Task, target, and action;
