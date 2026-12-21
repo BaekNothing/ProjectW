@@ -37,20 +37,25 @@ native plugins, Android settings, Unity, or HybridCLR change.
 
 ### Current base APK
 
-- Base version: `25`
+- Base version: `26`
 - Artifact: `APK/ProjectW-HybridCLR.apk`
-- Size: `53,353,434` bytes (`50.88 MiB`)
-- SHA-256: `93a647c52cfe311729243014cc4684aec29a4638461461f1a5d1a36322237dc7`
+- Size: `53,359,958` bytes (`50.89 MiB`)
+- SHA-256: `557f2ec3b2135513ce74d8814b39481a65b5c7b06552b624f517f34d65c23745`
 - Required for: the StudioUI UI Toolkit title and operations workspace, the reviewed interaction
   and motion system (including focus and reduced motion), the unified remote Addressables
   catalog/content pipeline, all fixed Bootstrap operations, centered floating popups with full-header
   drag feedback, fixed close actions, border/corner resizing, retained manual Gantt scroll position,
   layered remote crew portraits using `StyleBackground(Texture2D)`, and deterministic runtime tint
   for neutral-white rear/front hair layers using `IStyle.unityBackgroundImageTintColor`, plus the
-  code-drawn three-frame boiling-line treatment on major workspace boundaries and section panels.
+  code-drawn three-frame boiling-line treatment on major workspace boundaries and section panels,
+  plus the patchable remote StudioUI shell and its APK fallback.
 
-Patches using the animated boiling-line StudioUI renderer require base APK v25. Install this APK
-once before consuming v25 patches.
+Base APK v26 loads `ui/studio/root` from the active patch's staged Addressables catalog before UI
+binding. After Addressables initialization, it clears the APK default resource locators so the
+active patch catalog owns duplicate addresses. If the catalog or remote UI is unavailable, it uses
+the frozen `Resources/StudioUI` fallback. Install this APK once; subsequent UXML, USS, PNG,
+portrait, and reviewed UI-animation
+changes are delivered through patches instead of APK rebuilds.
 
 ## Routine code patch workflow
 
@@ -102,8 +107,11 @@ a device cannot combine files from two releases.
 Code, data, and reviewed Addressables content are published through the same immutable
 `dev-YYYYMMDD-NNN` GitHub Release and `patch-manifest.json`. The bootstrap downloads and verifies the
 catalog, hash, and bundles in the same staging slot as the HotUpdate DLL, then promotes or rolls back
-the complete release atomically. The initial remote group contains the popup radial, sparkle, and
-ring texture sources. New asset types still require an AOT review of their typed load path.
+the complete release atomically. The authoritative live UI shell is
+`Assets/MilestonePrototype/RemoteAssets/UI/StudioUI`; its UXML, USS dependencies, and UI textures
+are packed into `ProjectW Remote UI`. `Resources/StudioUI` is a base-only recovery fallback and is
+not the routine style-editing target after v26. New asset types still require an AOT review of their
+typed load path.
 
 ## AOT compatibility warning
 

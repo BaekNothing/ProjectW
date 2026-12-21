@@ -1,4 +1,7 @@
 using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.AddressableAssets.ResourceLocators;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.Scripting;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -67,6 +70,35 @@ namespace ProjectW.Bootstrap
             painter.QuadraticCurveTo(Vector2.one, Vector2.zero);
             painter.ClosePath();
             painter.Stroke();
+        }
+
+        [Preserve]
+        private static void PreservePatchableUiAssets(VisualElement element)
+        {
+            AsyncOperationHandle<IResourceLocator> initialization = Addressables.InitializeAsync(false);
+            _ = initialization.Status;
+            _ = initialization.Result;
+            Addressables.ClearResourceLocators();
+
+            AsyncOperationHandle<VisualTreeAsset> tree =
+                Addressables.LoadAssetAsync<VisualTreeAsset>("ui/studio/root");
+            _ = tree.Status;
+            _ = tree.Result;
+
+            AsyncOperationHandle<StyleSheet> style =
+                Addressables.LoadAssetAsync<StyleSheet>("ui/studio/tokens");
+            _ = style.Status;
+            element.styleSheets.Add(style.Result);
+
+            AsyncOperationHandle<Texture2D> texture =
+                Addressables.LoadAssetAsync<Texture2D>("ui/studio/texture");
+            _ = texture.Status;
+            element.style.backgroundImage = new StyleBackground(texture.Result);
+
+            AsyncOperationHandle<Sprite> sprite =
+                Addressables.LoadAssetAsync<Sprite>("ui/studio/sprite");
+            _ = sprite.Status;
+            element.style.backgroundImage = new StyleBackground(sprite.Result);
         }
 
         private static void OnScheduled()

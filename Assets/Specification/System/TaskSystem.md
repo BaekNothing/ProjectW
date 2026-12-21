@@ -1208,13 +1208,13 @@ Base APK v6 uses the project's active Input System package rather than the disab
 - Base APK v6 preserves the required `Unity.InputSystem` types and embeds the same behavior for
   offline fallback.
 
-### Current Base APK v25 Activation
+### Current Base APK v26 Activation
 
-- The currently supported installed baseline is base APK v25. Base APK v19 added the reviewed
+- The currently supported installed baseline is base APK v26. Base APK v19 added the reviewed
   pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups;
   v20 adds the exact `ScrollView.scrollOffset` getter and setter used by retained Gantt browsing;
   v21 embeds the centered popup, header feedback, fixed footer, corner resize, and interview wrapping styles.
-- Current development patches declare `minBaseVersion = 25`. Earlier base compatibility notes in
+- Current development patches declare `minBaseVersion = 26`. Earlier base compatibility notes in
   this document are historical constraints, not supported alternatives for the active dev channel.
 - The exact approved AOT and Contracts surface remains authoritative in
   `Assets/Specification/Operation/HotUpdateAotSafety.md`; this section does not authorize additional
@@ -1238,6 +1238,12 @@ Base APK v6 uses the project's active Input System package rather than the disab
   dividers, section cards, the Gantt frame, and popup windows; compact rows, metric cards, controls,
   and timeline cells retain static borders for readability. It must be installed before consuming
   v25 presentation patches.
+- Base APK v26 makes the remote `ui/studio/root` `VisualTreeAsset` and its USS dependencies the live
+  presentation source. Addressables initializes first, then the APK default locators are cleared so
+  the active staged catalog owns duplicate addresses before UI binding. The v25 embedded UI remains
+  a frozen fallback for missing content, embedded startup, and rollback. Patch health is reported
+  only after a root binds successfully. Routine UXML, USS, PNG, portrait, and reviewed UI-animation
+  changes must be released as unified patches rather than triggering another APK.
 - Saturday and Sunday columns use a distinct background treatment and weekday labels so the
   non-working weekend cadence remains identifiable across the full planning horizon.
 - An unassigned Task row shows its next automatic-assignment candidate when one can currently be

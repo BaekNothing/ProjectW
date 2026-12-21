@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: ProjectW Remote UI
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: ProjectW Remote UI
+  m_GUID: 2b2b809ee7da4fe4a828daf512bc54a4
+  m_SerializeEntries:
+  - m_GUID: 5b910d99a06148f47965fbb902573de5
+    m_Address: ui/studio/tokens
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5e3f3b0cd64df2a439298ab17d80db59
+    m_Address: ui/studio/components
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6599699b174912247aa60c2fd8f3c91e
+    m_Address: ui/studio/workspace
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6a8c9109ce3e55446a2395336c8400f0
+    m_Address: ui/studio/root
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bfeb3a0ceb8a3cf4b9b84f85e7c45b5f
+    m_Address: ui/studio/catalog-segment
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 02c272a14322a3242aed66e20d189469, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 41a2139b4365ce44e9b9c7ec955a2398, type: 2}
+    - {fileID: 11400000, guid: 38a71208da71b924fbaaa02748eff03e, type: 2}

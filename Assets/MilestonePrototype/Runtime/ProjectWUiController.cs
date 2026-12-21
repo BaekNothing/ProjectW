@@ -6,6 +6,7 @@ using System.Linq;
 using ProjectW.Contracts;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.UIElements;
 
@@ -80,11 +81,15 @@ namespace ProjectW.MilestonePrototype
         private readonly Dictionary<string, Texture2D> crewPortraitTextures =
             new Dictionary<string, Texture2D>();
         private bool crewPortraitAssetsLoaded;
+        private bool patchCatalogLoaded;
+        private Action markStartupHealthy;
 
-        public void Initialize(string version, IPatchDiagnostics patchDiagnostics, string dataPath)
+        public void Initialize(string version, IPatchDiagnostics patchDiagnostics, string dataPath,
+            Action markHealthy = null)
         {
             patchVersion = version;
             diagnostics = patchDiagnostics;
+            markStartupHealthy = markHealthy;
             game = new MilestoneSimulation();
             if (ProjectWSaveStore.TryLoadCampaign(CampaignSaveKey, out CampaignSnapshot snapshot))
                 game.Restore(snapshot);
@@ -97,14 +102,33 @@ namespace ProjectW.MilestonePrototype
             game.SetAutomaticOperations(automationEnabled);
             simulationSpeed = 1;
             lastAutomationUpdateAt = Time.unscaledTime;
-            BuildDocument();
+            StartCoroutine(InitializeUi(dataPath));
+        }
+
+        private IEnumerator InitializeUi(string dataPath)
+        {
+            yield return LoadPatchCatalog(dataPath);
+
+            VisualTreeAsset template = null;
+            if (patchCatalogLoaded)
+            {
+                AsyncOperationHandle<VisualTreeAsset> handle =
+                    Addressables.LoadAssetAsync<VisualTreeAsset>(PatchableUiCatalog.RootAddress);
+                yield return handle;
+                if (handle.Status == AsyncOperationStatus.Succeeded) template = handle.Result;
+                else Debug.LogWarning("Remote StudioUI failed to load; using the APK fallback UI.");
+            }
+
+            BuildDocument(template);
             BindShell();
             BuildNotificationUi();
             ShowTitle();
-            StartCoroutine(LoadCrewPortraitAssets(dataPath));
+            markStartupHealthy?.Invoke();
+            markStartupHealthy = null;
+            yield return LoadCrewPortraitAssets();
         }
 
-        private IEnumerator LoadCrewPortraitAssets(string dataPath)
+        private IEnumerator LoadPatchCatalog(string dataPath)
         {
 #if !UNITY_EDITOR
             if (!string.IsNullOrWhiteSpace(dataPath) && Directory.Exists(dataPath))
@@ -123,16 +147,34 @@ namespace ProjectW.MilestonePrototype
                             slash >= 0 ? internalId.Substring(slash + 1) : internalId);
                         return File.Exists(localPath) ? localPath : location.InternalId;
                     };
-                    AsyncOperationHandle catalog = Addressables.LoadContentCatalogAsync(catalogPath, false);
+
+                    AsyncOperationHandle<IResourceLocator> initialization =
+                        Addressables.InitializeAsync(false);
+                    yield return initialization;
+                    if (initialization.Status != AsyncOperationStatus.Succeeded)
+                    {
+                        Debug.LogWarning("Addressables initialization failed; APK fallbacks remain active.");
+                        yield break;
+                    }
+
+                    Addressables.ClearResourceLocators();
+                    AsyncOperationHandle<IResourceLocator> catalog =
+                        Addressables.LoadContentCatalogAsync(catalogPath, false);
                     yield return catalog;
                     if (catalog.Status != AsyncOperationStatus.Succeeded)
                     {
-                        Debug.LogWarning("Crew portrait catalog failed to load; text fallbacks remain active.");
+                        Debug.LogWarning("Patch content catalog failed to load; APK fallbacks remain active.");
                         yield break;
                     }
+                    patchCatalogLoaded = true;
                 }
             }
 #endif
+            yield break;
+        }
+
+        private IEnumerator LoadCrewPortraitAssets()
+        {
             var handles = new AsyncOperationHandle<Texture2D>[CrewPortraitCatalog.AssetCount];
             for (int index = 0; index < handles.Length; index++)
                 handles[index] = Addressables.LoadAssetAsync<Texture2D>(
@@ -156,11 +198,12 @@ namespace ProjectW.MilestonePrototype
             if (pageContent != null && (activePage == "crew" || activePage == "schedule")) Navigate(activePage);
         }
 
-        private void BuildDocument()
+        private void BuildDocument(VisualTreeAsset template)
         {
-            VisualTreeAsset template = Resources.Load<VisualTreeAsset>("StudioUI/ProjectWRoot");
             if (template == null)
-                throw new InvalidOperationException("StudioUI/ProjectWRoot.uxml is required.");
+                template = Resources.Load<VisualTreeAsset>(PatchableUiCatalog.FallbackResource);
+            if (template == null)
+                throw new InvalidOperationException("The patchable StudioUI and APK fallback UI are missing.");
 
             panelSettings = Resources.Load<PanelSettings>("StudioUI/ProjectWPanelSettings");
             if (panelSettings == null || panelSettings.themeStyleSheet == null)

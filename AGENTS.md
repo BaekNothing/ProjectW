@@ -26,6 +26,21 @@ Before changing code, data, Unity settings, builds, patch tooling, or GitHub rel
 - Keep scenes dependent on the fixed bootstrap, not directly on hot-update implementation types.
 - Keep `ProjectW.Contracts` minimal and stable. A breaking Contracts change requires a new base APK.
 
+## Patch-first presentation policy
+
+- Treat UI structure, USS styling, portraits, icons, and ordinary presentation assets as patch
+  content by default. Author the live StudioUI shell under
+  `Assets/MilestonePrototype/RemoteAssets/UI/StudioUI`; the copy under `Resources/StudioUI` is the
+  frozen APK fallback and must not be the routine editing target after base APK v26.
+- Before implementing UI, effect, animation, or content work, classify it as HotUpdate code,
+  reviewed remote Addressables content, or a base dependency. Report the exact dependency before
+  starting a new base build.
+- Prefer the finite v26 UI Toolkit, scheduler, custom drawing, texture, sprite, stylesheet, and
+  `VisualTreeAsset` surface. A new shader, render feature, asset type, Unity/package API, native
+  feature, or unproven closed generic remains base-affecting until reviewed and proven.
+- Do not rebuild the APK merely because UXML, USS, PNG, portrait parts, or code-owned animation
+  parameters changed. Publish them through the unified patch manifest.
+
 ## Mandatory AOT safety gate
 
 - Read `Assets/Specification/Operation/HotUpdateAotSafety.md` before every HotUpdate code change.

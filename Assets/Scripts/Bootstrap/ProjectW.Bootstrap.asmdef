@@ -1,5 +1,11 @@
 {
   "name": "ProjectW.Bootstrap",
   "rootNamespace": "ProjectW.Bootstrap",
-  "references": ["ProjectW.Contracts", "HybridCLR.Runtime", "Unity.InputSystem"]
+  "references": [
+    "ProjectW.Contracts",
+    "HybridCLR.Runtime",
+    "Unity.InputSystem",
+    "Unity.Addressables",
+    "Unity.ResourceManager"
+  ]
 }

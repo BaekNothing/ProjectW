@@ -2321,7 +2321,14 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void BaseVersionMatchesCurrentAotBaseline()
         {
-            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(25));
+            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(26));
+        }
+
+        [Test]
+        public void PatchableUiCatalogUsesStableRemoteAndFallbackAddresses()
+        {
+            Assert.That(PatchableUiCatalog.RootAddress, Is.EqualTo("ui/studio/root"));
+            Assert.That(PatchableUiCatalog.FallbackResource, Is.EqualTo("StudioUI/ProjectWRoot"));
         }
 
         [Test]

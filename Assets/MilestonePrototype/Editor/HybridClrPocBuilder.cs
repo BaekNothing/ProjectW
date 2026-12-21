@@ -70,6 +70,7 @@ namespace ProjectW.MilestonePrototype.Editor
             EnsureAndroidTarget();
             Configure();
             EnsureInstalled();
+            RemoteUiAssetSetup.Setup();
             CompileDllCommand.CompileDll(BuildTarget.Android, true);
 
             string tag = "dev-" + patchVersion;
@@ -112,6 +113,7 @@ namespace ProjectW.MilestonePrototype.Editor
             EnsureAndroidTarget();
             Configure();
             EnsureInstalled();
+            RemoteUiAssetSetup.Setup();
             PrebuildCommand.GenerateAll();
             PrepareEmbeddedPatch();
             BuildAddressablesForBase();

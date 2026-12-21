@@ -10,7 +10,7 @@ namespace ProjectW.MilestonePrototype.Editor
         private const int Size = 600;
         private const int Samples = 4;
         private const string OutputPath =
-            "Assets/MilestonePrototype/Resources/StudioUI/catalog-segment.png";
+            "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/catalog-segment.png";
 
         [MenuItem("ProjectW/Studio UI/Generate Catalog Segment Sprite")]
         public static void Generate()

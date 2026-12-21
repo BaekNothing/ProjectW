@@ -605,3 +605,39 @@ timeline cells on the existing static presentation. A detached element's schedul
 bound by UI Toolkit. Patches using the v25 renderer must declare `minBaseVersion = 25`. Device
 compatibility requires an on-device landscape smoke test of line animation, page replacement,
 notification rebuilding, popup drag/resize/close, light/dark themes, and reduced motion.
+
+## Base APK v26 AOT Baseline
+
+Base APK v26 moves the authoritative StudioUI shell and its UXML/USS dependencies into the unified
+remote Addressables patch. The APK retains the v25 `Resources/StudioUI` copy only as a frozen boot
+and rollback fallback. A patch with a staged catalog loads `ui/studio/root` before binding named UI
+elements; a missing catalog, missing address, or failed remote load falls back to the APK copy.
+Patch health is reported only after one of those UI roots has been built and bound successfully.
+
+It must bundle:
+
+- `BaseVersion = 26`;
+- the complete v25 preservation surface and fallback StudioUI resources;
+- the `ProjectW Remote UI` group built and published in the same immutable patch manifest as the
+  HotUpdate DLL, gameplay data, portraits, and other reviewed Addressables content;
+- fixed-layer calls to `Addressables.LoadAssetAsync<VisualTreeAsset>`,
+  `Addressables.LoadAssetAsync<StyleSheet>`, `Addressables.LoadAssetAsync<Texture2D>`, and
+  `Addressables.LoadAssetAsync<Sprite>`;
+- fixed-layer calls to `Addressables.InitializeAsync(false)`,
+  `Addressables.ClearResourceLocators()`, and the existing
+  `Addressables.LoadContentCatalogAsync(string, false)` path so the active staged catalog replaces
+  the APK default locator instead of losing address priority to it;
+- fixed-layer references to the corresponding `AsyncOperationHandle<T>.Status` and `Result`
+  getters, `VisualElement.styleSheets`, stylesheet addition, `StyleBackground(Texture2D)`,
+  `StyleBackground(Sprite)`, and the background-image setter;
+- regenerated Android AOT metadata for those exact closed generic and delegate shapes.
+
+The v26 presentation budget makes HotUpdate code plus remote UXML, USS, texture, and sprite changes
+patchable. Existing UI Toolkit transitions, the v25 scheduler, and the v25 `Painter2D` stroke
+surface may be recombined into new code-owned animation and line effects without a new base. This
+does not authorize arbitrary shaders, materials, render textures, particle systems, audio playback,
+new UI Toolkit controls or events, different `Painter2D` members, package APIs, native features, or
+unreviewed Addressables asset types. Those dependencies still require exact-member preflight and,
+when absent from v26, a base rebuild. Patches using the remote StudioUI shell must declare
+`minBaseVersion = 26`; device compatibility requires an on-device cold-start, fallback-start,
+theme, navigation, popup, portrait, line-animation, and rollback smoke test.
