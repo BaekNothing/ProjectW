@@ -120,9 +120,9 @@
 .timeline-cell.is-today { background-color: var(--accent-soft); opacity: 0.55; }
 .deadline-marker { position: absolute; top: 8px; bottom: 8px; width: 2px; background-color: var(--warning); }
 .deadline-marker.is-hard { background-color: var(--error); }
-.gantt-bar { position: absolute; top: 12px; height: 46px; border-radius: 9px; overflow: hidden; justify-content: center; background-color: var(--accent-soft); border-width: 1px; border-color: var(--accent); }
+.gantt-bar { position: absolute; top: 12px; height: 46px; padding: 0; margin: 0; border-radius: 9px; overflow: hidden; justify-content: center; background-color: var(--accent-soft); border-width: 1px; border-color: var(--accent); }
 .gantt-bar-progress { position: absolute; left: 0; top: 0; bottom: 0; background-color: var(--accent); opacity: 0.86; }
-.gantt-bar-text { margin-left: 9px; color: white; font-size: 15px; -unity-font-style: bold; }
+.gantt-bar-text { position: absolute; right: 9px; top: 0; bottom: 0; color: white; font-size: 15px; -unity-font-style: bold; -unity-text-align: middle-right; }
 .gantt-bar.is-complete { opacity: 0.55; border-color: var(--text-secondary); background-color: var(--surface-pressed); }
 .gantt-bar.is-complete > .gantt-bar-progress { background-color: var(--text-secondary); }
 .gantt-outcome-chip { position: absolute; top: 2px; width: 30px; min-width: 30px; height: 26px; min-height: 26px; padding: 0; margin: 0; border-width: 1px; border-radius: 6px; -unity-text-align: middle-center; font-size: 15px; -unity-font-style: bold; color: white; }

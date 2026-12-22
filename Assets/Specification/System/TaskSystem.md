@@ -1054,13 +1054,17 @@ The Task application must present schedule information as a time-based Gantt vie
   assignment. The projected segments reserve current assignees first, then place unassigned Tasks
   into future worker-availability slots in Work-priority and dependency order.
 - Completed progress and projected remaining work use distinguishable portions of the same bar.
+- The actual completion percentage is anchored at the right edge of each Task bar. Selecting the
+  bar opens a movable, resizable, non-blocking Task detail popup with status, assignment, actual
+  and remaining work, forecast, deadline, prerequisite, and recent output records.
 - Every persisted daily output record appears over its campaign-day position as a compact result
   speech tag that is visibly smaller than the schedule bar. Great Success uses a dark-green `★`,
   Success uses a green `✓`, and Failure uses a red `!`. Selecting the tag opens a non-blocking
   popup with day, worker, Task, output, and primary/parallel context; the tag never expands the row
   or replaces the schedule bar.
 - Locked Tasks remain visible and state why they cannot be entered.
-- The Task application is Gantt-only; it does not combine a Task detail panel with the timeline.
+- The Task application remains Gantt-only and does not combine a persistent Task detail panel with
+  the timeline; Task details appear only in the bar-selected floating popup.
 - The left Work/Task column stays horizontally fixed while only the timeline pans.
 - The timeline begins at the earliest recorded start day among visible incomplete Works and extends
   through the normal forward planning window. Completed and failed Works are omitted so historical
@@ -1094,8 +1098,8 @@ The projected segment is operational guidance, not an immutable reservation. It 
 
 ### Task Detail
 
-Task detail is not displayed inside the Gantt application. If it is reintroduced, it must use a
-separate view so timeline navigation remains dedicated to the Gantt.
+Task detail is displayed as a movable, resizable floating popup selected from a Gantt bar. It must
+not occupy a persistent split panel, replace the timeline, or interfere with timeline navigation.
 
 The selected Task detail must expose:
 

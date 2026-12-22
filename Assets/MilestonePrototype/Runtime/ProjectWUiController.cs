@@ -858,11 +858,13 @@ namespace ProjectW.MilestonePrototype
             GanttBarProjection projection = ProjectWUiProjection.Project(task, estimate, game.Day);
             float left = (projection.StartDay - startDay) * DayWidth + 5f;
             float width = (projection.EndDayExclusive - projection.StartDay) * DayWidth - 10f;
-            var bar = Box("gantt-bar");
+            var bar = new Button();
+            bar.AddToClassList("gantt-bar");
             bar.style.left = left;
             bar.style.width = Math.Max(20f, width);
             bar.EnableInClassList("is-complete", task.State == TaskState.Complete);
             bar.EnableInClassList("is-active", task.State == TaskState.Active);
+            bar.clicked += () => ShowGanttTaskDetailPopup(task, estimate, projection);
             var progress = Box("gantt-bar-progress");
             progress.style.width = Length.Percent(projection.Elapsed01 * 100f);
             bar.Add(progress);
@@ -886,6 +888,84 @@ namespace ProjectW.MilestonePrototype
                     row.Add(outcome);
                 }
             timeline.Add(row);
+        }
+
+        private void ShowGanttTaskDetailPopup(WorkTask task, TaskScheduleEstimate estimate,
+            GanttBarProjection projection)
+        {
+            if (task == null) return;
+            WorkGroup work = game.Groups.FirstOrDefault(item => item.Id == task.GroupId);
+            string workName = work == null ? "소속 작업 없음" : work.Name;
+            string owner = task.AssignedCharacter >= 0 && task.AssignedCharacter < game.Crew.Count
+                ? game.Crew[task.AssignedCharacter].Name
+                : task.ScheduledWorker >= 0 && task.ScheduledWorker < game.Crew.Count
+                    ? game.Crew[task.ScheduledWorker].Name + " · 예약"
+                    : AutomaticOwner(task);
+            string schedule = task.CompletedDay > 0
+                ? $"D{task.StartedDay:00}–D{task.CompletedDay:00} · 실제"
+                : $"D{projection.StartDay:00}–D{projection.EndDayExclusive - 1:00} · 예상";
+            string deadline = task.Deadline == int.MaxValue ? "상시" : $"D{task.Deadline:00}";
+
+            var overlay = Box("modal-overlay");
+            var dialog = Section(task.Name, $"{workName} · {StateLabel(task.State)}");
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1f;
+            scroll.Add(Badge(StateLabel(task.State),
+                task.State == TaskState.Complete ? "success" :
+                task.State == TaskState.Failed ? "error" :
+                task.State == TaskState.Active ? "accent" : "neutral"));
+
+            var metrics = Box("metric-grid");
+            metrics.Add(Metric("실제 진척", $"{task.Completion * 100f:0}%",
+                $"{Math.Min(task.Progress, task.EffectiveRequiredWork):0.#}/{task.EffectiveRequiredWork:0.#}인일"));
+            metrics.Add(Metric("남은 작업", $"{task.RemainingWork:0.#}인일",
+                estimate != null && estimate.ExpectedDailyOutput > 0f
+                    ? $"예상 일일 산출 {estimate.ExpectedDailyOutput:0.#}"
+                    : "현재 산출 기준"));
+            metrics.Add(Metric("일정", schedule, estimate?.StartReason ?? "현재 기록 기준"));
+            metrics.Add(Metric("마감", deadline,
+                task.Deadline != int.MaxValue && projection.EndDayExclusive - 1 > task.Deadline
+                    ? $"예상 {projection.EndDayExclusive - 1 - task.Deadline}일 지연"
+                    : "예상 범위 내"));
+            scroll.Add(metrics);
+
+            var assignment = Section("배치", owner);
+            assignment.Add(Text($"필요 역할  {RoleLabel(task.RequiredRole)} · " +
+                                (task.IsParallelAssignment ? "병행 작업" : "주 작업"), "body"));
+            assignment.Add(Text($"기본 {task.RequiredWork:0.#}인일 · 인수인계/전환 +{task.ContextCostDays:0.#}인일 · " +
+                                $"담당 변경 {task.SplitCount}회", "caption"));
+            scroll.Add(assignment);
+
+            WorkTask prerequisite = string.IsNullOrEmpty(task.PrerequisiteId)
+                ? null
+                : game.Tasks.FirstOrDefault(item => item.Id == task.PrerequisiteId);
+            var dependency = Section("선행 조건",
+                prerequisite == null ? "없음" : prerequisite.Name);
+            if (prerequisite != null)
+                dependency.Add(Text($"{StateLabel(prerequisite.State)} · " +
+                                    $"진척 {prerequisite.Completion * 100f:0}%", "body"));
+            scroll.Add(dependency);
+
+            var history = Section("최근 산출 기록", "최신 기록부터 표시합니다.");
+            int recordsAdded = 0;
+            if (task.Records != null)
+                for (int index = task.Records.Count - 1; index >= 0 && recordsAdded < 8; index--)
+                {
+                    TaskRecord record = task.Records[index];
+                    if (record == null) continue;
+                    history.Add(Text($"D{record.Day:00} · {record.Actor} · " +
+                                     $"{(record.Kind == RecordKind.Output ? $"+{record.Output:0.#}인일" : record.Text)}",
+                        record.Kind == RecordKind.Issue ? "warning-text" : "muted"));
+                    recordsAdded++;
+                }
+            if (recordsAdded == 0) history.Add(Text("아직 기록된 산출이 없습니다.", "muted"));
+            scroll.Add(history);
+            dialog.Add(scroll);
+
+            Button close = ActionButton("닫기", "secondary");
+            close.clicked += () => ClosePopup(overlay);
+            dialog.Add(close);
+            ShowFloatingPopup(overlay, dialog);
         }
 
         private static string TaskOutcomeMark(TaskOutcome outcome) =>
