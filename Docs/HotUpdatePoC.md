@@ -39,8 +39,8 @@ native plugins, Android settings, Unity, or HybridCLR change.
 
 - Base version: `27`
 - Artifact: `APK/ProjectW-HybridCLR.apk`
-- Size: pending v27 build verification
-- SHA-256: pending v27 build verification
+- Size: `53,392,038` bytes (`50.92 MiB`)
+- SHA-256: `148e496b94c33e2d97e04ffef0964293641d35e146c38028861c6133a7fb8034`
 - Required for: the StudioUI UI Toolkit title and operations workspace, the reviewed interaction
   and motion system (including focus and reduced motion), the unified remote Addressables
   catalog/content pipeline, all fixed Bootstrap operations, centered floating popups with full-header
