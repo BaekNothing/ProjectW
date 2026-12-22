@@ -37,10 +37,10 @@ native plugins, Android settings, Unity, or HybridCLR change.
 
 ### Current base APK
 
-- Base version: `26`
+- Base version: `27`
 - Artifact: `APK/ProjectW-HybridCLR.apk`
-- Size: `53,359,958` bytes (`50.89 MiB`)
-- SHA-256: `557f2ec3b2135513ce74d8814b39481a65b5c7b06552b624f517f34d65c23745`
+- Size: pending v27 build verification
+- SHA-256: pending v27 build verification
 - Required for: the StudioUI UI Toolkit title and operations workspace, the reviewed interaction
   and motion system (including focus and reduced motion), the unified remote Addressables
   catalog/content pipeline, all fixed Bootstrap operations, centered floating popups with full-header
@@ -50,7 +50,11 @@ native plugins, Android settings, Unity, or HybridCLR change.
   code-drawn three-frame boiling-line treatment on major workspace boundaries and section panels,
   plus the patchable remote StudioUI shell and its APK fallback.
 
-Base APK v26 loads `ui/studio/root` from the active patch's staged Addressables catalog before UI
+Base APK v27 retains the v26 remote StudioUI flow and adds a paper-toned fixed loading panel while
+the channel, manifest, and immutable patch files are checked and verified. This panel necessarily
+lives in Bootstrap because HotUpdate has not started yet.
+
+Base APK v26 introduced loading `ui/studio/root` from the active patch's staged Addressables catalog before UI
 binding. After Addressables initialization, it clears the APK default resource locators so the
 active patch catalog owns duplicate addresses. If the catalog or remote UI is unavailable, it uses
 the frozen `Resources/StudioUI` fallback. Install this APK once; subsequent UXML, USS, PNG,

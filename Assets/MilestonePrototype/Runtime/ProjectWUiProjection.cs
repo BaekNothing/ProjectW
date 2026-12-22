@@ -127,7 +127,7 @@ namespace ProjectW.MilestonePrototype
             foreach (WorkTask task in game.Tasks)
             {
                 WorkGroup group = game.Groups.FirstOrDefault(item => item.Id == task.GroupId);
-                bool planningTask = task.Id == MilestoneSimulation.PlanningTaskId;
+                bool planningTask = MilestoneSimulation.IsPlanningPipelineTask(task);
                 if (group == null || !game.IsWorkVisible(group) || task.State == TaskState.Failed ||
                     !task.Required && !planningTask) continue;
 

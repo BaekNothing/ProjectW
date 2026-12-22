@@ -707,6 +707,9 @@ External data includes:
 
 - After Bootstrap has selected and loaded a valid HotUpdate assembly, the player first sees a
   dedicated title screen instead of the operations desktop.
+- Asynchronous portrait/content completion must not rebuild the operations desktop or open a
+  decision popup while the title screen is visible. Operational popups begin only after
+  `운영 시작` enters the desktop.
 - The title screen presents `PROJECT W`, `운영 시작`, and an adjacent `시작 옵션` action.
 - `운영 시작` enters the operations desktop and restores a valid campaign save when one exists.
 - Title Options provides the basic startup operations: reset campaign data, reset desktop layout,
@@ -723,6 +726,11 @@ External data includes:
 - The fixed Bootstrap scene remains the only Unity scene dependency. Title, desktop, and data editor
   are HotUpdate-owned screen states created through `IGameEntry`, so fixed scenes never reference
   HotUpdate implementation types directly.
+- Before HotUpdate starts, the fixed Bootstrap presents a paper-toned `PROJECT W` loading panel,
+  Korean stage status, verified-file progress, and an optional diagnostics drawer instead of a
+  featureless black screen.
+- When resources reach zero, every pending operational popup is replaced by one non-dismissible
+  `진행 불능` popup. Its only action returns to the title, where campaign reset remains available.
 - Interactive controls expose distinct hover, focus, pressed, selected, and disabled states. Focus
   uses a visible ring in both light and dark themes rather than relying on color fill alone.
 - Repeated input feedback uses the shared `70 / 110 / 150 / 240 ms` press, fade, small, and standard
@@ -913,12 +921,15 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
   output by the externally configured `PlanningPerkOutputMultiplier`, default `1.25`.
 - A planning cycle requires `PlanningCycleWork`, default `3` person-days. Completion creates
   `PlanningProposalMin..PlanningProposalMax`, default `3..4`, candidate proposals attributed to
-  the completing planner, resets the same Task to zero, and immediately begins the next cycle.
+  the completing planner, preserves that completed Task as a distinct Gantt/history row, and
+  immediately issues the next numbered Task to the same planner. The permanent Work therefore
+  remains continuous without stretching one recycled bar indefinitely.
 - FULL AUTO appoints an eligible free planner and repeatedly submits the strongest affordable
   risk-adjusted candidates after a batch is produced, up to the normal pending-proposal cap. AUTO
   OFF never appoints a new planner, but a
   planner already assigned by the player continues producing work on manually advanced days.
-- Candidate, planner attribution, repeating-Task progress, and forecast state survive save/restore.
+- Candidate, planner attribution, completed planning-cycle rows, current-cycle progress, and
+  forecast state survive save/restore.
   Legacy saves receive the internal planning Work and Task without losing existing state.
 - Submitted proposals retain the existing boss review, revision mail, investment cost, deadlines,
   reward, and Work/Task execution rules. The generated execution Tasks have no artificial serial
@@ -1274,13 +1285,13 @@ Base APK v6 uses the project's active Input System package rather than the disab
 - Base APK v6 preserves the required `Unity.InputSystem` types and embeds the same behavior for
   offline fallback.
 
-### Current Base APK v26 Activation
+### Current Base APK v27 Activation
 
-- The currently supported installed baseline is base APK v26. Base APK v19 added the reviewed
+- The currently supported installed baseline is base APK v27. Base APK v19 added the reviewed
   pointer-move, pointer-capture, release, and picking-mode surface used by persistent floating popups;
   v20 adds the exact `ScrollView.scrollOffset` getter and setter used by retained Gantt browsing;
   v21 embeds the centered popup, header feedback, fixed footer, corner resize, and interview wrapping styles.
-- Current development patches declare `minBaseVersion = 26`. Earlier base compatibility notes in
+- Current development patches declare `minBaseVersion = 27`. Earlier base compatibility notes in
   this document are historical constraints, not supported alternatives for the active dev channel.
 - The exact approved AOT and Contracts surface remains authoritative in
   `Assets/Specification/Operation/HotUpdateAotSafety.md`; this section does not authorize additional
@@ -1314,6 +1325,10 @@ Base APK v6 uses the project's active Input System package rather than the disab
   a frozen fallback for missing content, embedded startup, and rollback. Patch health is reported
   only after a root binds successfully. Routine UXML, USS, PNG, portrait, and reviewed UI-animation
   changes must be released as unified patches rather than triggering another APK.
+- Base APK v27 replaces the pre-HotUpdate black frame with a fixed, paper-toned loading panel and
+  verified-file progress. This presentation lives in `PatchBootstrapper` because patch selection,
+  download, and verification happen before any HotUpdate UI can run. It therefore requires this
+  one base reinstall; later gameplay and remote StudioUI presentation remain patch-first.
 - Saturday and Sunday columns use a distinct background treatment and weekday labels so the
   non-working weekend cadence remains identifiable across the full planning horizon.
 - An unassigned Task row shows its next automatic-assignment candidate when one can currently be

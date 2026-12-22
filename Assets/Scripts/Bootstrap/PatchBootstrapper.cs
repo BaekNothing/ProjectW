@@ -14,7 +14,7 @@ namespace ProjectW.Bootstrap
 {
     public sealed class PatchBootstrapper : MonoBehaviour, IPatchDiagnostics
     {
-        public const int BaseVersion = 26;
+        public const int BaseVersion = 27;
         private readonly PlayerPrefsStringStorage storage = new PlayerPrefsStringStorage();
         public const string DefaultChannelUrl =
             "https://raw.githubusercontent.com/BaekNothing/ProjectW/ai-integration/PatchChannels/dev.json";
@@ -37,6 +37,10 @@ namespace ProjectW.Bootstrap
         private string activeVersion = "none";
         private string patchResult = "not checked";
         private bool updateInProgress;
+        private int downloadedFileCount;
+        private int downloadFileCount;
+        private long downloadedBytes;
+        private long downloadTotalBytes;
         private readonly object logLock = new object();
         private readonly List<DiagnosticLog> diagnosticLogs = new List<DiagnosticLog>();
         private Vector2 diagnosticScroll;
@@ -44,6 +48,9 @@ namespace ProjectW.Bootstrap
         private GUIStyle diagnosticHeader;
         private GUIStyle diagnosticBody;
         private GUIStyle diagnosticError;
+        private GUIStyle loadingTitle;
+        private GUIStyle loadingEyebrow;
+        private GUIStyle loadingStatus;
 
         public string ActiveVersion => activeVersion;
         public string InstalledVersion => ReadManifest(currentPath)?.patchVersion ?? "none";
@@ -86,7 +93,7 @@ namespace ProjectW.Bootstrap
                 cameraObject.tag = "MainCamera";
                 Camera camera = cameraObject.AddComponent<Camera>();
                 camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = Color.black;
+                camera.backgroundColor = new Color(.94f, .93f, .89f);
                 camera.cullingMask = 0;
             }
 
@@ -134,6 +141,10 @@ namespace ProjectW.Bootstrap
 
         private IEnumerator TryInstallRemotePatch()
         {
+            downloadedFileCount = 0;
+            downloadFileCount = 0;
+            downloadedBytes = 0;
+            downloadTotalBytes = 0;
             status = "업데이트 채널 확인 중...";
             patchResult = "checking channel";
             AddDiagnostic(LogType.Log, $"Channel request: {channelUrl}");
@@ -193,6 +204,8 @@ namespace ProjectW.Bootstrap
 
             status = $"패치 {manifest.patchVersion} 다운로드 중...";
             patchResult = $"downloading {manifest.patchVersion}";
+            downloadFileCount = manifest.files.Length;
+            downloadTotalBytes = manifest.files.Sum(file => file.size);
             RecreateDirectory(stagingPath);
             bool succeeded = true;
             foreach (PatchFile file in manifest.files)
@@ -208,6 +221,8 @@ namespace ProjectW.Bootstrap
                     succeeded = false;
                     break;
                 }
+                downloadedFileCount++;
+                downloadedBytes += file.size;
                 AddDiagnostic(LogType.Log, $"Verified {file.name} ({file.size} bytes)");
             }
 
@@ -454,20 +469,52 @@ namespace ProjectW.Bootstrap
             GUI.depth = -1000;
             GUI.matrix = Matrix4x4.identity;
 
+            Color previousColor = GUI.color;
+            GUI.color = new Color(.94f, .93f, .89f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = previousColor;
+
             DiagnosticLog[] logs;
             lock (logLock) logs = diagnosticLogs.ToArray();
             string installed = ReadManifest(currentPath)?.patchVersion ?? "none";
-            float width = Mathf.Min(Screen.width - 24, 920);
+            float width = Mathf.Min(Screen.width - 32, 760);
+            float left = (Screen.width - width) * .5f;
+            float top = Mathf.Max(18f, Screen.height * .16f);
+            float progress = downloadFileCount > 0
+                ? Mathf.Clamp01(downloadedFileCount / (float)downloadFileCount)
+                : patchResult == "checking manifest" ? .24f : .08f;
 
-            GUILayout.BeginArea(new Rect(12, 10, width, Screen.height - 20));
+            GUILayout.BeginArea(new Rect(left, top, width, Screen.height - top - 18));
             GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Space(18);
+            GUILayout.Label("PATCH DELIVERY", loadingEyebrow);
+            GUILayout.Label("PROJECT W", loadingTitle);
+            GUILayout.Space(8);
+            GUILayout.Label(status, loadingStatus);
+            GUILayout.Space(16);
+            Rect progressRect = GUILayoutUtility.GetRect(width - 48, 14);
+            previousColor = GUI.color;
+            GUI.color = new Color(.79f, .81f, .79f);
+            GUI.DrawTexture(progressRect, Texture2D.whiteTexture);
+            GUI.color = new Color(.12f, .31f, .52f);
+            GUI.DrawTexture(new Rect(progressRect.x, progressRect.y,
+                progressRect.width * progress, progressRect.height), Texture2D.whiteTexture);
+            GUI.color = previousColor;
+            GUILayout.Space(10);
+            string progressLabel = downloadFileCount > 0
+                ? $"검증 완료 {downloadedFileCount}/{downloadFileCount} · " +
+                  $"{downloadedBytes / 1024f / 1024f:0.0}/{downloadTotalBytes / 1024f / 1024f:0.0} MB"
+                : "안전한 최신 작업 환경을 준비하고 있습니다.";
+            GUILayout.Label(progressLabel, diagnosticBody);
+            GUILayout.Space(14);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"PATCH  active:{activeVersion}  installed:{installed}  state:{status}", diagnosticHeader);
+            GUILayout.Label($"실행 {activeVersion}  ·  설치 {installed}", diagnosticHeader);
             GUILayout.FlexibleSpace();
             if (logs.Length > 0 && GUILayout.Button(diagnosticsExpanded ? "로그 닫기" : $"로그 {logs.Length}", GUILayout.Width(92)))
                 diagnosticsExpanded = !diagnosticsExpanded;
             GUILayout.EndHorizontal();
             GUILayout.Label($"last patch result: {patchResult}", diagnosticBody);
+            GUILayout.Space(10);
             GUILayout.EndVertical();
 
             if (diagnosticsExpanded && logs.Length > 0)
@@ -538,8 +585,33 @@ namespace ProjectW.Bootstrap
         private void EnsureDiagnosticStyles()
         {
             if (diagnosticHeader != null) return;
-            diagnosticHeader = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, fontSize = 13 };
-            diagnosticBody = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = 12 };
+            Color ink = new Color(.07f, .15f, .23f);
+            Color muted = new Color(.29f, .34f, .36f);
+            loadingEyebrow = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 14
+            };
+            loadingEyebrow.normal.textColor = new Color(.12f, .31f, .52f);
+            loadingTitle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 34
+            };
+            loadingTitle.normal.textColor = ink;
+            loadingStatus = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
+                fontSize = 18
+            };
+            loadingStatus.normal.textColor = ink;
+            diagnosticHeader = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, fontSize = 14 };
+            diagnosticHeader.normal.textColor = ink;
+            diagnosticBody = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = 13 };
+            diagnosticBody.normal.textColor = muted;
             diagnosticError = new GUIStyle(diagnosticBody);
             diagnosticError.normal.textColor = new Color(1f, .35f, .25f);
         }

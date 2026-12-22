@@ -195,7 +195,9 @@ namespace ProjectW.MilestonePrototype
             Debug.Log(complete
                 ? "Layered office crew portraits loaded from the active content catalog."
                 : "Some crew portrait layers failed; complete or text fallbacks remain active.");
-            if (pageContent != null && (activePage == "crew" || activePage == "schedule")) Navigate(activePage);
+            if (pageContent != null && desktopScreen != null &&
+                desktopScreen.style.display == DisplayStyle.Flex &&
+                (activePage == "crew" || activePage == "schedule")) Navigate(activePage);
         }
 
         private void BuildDocument(VisualTreeAsset template)
@@ -566,7 +568,7 @@ namespace ProjectW.MilestonePrototype
                 default: BuildSchedule(); break;
             }
             RefreshChrome();
-            ShowIncidentModalIfNeeded();
+            ShowBlockingModalIfNeeded();
         }
 
         private void RefreshChrome()
@@ -2574,12 +2576,42 @@ namespace ProjectW.MilestonePrototype
 
         private void AdvanceDay()
         {
-            if (!game.CanAdvanceDay) { ShowIncidentModalIfNeeded(); return; }
+            if (!game.CanAdvanceDay) { ShowBlockingModalIfNeeded(); return; }
             if (skipToNextEvent) game.AdvanceToNextEvent();
             else game.AdvanceDay();
             simulatedDayElapsed = 0f;
             lastAutomationUpdateAt = Time.unscaledTime;
             SaveAndRefresh(activePage);
+        }
+
+        private void ShowBlockingModalIfNeeded()
+        {
+            if (desktopScreen == null || desktopScreen.style.display != DisplayStyle.Flex) return;
+            if (game.IsLost)
+            {
+                ShowGameOverModal();
+                return;
+            }
+            ShowIncidentModalIfNeeded();
+        }
+
+        private void ShowGameOverModal()
+        {
+            const string popupName = "game-over";
+            if (modalHost.Q<VisualElement>(popupName) != null) return;
+            modalHost.Clear();
+            var overlay = Box("modal-overlay");
+            overlay.name = popupName;
+            var dialog = Section("진행 불능", "운영 자원이 모두 소진되어 캠페인을 계속할 수 없습니다.");
+            dialog.Add(Badge("GAME OVER", "error"));
+            Button title = ActionButton("타이틀로 돌아가기", "primary");
+            title.clicked += () =>
+            {
+                modalHost.Clear();
+                ShowTitle();
+            };
+            dialog.Add(title);
+            ShowModal(overlay, dialog);
         }
 
         private void ShowIncidentModalIfNeeded()
@@ -2762,8 +2794,8 @@ namespace ProjectW.MilestonePrototype
             PlayerPrefs.SetInt(ReduceMotionKey, reduceMotion ? 1 : 0);
             PlayerPrefs.Save();
             ApplyMotionPreference();
-            if (titleScreen.style.display == DisplayStyle.Flex) ShowTitleOptions();
-            else Navigate(activePage);
+            if (desktopScreen != null && desktopScreen.style.display == DisplayStyle.Flex)
+                Navigate(activePage);
         }
 
         private void ApplyMotionPreference()
@@ -2831,7 +2863,7 @@ namespace ProjectW.MilestonePrototype
             if (!game.CanAdvanceDay)
             {
                 RefreshChrome();
-                ShowIncidentModalIfNeeded();
+                ShowBlockingModalIfNeeded();
                 return;
             }
 

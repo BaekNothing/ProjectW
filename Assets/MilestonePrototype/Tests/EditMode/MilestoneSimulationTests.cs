@@ -101,8 +101,25 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.ReadyMadeProposals,
                 Has.All.Matches<ReadyMadeProposal>(proposal =>
                     proposal.PlannerName == game.Crew[capable].Name));
-            Assert.That(game.PlanningTask.State, Is.EqualTo(TaskState.Active));
-            Assert.That(game.PlanningTask.Progress, Is.LessThan(game.PlanningTask.RequiredWork));
+            Assert.That(planning.State, Is.EqualTo(TaskState.Complete));
+            Assert.That(planning.CompletedDay, Is.InRange(1, game.Day));
+            Assert.That(game.PlanningTask, Is.Not.SameAs(planning));
+            Assert.That(game.PlanningTask.Id, Does.StartWith(
+                MilestoneSimulation.PlanningTaskId + "-cycle-"));
+            Assert.That(game.PlanningTask.State, Is.EqualTo(TaskState.Available));
+            Assert.That(game.PlanningTask.Progress, Is.Zero);
+            Assert.That(game.PlanningTask.AssignedCharacter, Is.EqualTo(capable));
+            Assert.That(game.Tasks.FindAll(MilestoneSimulation.IsPlanningPipelineTask),
+                Has.Count.EqualTo(2));
+
+            var restored = new MilestoneSimulation(TaskSystemDataLoader.Load(), 38);
+            Assert.That(restored.Restore(game.CreateSnapshot()), Is.True);
+            Assert.That(restored.Tasks.FindAll(MilestoneSimulation.IsPlanningPipelineTask),
+                Has.Count.EqualTo(2));
+            Assert.That(restored.PlanningTask.Id, Is.EqualTo(game.PlanningTask.Id));
+            Assert.That(restored.Tasks.Exists(task =>
+                MilestoneSimulation.IsPlanningPipelineTask(task) &&
+                task.State == TaskState.Complete), Is.True);
         }
 
         [Test]
@@ -2459,7 +2476,7 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void BaseVersionMatchesCurrentAotBaseline()
         {
-            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(26));
+            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(27));
         }
 
         [Test]

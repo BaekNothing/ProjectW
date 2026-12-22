@@ -641,3 +641,24 @@ unreviewed Addressables asset types. Those dependencies still require exact-memb
 when absent from v26, a base rebuild. Patches using the remote StudioUI shell must declare
 `minBaseVersion = 26`; device compatibility requires an on-device cold-start, fallback-start,
 theme, navigation, popup, portrait, line-animation, and rollback smoke test.
+
+## Base APK v27 AOT Baseline
+
+Base APK v27 adds the fixed pre-HotUpdate loading presentation. The patch channel and every file in
+the unified manifest must be selected, downloaded, and verified before the HotUpdate UI exists, so
+this screen cannot be delivered by the patch assembly itself.
+
+It must bundle:
+
+- `BaseVersion = 27`;
+- the complete v26 preservation and remote-content surface;
+- the paper-toned `PatchBootstrapper.OnGUI` loading panel, stage status, verified-file progress,
+  and existing optional diagnostic log drawer;
+- the latest embedded HotUpdate DLL, gameplay data, remote StudioUI catalog, and generated Android
+  AOT metadata.
+
+The loading panel uses only fixed-layer IMGUI, `Texture2D.whiteTexture`, color, rectangle, and
+layout members compiled directly into the new base. It does not expand the HotUpdate-authorized
+surface. Development patches built after activation declare `minBaseVersion = 27`. Device
+compatibility requires an on-device cold-start download, no-update start, failed-network fallback,
+and transition into the title screen.
