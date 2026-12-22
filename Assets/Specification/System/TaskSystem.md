@@ -314,6 +314,18 @@ Completion immediately refreshes dependent states. A newly unlocked Task can be 
 - Final daily progress is `worker daily output × primary or parallel output × competency multiplier
   × specialty fit × dissatisfaction efficiency × condition outcome multiplier`, then the existing
   prerequisite progress cap is applied.
+- When a prerequisite Task records Great Success but remains incomplete, each same-worker
+  downstream parallel Task has an `80%` chance to receive `0.3` person-day of spillover progress.
+  This represents the worker using the freed margin to check the downstream work and may exceed the
+  ordinary early-progress cap.
+- A Task with at most `0.5` person-day remaining receives a one-day closeout priority when it
+  already has a waiting assignee or is the only required Task preventing its Work from completing.
+  The closeout may finish through an ordinary prerequisite cap and records its actor and output.
+- A parallel Task above `80%` completion that produces no progress for `14` consecutive campaign
+  days is limit-closed. Its unfinished fraction is persisted as a completion-quality penalty:
+  aggregate project completion and stakeholder fit retain that deficit, and the next Task directly
+  depending on it shifts outcome probability from Great Success toward Failure. The issue and
+  penalty remain visible in Task records and detail.
 - Fatigue 100 does not make a worker unavailable, remove an assignment, or stop ongoing work.
   The worker continues at the low output multiplier. Only explicit interruption causes such as
   injury or scheduled rest stop work.
@@ -458,6 +470,8 @@ Completion immediately refreshes dependent states. A newly unlocked Task can be 
 - Dependency order determines sequence. Tasks with no dependency between them may remain parallel
   and start on the same day.
 - The Gantt view uses this shared preview for bar start, duration, end, and dependency arrows.
+- Assigned parallel Tasks use the same dependency-aware start calculation. They never advertise a
+  perpetual today-completion while an unfinished prerequisite pushes their executable start later.
 
 ## Task Detail Page
 
@@ -1057,6 +1071,8 @@ The Task application must present schedule information as a time-based Gantt vie
 - The actual completion percentage is anchored at the right edge of each Task bar. Selecting the
   bar opens a movable, resizable, non-blocking Task detail popup with status, assignment, actual
   and remaining work, forecast, deadline, prerequisite, and recent output records.
+- The percentage uses dark navy text on a translucent light backing so it remains legible over both
+  filled blue bars and pale projected segments, including Tasks forecast to finish today.
 - Every persisted daily output record appears over its campaign-day position as a compact result
   speech tag that is visibly smaller than the schedule bar. Great Success uses a dark-green `★`,
   Success uses a green `✓`, and Failure uses a red `!`. Selecting the tag opens a non-blocking

@@ -139,8 +139,11 @@ namespace ProjectW.MilestonePrototype
                 }
 
                 requiredWork += Math.Max(0f, task.EffectiveRequiredWork);
+                float quality = task.State == TaskState.Complete
+                    ? 1f - Math.Max(0f, Math.Min(1f, task.ForcedCompletionPenalty))
+                    : 1f;
                 completedWork += Math.Min(Math.Max(0f, task.Progress),
-                    Math.Max(0f, task.EffectiveRequiredWork));
+                    Math.Max(0f, task.EffectiveRequiredWork)) * quality;
                 if (task.State != TaskState.Complete)
                 {
                     incomplete++;

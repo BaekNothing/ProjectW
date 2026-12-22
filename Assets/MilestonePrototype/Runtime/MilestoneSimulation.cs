@@ -131,6 +131,7 @@ namespace ProjectW.MilestonePrototype
 
         private sealed class DailyCrewTaskResult
         {
+            public string TaskId;
             public string GroupId;
             public int CrewIndex;
             public bool Paused;
@@ -2845,6 +2846,12 @@ namespace ProjectW.MilestonePrototype
 
             var dailyTaskResults = new DailyCrewTaskResult[Tasks.Count];
             int dailyTaskResultCount = 0;
+            foreach (WorkTask task in Tasks)
+                if (task.State != TaskState.Complete && task.State != TaskState.Failed)
+                {
+                    task.LastOutput = 0f;
+                    task.LastOutcome = TaskOutcome.None;
+                }
             foreach (WorkTask task in Tasks.Where(candidate =>
                          candidate.AssignedCharacter >= 0 &&
                          candidate.State != TaskState.Complete &&
@@ -2855,6 +2862,7 @@ namespace ProjectW.MilestonePrototype
                 CrewMember member = Crew[worker];
                 var dailyResult = new DailyCrewTaskResult
                 {
+                    TaskId = task.Id,
                     GroupId = task.GroupId,
                     CrewIndex = worker,
                     Paused = pausedCrew[worker],
@@ -2870,6 +2878,9 @@ namespace ProjectW.MilestonePrototype
                 dailyResult.Outcome = task.LastOutcome;
                 dailyTaskResults[dailyTaskResultCount++] = dailyResult;
             }
+            ApplyGreatSuccessSpillover(dailyTaskResults, dailyTaskResultCount, report);
+            ResolveCloseoutPriorityTasks(report, pausedCrew);
+            ResolveStalledParallelTasks(report);
             ResolveDailyCrewRelationships(dailyTaskResults, dailyTaskResultCount, report, weekendRest);
 
             ApplyPayroll(report);
@@ -3294,7 +3305,7 @@ namespace ProjectW.MilestonePrototype
             bool dependencyDelay = ApplyDependencyStart(task, ref startDay, ref rolling, 0);
 
             bool workerDelay = false;
-            WorkTask current = Tasks.FirstOrDefault(candidate =>
+            WorkTask current = task.IsParallelAssignment ? null : Tasks.FirstOrDefault(candidate =>
                 candidate != task &&
                 candidate.AssignedCharacter == crewIndex &&
                 !candidate.IsParallelAssignment &&
@@ -3435,22 +3446,12 @@ namespace ProjectW.MilestonePrototype
                          candidate.State != TaskState.Complete && candidate.State != TaskState.Failed))
             {
                 int worker = task.AssignedCharacter;
-                float output = ExpectedDailyOutput(task, worker);
-                int duration = CeilPositive(task.RemainingWork / output);
-                int completion = Day + Math.Max(0, duration - 1);
-                estimates[estimateCount++] = new TaskScheduleEstimate
-                {
-                    TaskId = task.Id,
-                    WorkerIndex = worker,
-                    ExpectedDailyOutput = output,
-                    EstimatedWork = task.RemainingWork,
-                    DurationDays = duration,
-                    StartDay = Day,
-                    CompletionDay = completion,
-                    StartReason = "현재 담당자의 진행 일정"
-                };
+                TaskScheduleEstimate estimate = EstimateSchedule(task.Id, worker);
+                if (estimate == null) continue;
+                estimate.TaskId = task.Id;
+                estimates[estimateCount++] = estimate;
                 if (!task.IsParallelAssignment)
-                    workerFreeDay[worker] = Math.Max(workerFreeDay[worker], completion + 1);
+                    workerFreeDay[worker] = Math.Max(workerFreeDay[worker], estimate.CompletionDay + 1);
             }
 
             List<WorkTask> pending = Tasks.Where(task => task.AssignedCharacter < 0 &&
@@ -3738,6 +3739,21 @@ namespace ProjectW.MilestonePrototype
                 balance.HighOutputChance, balance.ExhaustedHighOutputChance, exhaustedWeight, 50);
         }
 
+        public void TaskOutputChances(
+            WorkTask task, int fatigue, out int lowChance, out int highChance)
+        {
+            OutputChances(fatigue, out lowChance, out highChance);
+            ApplySuccessChanceModifier(ref lowChance, highChance);
+            if (task == null || string.IsNullOrEmpty(task.PrerequisiteId)) return;
+            WorkTask prerequisite = Tasks.FirstOrDefault(candidate =>
+                candidate.Id == task.PrerequisiteId);
+            if (prerequisite == null || prerequisite.ForcedCompletionPenalty <= 0f) return;
+            int shift = CeilPositive(prerequisite.ForcedCompletionPenalty * 100f *
+                                     balance.ForcedCompletionOutcomePenaltyScale);
+            highChance = Math.Max(0, highChance - shift);
+            lowChance = Math.Min(100 - highChance, lowChance + shift);
+        }
+
         private void ApplySuccessChanceModifier(ref int lowChance, int highChance)
         {
             lowChance = Math.Max(0, Math.Min(100 - highChance,
@@ -3954,7 +3970,7 @@ namespace ProjectW.MilestonePrototype
                 foreach (WorkTask catalogTask in Tasks)
                     if (catalogTask.StakeholderRequestId == requestId && catalogTask.ScopeIncluded &&
                         catalogTask.State != TaskState.Complete) return;
-                float catalogFit = CatalogPlanFit(requestId);
+                float catalogFit = CatalogPlanFit(requestId) * StakeholderCompletionQuality(requestId);
                 if (Day > group.SoftDeadline) catalogFit *= definition.LateScoreMultiplier;
                 CompleteStakeholderScore(state, definition, group,
                     Math.Max(0, Math.Min(100, (int)(catalogFit + .5f))),
@@ -3971,13 +3987,30 @@ namespace ProjectW.MilestonePrototype
                 if (taskDefinition == null) return;
                 taskCount++;
                 int fit = IntentFit(task.SelectedIntentTags, taskDefinition.TargetIntentTags);
-                weightedFit += fit * task.ContributionWeight / 100f;
+                float quality = 1f - Math.Max(0f, Math.Min(1f,
+                    task.ForcedCompletionPenalty));
+                weightedFit += fit * task.ContributionWeight / 100f * quality;
             }
             if (taskCount != 3) return;
             if (Day > group.SoftDeadline) weightedFit *= definition.LateScoreMultiplier;
             CompleteStakeholderScore(state, definition, group,
                 Math.Max(0, Math.Min(100, (int)(weightedFit + .5f))),
                 "가중치 60/30/10의 결과가 합산되었습니다.", report);
+        }
+
+        private float StakeholderCompletionQuality(string requestId)
+        {
+            float totalWeight = 0f;
+            float qualityWeight = 0f;
+            foreach (WorkTask task in Tasks)
+            {
+                if (task.StakeholderRequestId != requestId || !task.ScopeIncluded) continue;
+                float weight = Math.Max(.001f, task.EffectiveRequiredWork);
+                totalWeight += weight;
+                qualityWeight += weight * (1f - Math.Max(0f, Math.Min(1f,
+                    task.ForcedCompletionPenalty)));
+            }
+            return totalWeight <= 0f ? 1f : qualityWeight / totalWeight;
         }
 
         private void CompleteStakeholderScore(
@@ -4439,10 +4472,12 @@ namespace ProjectW.MilestonePrototype
             baseOutput *= RelationshipEfficiencyMultiplier(task, task.AssignedCharacter);
             if (planningTask)
                 baseOutput *= PlanningOutputMultiplier(task.AssignedCharacter);
+            WorkTask prerequisite = string.IsNullOrEmpty(task.PrerequisiteId)
+                ? null
+                : Tasks.FirstOrDefault(candidate => candidate.Id == task.PrerequisiteId);
             int lowOutputChance;
             int highOutputChance;
-            OutputChances(member.Fatigue, out lowOutputChance, out highOutputChance);
-            ApplySuccessChanceModifier(ref lowOutputChance, highOutputChance);
+            TaskOutputChances(task, member.Fatigue, out lowOutputChance, out highOutputChance);
             int outputRoll = random.Next(100);
             TaskOutcome outcome = outputRoll < lowOutputChance
                 ? TaskOutcome.Failure
@@ -4453,9 +4488,6 @@ namespace ProjectW.MilestonePrototype
                 ? balance.LowOutputMultiplier
                 : outcome == TaskOutcome.GreatSuccess ? balance.HighOutputMultiplier : 1f;
             float progress = baseOutput * outputMultiplier * workdayMultiplier;
-            WorkTask prerequisite = string.IsNullOrEmpty(task.PrerequisiteId)
-                ? null
-                : Tasks.FirstOrDefault(candidate => candidate.Id == task.PrerequisiteId);
             if (prerequisite != null && prerequisite.State != TaskState.Complete)
             {
                 float progressLimit = task.EffectiveRequiredWork * balance.PrerequisiteProgressLimit;
@@ -4506,6 +4538,141 @@ namespace ProjectW.MilestonePrototype
                 TryTriggerIncidentCheckpoint(task, member, 50, report);
             if (!stakeholderTask && !planningTask && task.State == TaskState.Complete)
                 TryTriggerIncidentCheckpoint(task, member, 100, report);
+        }
+
+        private void ApplyGreatSuccessSpillover(
+            DailyCrewTaskResult[] results, int resultCount, DayReport report)
+        {
+            for (int resultIndex = 0; resultIndex < resultCount; resultIndex++)
+            {
+                DailyCrewTaskResult result = results[resultIndex];
+                if (result == null || result.Paused || result.Progress <= .001f ||
+                    result.Outcome != TaskOutcome.GreatSuccess) continue;
+                WorkTask source = Tasks.FirstOrDefault(task => task.Id == result.TaskId);
+                if (source == null || source.State == TaskState.Complete ||
+                    source.AssignedCharacter < 0 || source.AssignedCharacter >= Crew.Count ||
+                    Crew[source.AssignedCharacter].InjuryDays > 0) continue;
+                foreach (WorkTask dependent in Tasks)
+                {
+                    if (dependent.PrerequisiteId != source.Id || !dependent.IsParallelAssignment ||
+                        dependent.AssignedCharacter != source.AssignedCharacter ||
+                        dependent.State == TaskState.Complete || dependent.State == TaskState.Failed ||
+                        random.Next(100) >= balance.GreatSuccessSpilloverChance) continue;
+                    float spillover = Math.Min(balance.GreatSuccessSpilloverProgress,
+                        dependent.RemainingWork);
+                    if (spillover <= .001f) continue;
+                    CrewMember member = Crew[source.AssignedCharacter];
+                    if (dependent.StartedDay <= 0) dependent.StartedDay = Day;
+                    dependent.State = TaskState.Active;
+                    dependent.Progress = Math.Min(dependent.EffectiveRequiredWork,
+                        dependent.Progress + spillover);
+                    dependent.LastOutput += spillover;
+                    dependent.LastOutcome = TaskOutcome.Success;
+                    dependent.LastWorker = source.AssignedCharacter;
+                    dependent.DelayDays = 0;
+                    report.Lines.Add($"여유 작업: {member.Name}이 {source.Name} 대성공 뒤 " +
+                                     $"{dependent.Name} +{spillover:0.#}일 지원");
+                    AddRecord(dependent, member.Name, RecordKind.Output,
+                        $"선행 작업 대성공의 여유 작업 · +{spillover:0.#}일 진행",
+                        source.AssignedCharacter, spillover, TaskOutcome.Success, true);
+                    if (dependent.Progress + .001f >= dependent.EffectiveRequiredWork)
+                        CompleteTask(dependent, member, report);
+                }
+            }
+        }
+
+        private void ResolveCloseoutPriorityTasks(DayReport report, bool[] pausedCrew)
+        {
+            foreach (WorkTask task in Tasks)
+            {
+                if (task == null || task.Id == PlanningTaskId ||
+                    (task.State != TaskState.Available && task.State != TaskState.Active) ||
+                    task.RemainingWork <= .001f || task.RemainingWork > .5001f) continue;
+                bool waitingAssignee = task.AssignedCharacter >= 0 &&
+                                       task.AssignedCharacter < Crew.Count;
+                bool closesWork = IsOnlyRequiredTaskRemainingInWork(task);
+                if (!waitingAssignee && !closesWork) continue;
+                int worker = waitingAssignee
+                    ? task.AssignedCharacter
+                    : SelectStaffingWorker(task, true);
+                if (worker < 0 || worker >= Crew.Count ||
+                    pausedCrew != null && worker < pausedCrew.Length && pausedCrew[worker]) continue;
+                CrewMember member = Crew[worker];
+                if (!member.Available || member.InjuryDays > 0 || member.PersonalLeaveDays > 0 ||
+                    member.RestScheduled) continue;
+
+                bool newlyAssigned = task.AssignedCharacter < 0;
+                if (newlyAssigned)
+                {
+                    task.AssignedCharacter = worker;
+                    task.IsParallelAssignment = true;
+                    AddAssignmentRecord(task, worker, "마감 정리 하루 우선 배정");
+                }
+                float closeout = task.RemainingWork;
+                if (task.StartedDay <= 0) task.StartedDay = Day;
+                task.State = TaskState.Active;
+                task.Progress = task.EffectiveRequiredWork;
+                task.LastOutput += closeout;
+                task.LastOutcome = TaskOutcome.Success;
+                task.LastWorker = worker;
+                task.DelayDays = 0;
+                if (newlyAssigned)
+                {
+                    int fatigue = member.Specialty == task.RequiredRole
+                        ? balance.MatchingFatigue : balance.MismatchedFatigue;
+                    member.Fatigue = Math.Min(100, member.Fatigue + fatigue);
+                    member.Experience++;
+                }
+                report.Lines.Add($"마감 우선 처리: {member.Name}이 {task.Name}의 " +
+                                 $"남은 {closeout:0.#}일을 하루 우선순위로 완료");
+                AddRecord(task, member.Name, RecordKind.Output,
+                    $"마감 정리 우선 처리 · +{closeout:0.#}일 진행",
+                    worker, closeout, TaskOutcome.Success, true);
+                CompleteTask(task, member, report);
+            }
+        }
+
+        private bool IsOnlyRequiredTaskRemainingInWork(WorkTask task)
+        {
+            WorkGroup group = ParentWork(task);
+            if (group == null || group.State == WorkState.Failed || !task.Required) return false;
+            foreach (WorkTask other in Tasks)
+                if (other != task && other.GroupId == task.GroupId && other.Required &&
+                    other.State != TaskState.Complete) return false;
+            return true;
+        }
+
+        private void ResolveStalledParallelTasks(DayReport report)
+        {
+            foreach (WorkTask task in Tasks)
+            {
+                if (task == null || task.Id == PlanningTaskId || !task.IsParallelAssignment ||
+                    (task.State != TaskState.Available && task.State != TaskState.Active) ||
+                    task.AssignedCharacter < 0 || task.AssignedCharacter >= Crew.Count)
+                {
+                    if (task != null && task.State != TaskState.Complete) task.DelayDays = 0;
+                    continue;
+                }
+                if (task.Completion <= balance.StalledParallelCompletionThreshold + .001f ||
+                    task.LastOutput > .001f)
+                {
+                    task.DelayDays = 0;
+                    continue;
+                }
+                task.DelayDays++;
+                if (task.DelayDays < balance.StalledParallelForceDays) continue;
+
+                CrewMember member = Crew[task.AssignedCharacter];
+                float actualCompletion = task.Completion;
+                task.ForcedCompletionPenalty = Math.Max(task.ForcedCompletionPenalty,
+                    1f - actualCompletion);
+                AddRecord(task, member.Name, RecordKind.Issue,
+                    $"장기 정체 {task.DelayDays}일 뒤 제한 마감 · 품질 감점 " +
+                    $"{task.ForcedCompletionPenalty * 100f:0}%", task.AssignedCharacter);
+                report.Lines.Add($"제한 마감: {task.Name} · {actualCompletion * 100f:0}% 상태에서 " +
+                                 $"{task.DelayDays}일 정체로 완료 처리, 품질·후속 판정 감점");
+                CompleteTask(task, member, report);
+            }
         }
 
         private void CompletePlanningCycle(WorkTask task, CrewMember planner, DayReport report)
@@ -5395,6 +5562,9 @@ namespace ProjectW.MilestonePrototype
                 BackfillRequiredCompetencies(task);
                 NormalizeStakeholderTaskBlock(task);
                 task.Records = task.Records ?? new List<TaskRecord>();
+                task.ForcedCompletionPenalty = Math.Max(0f,
+                    Math.Min(1f, task.ForcedCompletionPenalty));
+                if (task.DelayDays < 0) task.DelayDays = 0;
                 WorkGroup group = ParentWork(task);
                 if (group != null) task.Deadline = group.HardDeadline;
             }

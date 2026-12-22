@@ -385,6 +385,14 @@ namespace ProjectW.MilestonePrototype
                 data.Balance.SalaryIncrease < 0 ||
                 data.Balance.PrerequisiteProgressLimit < 0f ||
                 data.Balance.PrerequisiteProgressLimit > 1f ||
+                data.Balance.GreatSuccessSpilloverChance < 0 ||
+                data.Balance.GreatSuccessSpilloverChance > 100 ||
+                data.Balance.GreatSuccessSpilloverProgress <= 0f ||
+                data.Balance.StalledParallelCompletionThreshold <= 0f ||
+                data.Balance.StalledParallelCompletionThreshold >= 1f ||
+                data.Balance.StalledParallelForceDays < 1 ||
+                data.Balance.ForcedCompletionOutcomePenaltyScale < 0f ||
+                data.Balance.ForcedCompletionOutcomePenaltyScale > 1f ||
                 data.Balance.LowOutputChance < 0 ||
                 data.Balance.HighOutputChance < 0 ||
                 data.Balance.LowOutputChance + data.Balance.HighOutputChance > 100 ||

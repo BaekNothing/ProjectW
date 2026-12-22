@@ -1510,6 +1510,144 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void AssignedParallelScheduleWaitsForPrerequisiteForecast()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            UsePlanningTestFixture(data);
+            var game = new MilestoneSimulation(data, 1);
+            Assert.That(game.Assign(RootTaskId, 1), Is.True);
+            Assert.That(game.AssignParallel(DependentTaskBId, 1), Is.True);
+
+            TaskScheduleEstimate[] schedule = game.BuildPrioritySchedule();
+            TaskScheduleEstimate root = Array.Find(schedule, item => item.TaskId == RootTaskId);
+            TaskScheduleEstimate dependent = Array.Find(schedule,
+                item => item.TaskId == DependentTaskBId);
+
+            Assert.That(root, Is.Not.Null);
+            Assert.That(dependent, Is.Not.Null);
+            Assert.That(dependent.StartDay, Is.GreaterThan(root.CompletionDay));
+            Assert.That(dependent.StartReason, Does.Contain("선행 일정"));
+        }
+
+        [Test]
+        public void GreatSuccessCanSpillPointThreeWorkIntoBlockedParallelSuccessor()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            UsePlanningTestFixture(data);
+            DisableAccidents(data);
+            data.Balance.GreatSuccessSpilloverChance = 100;
+            data.Balance.FreshLowOutputChance = 0;
+            data.Balance.LowOutputChance = 0;
+            data.Balance.ExhaustedLowOutputChance = 0;
+            data.Balance.FreshHighOutputChance = 100;
+            data.Balance.HighOutputChance = 100;
+            data.Balance.ExhaustedHighOutputChance = 100;
+            Array.Find(data.Tasks, task => task.Id == RootTaskId).RequiredWork = 100f;
+            var game = new MilestoneSimulation(data, 1);
+            game.SetCompetencyAutoAssignment(false);
+            Assert.That(game.Assign(RootTaskId, 1), Is.True);
+            Assert.That(game.AssignParallel(DependentTaskBId, 1), Is.True);
+            WorkTask dependent = game.Tasks.Find(task => task.Id == DependentTaskBId);
+            float cap = dependent.EffectiveRequiredWork * data.Balance.PrerequisiteProgressLimit;
+            dependent.Progress = cap;
+            dependent.StartedDay = 1;
+            dependent.State = TaskState.Active;
+
+            game.AdvanceDay();
+
+            Assert.That(dependent.Progress, Is.EqualTo(cap + .3f).Within(.001f));
+            Assert.That(dependent.Records.Exists(record =>
+                record.Text.Contains("대성공의 여유 작업")), Is.True);
+        }
+
+        [Test]
+        public void HalfDayCloseoutPriorityFinishesWaitingParallelTask()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            UsePlanningTestFixture(data);
+            DisableAccidents(data);
+            ForceSuccessOutcome(data);
+            Array.Find(data.Tasks, task => task.Id == RootTaskId).RequiredWork = 100f;
+            var game = new MilestoneSimulation(data, 1);
+            game.SetCompetencyAutoAssignment(false);
+            Assert.That(game.Assign(RootTaskId, 1), Is.True);
+            Assert.That(game.AssignParallel(DependentTaskBId, 1), Is.True);
+            WorkTask dependent = game.Tasks.Find(task => task.Id == DependentTaskBId);
+            dependent.Progress = dependent.EffectiveRequiredWork - .4f;
+            dependent.StartedDay = 1;
+            dependent.State = TaskState.Active;
+
+            game.AdvanceDay();
+
+            Assert.That(dependent.State, Is.EqualTo(TaskState.Complete));
+            Assert.That(dependent.ForcedCompletionPenalty, Is.Zero);
+            Assert.That(dependent.Records.Exists(record =>
+                record.Text.Contains("마감 정리 우선 처리")), Is.True);
+        }
+
+        [Test]
+        public void HalfDayCloseoutPriorityStaffsLastRequiredTaskForOneDay()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            UsePlanningTestFixture(data);
+            DisableAccidents(data);
+            ForceSuccessOutcome(data);
+            var game = new MilestoneSimulation(data, 1);
+            game.SetCompetencyAutoAssignment(false);
+            WorkTask closeout = game.Tasks.Find(task => task.Id == DependentTaskBId);
+            foreach (WorkTask task in game.Tasks)
+                if (task.GroupId == PlanningWorkId && task.Required && task != closeout)
+                {
+                    task.Progress = task.EffectiveRequiredWork;
+                    task.State = TaskState.Complete;
+                    task.StartedDay = 1;
+                    task.CompletedDay = 1;
+                }
+            closeout.Progress = closeout.EffectiveRequiredWork - .4f;
+            closeout.StartedDay = 1;
+            closeout.State = TaskState.Active;
+
+            game.AdvanceDay();
+
+            Assert.That(closeout.State, Is.EqualTo(TaskState.Complete));
+            Assert.That(closeout.AssignedCharacter, Is.GreaterThanOrEqualTo(0));
+            Assert.That(closeout.Records.Exists(record =>
+                record.Text.Contains("마감 정리 우선 처리")), Is.True);
+        }
+
+        [Test]
+        public void StalledParallelTaskLimitClosesWithQualityAndSuccessorPenalty()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            UsePlanningTestFixture(data);
+            DisableAccidents(data);
+            ForceSuccessOutcome(data);
+            data.Balance.GreatSuccessSpilloverChance = 0;
+            Array.Find(data.Tasks, task => task.Id == RootTaskId).RequiredWork = 100f;
+            var game = new MilestoneSimulation(data, 1);
+            game.SetCompetencyAutoAssignment(false);
+            Assert.That(game.Assign(RootTaskId, 1), Is.True);
+            Assert.That(game.AssignParallel(DependentTaskBId, 1), Is.True);
+            WorkTask dependent = game.Tasks.Find(task => task.Id == DependentTaskBId);
+            dependent.Progress = dependent.EffectiveRequiredWork * .825f;
+            dependent.StartedDay = 1;
+            dependent.State = TaskState.Active;
+
+            for (int day = 0; day < 14; day++) game.AdvanceDay();
+
+            Assert.That(dependent.State, Is.EqualTo(TaskState.Complete));
+            Assert.That(dependent.ForcedCompletionPenalty, Is.EqualTo(.175f).Within(.001f));
+            WorkTask successor = game.Tasks.Find(task => task.Id == OptionalTaskId);
+            successor.PrerequisiteId = dependent.Id;
+            game.TaskOutputChances(successor, 0, out int lowChance, out int highChance);
+            Assert.That(lowChance, Is.EqualTo(9));
+            Assert.That(highChance, Is.Zero);
+            foreach (WorkTask task in game.Tasks)
+                if (task != dependent) task.State = TaskState.Failed;
+            Assert.That(ProjectWUiProjection.Dashboard(game).ProgressPercent, Is.EqualTo(82));
+        }
+
+        [Test]
         public void WorkerDailyOutputUsesTwentyPercentLowBand()
         {
             TaskSystemData data = TaskSystemDataLoader.Load();

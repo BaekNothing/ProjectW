@@ -914,6 +914,9 @@ namespace ProjectW.MilestonePrototype
                 task.State == TaskState.Complete ? "success" :
                 task.State == TaskState.Failed ? "error" :
                 task.State == TaskState.Active ? "accent" : "neutral"));
+            if (task.ForcedCompletionPenalty > 0f)
+                scroll.Add(Badge($"제한 마감 · 품질 감점 {task.ForcedCompletionPenalty * 100f:0}%",
+                    "warning"));
 
             var metrics = Box("metric-grid");
             metrics.Add(Metric("실제 진척", $"{task.Completion * 100f:0}%",

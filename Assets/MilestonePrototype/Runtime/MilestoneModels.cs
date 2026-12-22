@@ -61,6 +61,7 @@ namespace ProjectW.MilestonePrototype
         public bool IsParallelAssignment;
         public TaskState State;
         public int DelayDays;
+        public float ForcedCompletionPenalty;
         public string GroupId;
         public RiskLevel Risk;
         public ImportanceLevel Importance;
@@ -290,6 +291,11 @@ namespace ProjectW.MilestonePrototype
         public int PlanningProposalMax = 4;
         public float PlanningPerkOutputMultiplier = 1.25f;
         public float PrerequisiteProgressLimit = .3f;
+        public int GreatSuccessSpilloverChance = 80;
+        public float GreatSuccessSpilloverProgress = .3f;
+        public float StalledParallelCompletionThreshold = .8f;
+        public int StalledParallelForceDays = 14;
+        public float ForcedCompletionOutcomePenaltyScale = .5f;
         public int LowOutputChance = 20;
         public int HighOutputChance = 20;
         public int FreshLowOutputChance = 5;
