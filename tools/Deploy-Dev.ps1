@@ -159,7 +159,18 @@ try {
     Invoke-Git add -- PatchChannels/dev.json Assets/AddressableAssetsData/AddressableAssetSettings.asset ProjectSettings/ProjectSettings.asset
     Invoke-Git commit -m "Activate development patch dev-$version"
     Invoke-Git push origin ai-integration
-    $publishedChannel = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/BaekNothing/ProjectW/ai-integration/PatchChannels/dev.json?version=$version"
+    $publishedChannel = $null
+    $channelDeadline = (Get-Date).AddMinutes(10)
+    $publicChannelUrl = "https://raw.githubusercontent.com/BaekNothing/ProjectW/ai-integration/PatchChannels/dev.json?version=$version"
+    do {
+        try {
+            $publishedChannel = Invoke-RestMethod -Headers @{'Cache-Control'='no-cache';'Pragma'='no-cache'} -Uri $publicChannelUrl
+            if ($publishedChannel.manifestUrl -eq $pointer.manifestUrl) { break }
+        } catch {
+            $publishedChannel = $null
+        }
+        Start-Sleep -Seconds 5
+    } while ((Get-Date) -lt $channelDeadline)
     if ($publishedChannel.manifestUrl -ne $pointer.manifestUrl) { throw 'Public channel has not updated yet.' }
     Write-Host "Deployment complete: dev-$version"
 } finally { $lock.Dispose() }
