@@ -73,7 +73,9 @@ if (!$Run) {
     $arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'),'-Run','-Mode',$selected,'-Verification',$Verification,'-UnityPath',('"' + $UnityPath + '"'),'-ExpectedSource',$source)
     if ($AotReviewed) { $arguments += '-AotReviewed' }
     if ($TestFilter) { $arguments += @('-TestFilter', ('"' + $TestFilter + '"')) }
-    $process = Start-Process -FilePath powershell.exe -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.error" -PassThru
+    $powerShellPath = (Get-Process -Id $PID).Path
+    if (!$powerShellPath) { throw 'Cannot locate the current PowerShell host.' }
+    $process = Start-Process -FilePath $powerShellPath -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.error" -PassThru
     Write-Host "Deployment launched. PID: $($process.Id). Log: $log"
     return
 }
