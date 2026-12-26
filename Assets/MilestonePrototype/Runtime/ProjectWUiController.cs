@@ -78,6 +78,8 @@ namespace ProjectW.MilestonePrototype
         private bool ganttFollowsToday = true;
         private float ganttVisibleDay = 1f;
         private int ganttRenderedStartDay = 1;
+        private bool sheetDataLoading;
+        private string sheetDataStatus = "시트 데이터를 아직 불러오지 않았습니다.";
         private readonly Dictionary<string, Texture2D> crewPortraitTextures =
             new Dictionary<string, Texture2D>();
         private bool crewPortraitAssetsLoaded;
@@ -2485,6 +2487,19 @@ namespace ProjectW.MilestonePrototype
             progress.Add(resetProgress);
             pageContent.Add(progress);
 
+            var data = Section("게임 데이터", "공개 ProjectW 밸런싱 시트의 승인된 행을 검증한 뒤 로컬 개발 오버라이드로 사용합니다.");
+            data.Add(Text(sheetDataStatus, sheetDataLoading ? "muted" : "body"));
+            Button importSheet = ActionButton(sheetDataLoading ? "시트 불러오는 중" : "시트 데이터 불러오기", "primary");
+            importSheet.SetEnabled(!sheetDataLoading);
+            importSheet.clicked += ShowSheetImportConfirmation;
+            data.Add(importSheet);
+            Button resetData = ActionButton("앱 기본 데이터로 돌아오기", "secondary");
+            resetData.SetEnabled(!sheetDataLoading);
+            resetData.clicked += ShowDataOverrideResetConfirmation;
+            data.Add(resetData);
+            data.Add(Text("데이터 전환은 현재 캠페인을 초기화합니다. HotUpdate DLL이나 패치 버전은 바뀌지 않습니다.", "caption"));
+            pageContent.Add(data);
+
             var update = Section("업데이트", "설치된 패치는 다음 재시작부터 적용됩니다.");
             update.Add(Text($"실행 버전  {patchVersion}", "body"));
             update.Add(Text($"설치 버전  {diagnostics?.InstalledVersion ?? "none"}", "body"));
@@ -2494,6 +2509,87 @@ namespace ProjectW.MilestonePrototype
             request.clicked += () => { diagnostics?.RequestUpdate(); Navigate("settings"); };
             update.Add(request);
             pageContent.Add(update);
+        }
+
+        private void ShowSheetImportConfirmation()
+        {
+            var overlay = Box("modal-overlay");
+            var dialog = Section("시트 데이터를 불러올까요?", "승인된 시트 행으로 게임 데이터를 교체하고 현재 캠페인을 처음부터 시작합니다.");
+            Button confirm = ActionButton("불러오기 확인", "danger");
+            confirm.clicked += () =>
+            {
+                ClosePopup(overlay);
+                StartCoroutine(ImportSheetData());
+            };
+            Button cancel = ActionButton("취소", "secondary");
+            cancel.clicked += () => ClosePopup(overlay);
+            dialog.Add(confirm);
+            dialog.Add(cancel);
+            ShowModal(overlay, dialog);
+        }
+
+        private IEnumerator ImportSheetData()
+        {
+            sheetDataLoading = true;
+            sheetDataStatus = "Google Sheets 표를 내려받고 검증하는 중입니다.";
+            Navigate("settings");
+            var result = new TaskSystemSheetImporter.DownloadResult();
+            yield return TaskSystemSheetImporter.Download(result);
+            sheetDataLoading = false;
+            if (result.Data == null)
+            {
+                sheetDataStatus = "시트 불러오기 실패 · " +
+                                  (string.IsNullOrWhiteSpace(result.Error) ? "알 수 없는 오류" : result.Error);
+                Navigate("settings");
+                yield break;
+            }
+
+            try
+            {
+                TaskSystemDataLoader.SaveOverride(result.Data);
+                ResetCampaignForDataChange();
+                sheetDataStatus = "시트 데이터 적용 완료 · 승인된 행으로 새 캠페인을 시작했습니다.";
+            }
+            catch (Exception exception)
+            {
+                sheetDataStatus = "시트 데이터 저장 실패 · " + exception.Message;
+            }
+            Navigate("settings");
+        }
+
+        private void ShowDataOverrideResetConfirmation()
+        {
+            var overlay = Box("modal-overlay");
+            var dialog = Section("앱 기본 데이터로 돌아갈까요?", "로컬 시트 오버라이드를 삭제하고 현재 패치의 task-system.json으로 새 캠페인을 시작합니다.");
+            Button confirm = ActionButton("기본 데이터 복원", "danger");
+            confirm.clicked += () =>
+            {
+                TaskSystemDataLoader.DeleteOverride();
+                ResetCampaignForDataChange();
+                sheetDataStatus = "앱 기본 데이터 복원 완료 · 현재 패치 데이터를 사용합니다.";
+                ClosePopup(overlay);
+                Navigate("settings");
+            };
+            Button cancel = ActionButton("취소", "secondary");
+            cancel.clicked += () => ClosePopup(overlay);
+            dialog.Add(confirm);
+            dialog.Add(cancel);
+            ShowModal(overlay, dialog);
+        }
+
+        private void ResetCampaignForDataChange()
+        {
+            if (game != null && game.IsCompany && !game.IsLost) { game.EndCompany("중단"); SaveCompanyRecord(); }
+            ProjectWSaveStore.Delete(CampaignSaveKey);
+            game = new MilestoneSimulation();
+            InitializeCompanyProfile();
+            game.SetAutomaticOperations(automationEnabled);
+            activeStakeholderRequestId = null;
+            notifications.Clear();
+            ResetNotificationTracking();
+            RefreshNotificationUi(Time.unscaledTime);
+            simulatedDayElapsed = 0f;
+            lastAutomationUpdateAt = Time.unscaledTime;
         }
 
         private void ShowTitleOptions()

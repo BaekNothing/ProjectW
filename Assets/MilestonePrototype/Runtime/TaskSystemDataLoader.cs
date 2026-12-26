@@ -25,6 +25,27 @@ namespace ProjectW.MilestonePrototype
             if (storage != null && storage.TryGetString(OverrideStorageKey, out string overridden) &&
                 !string.IsNullOrWhiteSpace(overridden))
                 json = overridden;
+            if (string.IsNullOrWhiteSpace(json) && !string.IsNullOrWhiteSpace(patchDataPath))
+            {
+                string path = Path.Combine(patchDataPath, FileName);
+                if (File.Exists(path)) json = File.ReadAllText(path);
+            }
+
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                TextAsset asset = Resources.Load<TextAsset>(ResourceName);
+                if (asset != null) json = asset.text;
+            }
+
+            if (string.IsNullOrWhiteSpace(json))
+                throw new InvalidOperationException($"Required gameplay data '{FileName}' was not found.");
+
+            return Parse(json);
+        }
+
+        public static TaskSystemData LoadProduction()
+        {
+            string json = null;
             if (!string.IsNullOrWhiteSpace(patchDataPath))
             {
                 string path = Path.Combine(patchDataPath, FileName);

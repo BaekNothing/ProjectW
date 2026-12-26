@@ -2556,6 +2556,7 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        [Category("SheetImport")]
         public void GameplayDataOverrideRoundTripsAndCanBeRemoved()
         {
             var storage = new MemoryStringStorage();
@@ -2567,10 +2568,22 @@ namespace ProjectW.MilestonePrototype.Tests
                 edited.StartingResources = original + 7;
                 TaskSystemDataLoader.SaveOverride(edited);
                 Assert.That(TaskSystemDataLoader.Load().StartingResources, Is.EqualTo(original + 7));
+                Assert.That(TaskSystemDataLoader.LoadProduction().StartingResources, Is.EqualTo(original));
                 TaskSystemDataLoader.DeleteOverride();
                 Assert.That(TaskSystemDataLoader.Load().StartingResources, Is.EqualTo(original));
             }
             finally { TaskSystemDataLoader.Configure(null, null); }
+        }
+
+        [Test]
+        [Category("SheetImport")]
+        public void SheetCsvParserPreservesQuotedCommasQuotesAndLineBreaks()
+        {
+            const string csv = "Id,Body,Enabled\r\nmail-1,\"첫 줄, 값\r\n\"\"인용\"\" 둘째 줄\",TRUE";
+            Assert.That(TaskSystemSheetImporter.ParseCsvCellForTests(csv, 1, "Id"), Is.EqualTo("mail-1"));
+            Assert.That(TaskSystemSheetImporter.ParseCsvCellForTests(csv, 1, "Body"),
+                Is.EqualTo("첫 줄, 값\r\n\"인용\" 둘째 줄"));
+            Assert.That(TaskSystemSheetImporter.ParseCsvCellForTests(csv, 1, "Enabled"), Is.EqualTo("TRUE"));
         }
 
         [Test]

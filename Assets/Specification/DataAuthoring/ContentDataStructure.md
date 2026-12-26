@@ -24,6 +24,17 @@ ProjectW uses three conceptual layers.
    the exact `TaskSystemData` JSON structure. Until that compiler exists, `task-system.json` remains
    the production SSOT and Markdown rows are authoring drafts.
 
+The shared Google workbook is an executable development-authoring source: the running HotUpdate
+client may download its public CSV views, import only `Approved` rows, validate the reconstructed
+document, and save it as a local override. This does not promote the workbook to the production
+release SSOT. Published defaults still come from the reviewed `task-system.json` included in the
+unified patch, and `앱 기본 데이터로 돌아오기` removes the local workbook override.
+
+Company authoring uses separate normalized tables for scalar company settings, offices, industries,
+ordered `Contract`/`Service`/`Research` stages, and collaboration records. `IndustryId` is a stable
+authoring identity used by linked tables; runtime index arrays are derived from approved industry
+row order during import.
+
 The Markdown template must not be presented as an active runtime source until an importer/compiler,
 validation tests, and an explicit SSOT change are committed.
 

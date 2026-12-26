@@ -744,6 +744,25 @@ External data includes:
 
 ## Gameplay Data Editor and Reload
 
+- The Settings page exposes `시트 데이터 불러오기` for the shared ProjectW balancing workbook
+  `1SPhlWFfMR7Vs-jUE7ug9XYwK7Cg_CDdddRvFODM-a6k`. It downloads the workbook's public CSV views,
+  accepts only rows whose `AuthoringStatus` is `Approved`, reconstructs the complete structured
+  `TaskSystemData`, runs the normal runtime validator, and only then replaces the local override.
+- Sheet import intentionally resets the active campaign because Work, Task, crew, company, mail,
+  and content identities may have changed. A failed download, malformed CSV, invalid reference, or
+  validation error preserves both the active campaign and the last valid override.
+- `앱 기본 데이터로 돌아오기` deletes only the local sheet/editor override and starts a fresh
+  campaign from the active patch's `task-system.json`, falling back to the APK Resources copy when
+  no patch data exists.
+- The workbook separates company settings, offices, industries, ordered industry stages,
+  collaborations, characters, balance, requests, events, mail, random-word pools, and Codex rows.
+  Stable authoring IDs and dropdown-backed references must be used instead of display names or row
+  numbers. Multiline CSV cells are quoted and preserved during import.
+- The HotUpdate importer reuses the exact `UnityWebRequest.Get`, `SendWebRequest`, result, error,
+  and `downloadHandler.text` members already present in the installed Bootstrap AOT surface. It
+  introduces no new Unity networking API, reflection-based mapping, or closed-generic callback;
+  the coroutine returns through a HotUpdate-owned plain result object.
+
 - The operations desktop provides a developer-facing `GAME DATA` application presented as an
   Excel-like table editor. It is not exposed on the title screen.
 - The editor groups data into at least `Characters`, `Balance and probabilities`, `Critical events`,
