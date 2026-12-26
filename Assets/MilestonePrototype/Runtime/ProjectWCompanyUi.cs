@@ -120,7 +120,8 @@ namespace ProjectW.MilestonePrototype
             for (int i = 0; i < company.Market.Length; i++)
             {
                 CompanyIndustry industry = game.CompanyRules.Industries[i];
-                markets.Add(Text($"{industry.Name} · 시장 {company.Market[i]} · 산업 경험 {company.Experience[i]} · 기술 {company.Technology[i]}", "body"));
+                string phase = company.EconomyDirection[i] > 0 ? "확장" : "수축";
+                markets.Add(Text($"{industry.Name} · 수요 {company.Market[i]} · 장기 규모 {company.MarketSize[i]} · 경기 {company.Economy[i]} ({phase}) · 경쟁 공급 {company.Competition[i]} · 산업 경험 {company.Experience[i]} · 기술 {company.Technology[i]}", "body"));
                 markets.Add(DashboardBar(industry.Technology, Math.Min(100, company.Technology[i] * 10), company.Technology[i].ToString(), "accent"));
             }
             pageContent.Add(markets);
@@ -156,7 +157,7 @@ namespace ProjectW.MilestonePrototype
             var overlay = Box("modal-overlay");
             overlay.name = popupName;
             var dialog = Section("사업 기회", game.CompanyOpportunityName(opportunity));
-            dialog.Add(Text($"{game.CompanyRules.Industries[opportunity.Industry].Name} · 비용 {MilestoneSimulation.Woon(opportunity.Cost)} · 보상/조달 {MilestoneSimulation.Woon(opportunity.Reward)}", "body"));
+            dialog.Add(Text($"{game.CompanyRules.Industries[opportunity.Industry].Name} · 시장 수요 {opportunity.MarketDemand} · 규모 {opportunity.Scale}단계 · 요구 생산력 {opportunity.RequiredCapacity} · 비용 {MilestoneSimulation.Woon(opportunity.Cost)} · 보상/조달 {MilestoneSimulation.Woon(opportunity.Reward)}", "body"));
             if (!string.IsNullOrEmpty(opportunity.SponsorAttribution)) dialog.Add(Text("협업 콘텐츠 · " + opportunity.SponsorAttribution, "caption"));
             if (opportunity.Kind == CompanyOpportunityKind.Investment) dialog.Add(Text("투자 수락 시 창업자 지분 20% 상대 희석", "body"));
             CompanyAction(dialog, "수락", () => { if (game.DecideCompanyOpportunity(true)) { ClosePopup(overlay); SaveAndRefresh(activePage); } },
@@ -172,7 +173,7 @@ namespace ProjectW.MilestonePrototype
             for (int i = 0; i < game.CompanyRules.Industries.Length; i++)
             {
                 CompanyIndustry industry = game.CompanyRules.Industries[i];
-                section.Add(Text($"{industry.Name} · 시장 {game.Company.Market[i]} · 경험 {game.Company.Experience[i]}", "section-title"));
+                section.Add(Text($"{industry.Name} · 수요 {game.Company.Market[i]} · 장기 규모 {game.Company.MarketSize[i]} · 경기 {game.Company.Economy[i]} · 경쟁 {game.Company.Competition[i]} · 경험 {game.Company.Experience[i]}", "section-title"));
                 section.Add(Text($"외주: {industry.Contract} · 자체 서비스: {industry.Service} · 연구: {industry.Technology}", "body"));
             }
             pageContent.Add(section);

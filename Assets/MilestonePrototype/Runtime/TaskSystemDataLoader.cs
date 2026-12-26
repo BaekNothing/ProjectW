@@ -123,8 +123,17 @@ namespace ProjectW.MilestonePrototype
                 foreach (CompanyIndustry industry in company.Industries)
                     if (industry == null || string.IsNullOrEmpty(industry.Name) || string.IsNullOrEmpty(industry.Contract) ||
                         string.IsNullOrEmpty(industry.Service) || string.IsNullOrEmpty(industry.Technology) || industry.WorkDays < 3 ||
-                        industry.ContractReward < 1 || industry.DevelopmentCost < 1 || industry.ServicePrice < 1 || industry.ServiceCost < 1)
+                        industry.ContractReward < 1 || industry.DevelopmentCost < 1 || industry.ServicePrice < 1 || industry.ServiceCost < 1 ||
+                        industry.WeeklyGrowthPermille < 0 || industry.CycleAmplitude < 1 || industry.CycleAmplitude >= 100 ||
+                        industry.CompetitionSupply < 1 || industry.ContractCapacity < 1 ||
+                        industry.ServiceExperienceRequired < 0 || industry.ServiceTechnologyRequired < 0)
                         throw new InvalidOperationException("Company industry settings are invalid.");
+                foreach (CompanyIndustry industry in company.Industries)
+                {
+                    ValidateCompanyTemplate(industry.ContractStages, industry.ContractRoles, industry.ContractCompetencies, industry.Name + " contract");
+                    ValidateCompanyTemplate(industry.ServiceStages, industry.ServiceRoles, industry.ServiceCompetencies, industry.Name + " service");
+                    ValidateCompanyTemplate(industry.ResearchStages, industry.ResearchRoles, industry.ResearchCompetencies, industry.Name + " research");
+                }
             }
             if (data.Balance.PersonnelFirstDay < 2 ||
                 data.Balance.PersonnelMinimumIntervalDays < 1 ||
@@ -470,6 +479,18 @@ namespace ProjectW.MilestonePrototype
                     if (competencies[previous] == competencies[i])
                         throw new InvalidOperationException($"{owner} cannot repeat a competency.");
             }
+        }
+
+        private static void ValidateCompanyTemplate(string[] stages, int[] roles, int[] competencies, string owner)
+        {
+            if (stages == null && roles == null && competencies == null) return;
+            if (stages == null || roles == null || competencies == null || stages.Length < 1 ||
+                roles.Length != stages.Length || competencies.Length != stages.Length)
+                throw new InvalidOperationException($"{owner} template arrays must have matching lengths.");
+            for (int i = 0; i < stages.Length; i++)
+                if (string.IsNullOrWhiteSpace(stages[i]) || roles[i] < 0 || roles[i] > (int)WorkRole.Adaptation ||
+                    competencies[i] < 0 || competencies[i] >= CrewMember.CompetencyCount)
+                    throw new InvalidOperationException($"{owner} template contains an invalid stage.");
         }
     }
 }

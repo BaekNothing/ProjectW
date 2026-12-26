@@ -50,7 +50,35 @@ namespace ProjectW.MilestonePrototype
             Company = new CompanyState { Seed = seed, RandomState = seed,
                 Market = new int[settings.Industries.Length], Experience = new int[settings.Industries.Length],
                 Technology = new int[settings.Industries.Length] };
-            for (int i = 0; i < Company.Market.Length; i++) Company.Market[i] = 100;
+            EnsureCompanyMarketState();
+        }
+
+        private void EnsureCompanyMarketState()
+        {
+            if (!IsCompany || CompanyRules == null) return;
+            int count = CompanyRules.Industries.Length;
+            if (Company.Market == null || Company.Market.Length != count) Company.Market = new int[count];
+            if (Company.MarketSize == null || Company.MarketSize.Length != count) Company.MarketSize = new int[count];
+            if (Company.Economy == null || Company.Economy.Length != count) Company.Economy = new int[count];
+            if (Company.Competition == null || Company.Competition.Length != count) Company.Competition = new int[count];
+            if (Company.EconomyDirection == null || Company.EconomyDirection.Length != count) Company.EconomyDirection = new int[count];
+            if (Company.EconomyPhaseUntil == null || Company.EconomyPhaseUntil.Length != count) Company.EconomyPhaseUntil = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                CompanyIndustry industry = CompanyRules.Industries[i];
+                if (Company.MarketSize[i] <= 0) Company.MarketSize[i] = Company.Market[i] > 0 ? Company.Market[i] : 100;
+                if (Company.Economy[i] <= 0) Company.Economy[i] = 100;
+                if (Company.Competition[i] <= 0) Company.Competition[i] = Math.Max(1, industry.CompetitionSupply);
+                if (Company.EconomyDirection[i] == 0) Company.EconomyDirection[i] = ((Company.Seed + i) & 1) == 0 ? 1 : -1;
+                if (Company.EconomyPhaseUntil[i] <= Day) Company.EconomyPhaseUntil[i] = Day + 28 + ((Company.Seed + i * 17) & 31);
+                RefreshMarketIndex(i);
+            }
+        }
+
+        private void RefreshMarketIndex(int industry)
+        {
+            long demand = (long)Company.MarketSize[industry] * Company.Economy[industry];
+            Company.Market[industry] = (int)Math.Max(1L, Math.Min(int.MaxValue, demand / Math.Max(1, Company.Competition[industry])));
         }
 
         public int CompanyValue
@@ -172,18 +200,27 @@ namespace ProjectW.MilestonePrototype
             var kind = CompanyOpportunityKind.Contract;
             int roll = Company.Next(100);
             if (Company.OpportunitySequence == 0) kind = CompanyOpportunityKind.Contract;
-            else if (Company.Experience[industry] > 0 && roll < 35) kind = CompanyOpportunityKind.Service;
+            else if (Company.Experience[industry] >= definition.ServiceExperienceRequired &&
+                Company.Technology[industry] >= definition.ServiceTechnologyRequired && roll < 35)
+                kind = CompanyOpportunityKind.Service;
             else if (roll < 20) kind = CompanyOpportunityKind.Research;
             else if (roll > 90) kind = CompanyOpportunityKind.Grant;
             else if (roll > 82 && Company.FounderShare > 20) kind = CompanyOpportunityKind.Investment;
             else if (roll > 75) kind = CompanyOpportunityKind.Loan;
+            int availableCapacity = ActiveEmployees + Company.Experience[industry] + Company.Technology[industry] * 2;
+            int marketScale = Math.Max(1, Math.Min(3, (Company.Market[industry] + 49) / 100));
+            int accessibleScale = Math.Max(1, Math.Min(marketScale,
+                availableCapacity / Math.Max(1, definition.ContractCapacity)));
             int reward = kind == CompanyOpportunityKind.Contract
-                ? Math.Max(1, definition.ContractReward * Company.Market[industry] / 100) : 0;
+                ? Math.Max(1, definition.ContractReward * accessibleScale * Company.Market[industry] / 100) : 0;
             if (kind == CompanyOpportunityKind.Grant) reward = definition.ContractReward;
             if (kind == CompanyOpportunityKind.Investment) reward = Math.Max(10, CompanyValue / 3);
             if (kind == CompanyOpportunityKind.Loan) reward = CompanyRules.LoanAmount;
             Company.Pending = new CompanyOpportunity { Id = "company-" + (++Company.OpportunitySequence),
                 Kind = kind, Industry = industry, Expires = Day + 5, Reward = reward,
+                Scale = kind == CompanyOpportunityKind.Contract ? accessibleScale : 1,
+                RequiredCapacity = definition.ContractCapacity * accessibleScale,
+                MarketDemand = Company.Market[industry],
                 Cost = kind == CompanyOpportunityKind.Service || kind == CompanyOpportunityKind.Research
                     ? Math.Max(1, definition.DevelopmentCost - Company.Technology[industry]) : 0 };
             if (kind == CompanyOpportunityKind.Contract && CompanyRules.Collaborations != null)
@@ -203,7 +240,9 @@ namespace ProjectW.MilestonePrototype
             if (!IsCompany || Company.Pending != null || IsLost) return;
             Company.Pending = new CompanyOpportunity { Id = "company-" + (++Company.OpportunitySequence),
                 Kind = CompanyOpportunityKind.Contract, Industry = 0, Expires = Day + 5,
-                Reward = CompanyRules.Industries[0].ContractReward };
+                Reward = CompanyRules.Industries[0].ContractReward, Scale = 1,
+                RequiredCapacity = CompanyRules.Industries[0].ContractCapacity,
+                MarketDemand = Company.Market[0] };
             Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval;
         }
 
@@ -265,13 +304,26 @@ namespace ProjectW.MilestonePrototype
                 HardPenaltyCredits = opportunity.Reward / 4, Required = false,
                 PredecessorIds = Array.Empty<string>(), State = WorkState.Available, Priority = Groups.Count };
             Groups.Add(group);
-            string[] stages = { "요구 분석", opportunity.Kind == CompanyOpportunityKind.Research ? "실험·검증" : "개발·제작", "품질 검수" };
+            string[] stages = opportunity.Kind == CompanyOpportunityKind.Research ? industry.ResearchStages :
+                opportunity.Kind == CompanyOpportunityKind.Service ? industry.ServiceStages : industry.ContractStages;
+            int[] roles = opportunity.Kind == CompanyOpportunityKind.Research ? industry.ResearchRoles :
+                opportunity.Kind == CompanyOpportunityKind.Service ? industry.ServiceRoles : industry.ContractRoles;
+            int[] competencies = opportunity.Kind == CompanyOpportunityKind.Research ? industry.ResearchCompetencies :
+                opportunity.Kind == CompanyOpportunityKind.Service ? industry.ServiceCompetencies : industry.ContractCompetencies;
+            if (stages == null || stages.Length == 0)
+                stages = opportunity.Kind == CompanyOpportunityKind.Research
+                    ? new[] { "가설 수립", "실험", "검증", "기술 자산 등록" }
+                    : opportunity.Kind == CompanyOpportunityKind.Service
+                        ? new[] { "시장·고객 조사", "제품 설계", "개발", "출시 검증" }
+                        : new[] { "고객 요구 분석", "구현", "통합 검수" };
             for (int i = 0; i < stages.Length; i++)
             {
+                int role = roles != null && i < roles.Length ? roles[i] : (i == 0 ? (int)WorkRole.Management : i == stages.Length - 1 ? (int)WorkRole.Analysis : (int)WorkRole.Tech);
+                int competency = competencies != null && i < competencies.Length ? competencies[i] : (role == (int)WorkRole.Tech ? 0 : role == (int)WorkRole.Analysis ? 1 : 5);
                 Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i], GroupId = id,
-                    Required = true, RequiredRole = i == 0 ? WorkRole.Management : i == 1 ? WorkRole.Tech : WorkRole.Analysis,
-                    RequiredCompetencies = new[] { i == 0 ? 5 : i == 1 ? 0 : 1 }, MinimumCompetencies = new[] { 3 },
-                    RequiredWork = Math.Max(1, duration / 3 - Company.Technology[opportunity.Industry] / 3),
+                    Required = true, RequiredRole = (WorkRole)role,
+                    RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
+                    RequiredWork = Math.Max(1, duration * Math.Max(1, opportunity.Scale) / stages.Length - Company.Technology[opportunity.Industry] / 3),
                     Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (i - 1),
                     Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
             }
@@ -373,9 +425,20 @@ namespace ProjectW.MilestonePrototype
             {
                 for (int i = 0; i < Company.Market.Length; i++)
                 {
-                    int cycle = ((Day / 35 + i) % 4 < 2) ? 4 : -4;
-                    int shock = Company.Next(100) < 8 ? Company.Next(41) - 20 : 0;
-                    Company.Market[i] = Math.Max(45, Math.Min(180, Company.Market[i] + cycle + shock + Company.Next(17) - 7));
+                    CompanyIndustry definition = CompanyRules.Industries[i];
+                    Company.MarketSize[i] = Math.Max(1, Company.MarketSize[i] +
+                        Math.Max(1, Company.MarketSize[i] * definition.WeeklyGrowthPermille / 1000));
+                    if (Day >= Company.EconomyPhaseUntil[i])
+                    {
+                        Company.EconomyDirection[i] = Company.Next(100) < 65 ? -Company.EconomyDirection[i] : Company.EconomyDirection[i];
+                        Company.EconomyPhaseUntil[i] = Day + 28 + Company.Next(57);
+                    }
+                    int shock = Company.Next(100) < 8 ? Company.Next(21) - 10 : 0;
+                    Company.Economy[i] = Math.Max(100 - definition.CycleAmplitude,
+                        Math.Min(100 + definition.CycleAmplitude,
+                            Company.Economy[i] + Company.EconomyDirection[i] * 3 + shock));
+                    Company.Competition[i] = Math.Max(30, Company.Competition[i] + Company.Next(7) - 3);
+                    RefreshMarketIndex(i);
                 }
                 foreach (CompanyService service in Company.Services)
                 {

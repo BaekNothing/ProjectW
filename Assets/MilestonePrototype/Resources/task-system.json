@@ -50,7 +50,18 @@
         "DevelopmentCost": 12,
         "ServicePrice": 3,
         "ServiceCost": 3,
-        "WorkDays": 6
+      "WorkDays": 6,
+      "WeeklyGrowthPermille": 10,
+      "CycleAmplitude": 16,
+      "CompetitionSupply": 95,
+      "ContractCapacity": 4,
+      "ServiceExperienceRequired": 2,
+      "ServiceTechnologyRequired": 1,
+      "ContractStages": ["주문 정책 분석", "주문 API 구현", "관리자 화면 구현", "통합 검수"],
+      "ServiceStages": ["고객 업무 조사", "제품 설계", "SaaS 개발", "도입 검증"],
+      "ResearchStages": ["처리 병목 가설", "결제·주문 실험", "성능 검증", "기술 자산 등록"],
+      "ContractRoles": [2, 0, 0, 1], "ServiceRoles": [2, 2, 0, 1], "ResearchRoles": [1, 0, 1, 2],
+      "ContractCompetencies": [5, 0, 0, 1], "ServiceCompetencies": [5, 5, 0, 1], "ResearchCompetencies": [1, 0, 1, 5]
       },
       {
         "Name": "물류",
@@ -62,7 +73,18 @@
         "DevelopmentCost": 14,
         "ServicePrice": 4,
         "ServiceCost": 4,
-        "WorkDays": 9
+      "WorkDays": 9,
+      "WeeklyGrowthPermille": 8,
+      "CycleAmplitude": 22,
+      "CompetitionSupply": 105,
+      "ContractCapacity": 5,
+      "ServiceExperienceRequired": 2,
+      "ServiceTechnologyRequired": 1,
+      "ContractStages": ["배송망 요구 분석", "추적 연동", "배차 최적화", "현장 검수"],
+      "ServiceStages": ["물류 고객 조사", "최적화 제품 설계", "솔루션 개발", "도입 검증"],
+      "ResearchStages": ["경로 가설", "최적화 실험", "운송망 검증", "기술 자산 등록"],
+      "ContractRoles": [2, 0, 0, 1], "ServiceRoles": [2, 2, 0, 1], "ResearchRoles": [1, 0, 1, 2],
+      "ContractCompetencies": [5, 0, 0, 1], "ServiceCompetencies": [5, 5, 0, 1], "ResearchCompetencies": [1, 0, 1, 5]
       },
       {
         "Name": "게임",
@@ -74,7 +96,18 @@
         "DevelopmentCost": 15,
         "ServicePrice": 3,
         "ServiceCost": 4,
-        "WorkDays": 9
+      "WorkDays": 9,
+      "WeeklyGrowthPermille": 14,
+      "CycleAmplitude": 28,
+      "CompetitionSupply": 120,
+      "ContractCapacity": 5,
+      "ServiceExperienceRequired": 1,
+      "ServiceTechnologyRequired": 2,
+      "ContractStages": ["콘텐츠 요구 분석", "플레이 구현", "콘텐츠 제작", "납품 검수"],
+      "ServiceStages": ["시장 조사", "게임 프로토타입", "콘텐츠 제작", "출시 검증"],
+      "ResearchStages": ["기술 가설", "플레이 실험", "사용자 검증", "기술 자산 등록"],
+      "ContractRoles": [2, 0, 3, 1], "ServiceRoles": [1, 0, 3, 1], "ResearchRoles": [1, 0, 1, 2],
+      "ContractCompetencies": [5, 0, 3, 1], "ServiceCompetencies": [1, 0, 3, 1], "ResearchCompetencies": [1, 0, 1, 5]
       },
       {
         "Name": "그래픽",
@@ -86,7 +119,18 @@
         "DevelopmentCost": 10,
         "ServicePrice": 3,
         "ServiceCost": 3,
-        "WorkDays": 6
+      "WorkDays": 6,
+      "WeeklyGrowthPermille": 9,
+      "CycleAmplitude": 18,
+      "CompetitionSupply": 90,
+      "ContractCapacity": 3,
+      "ServiceExperienceRequired": 2,
+      "ServiceTechnologyRequired": 1,
+      "ContractStages": ["이미지 요구 분석", "처리 파이프라인", "도구 UI", "품질 검수"],
+      "ServiceStages": ["API 고객 조사", "상품 설계", "API 개발", "도입 검증"],
+      "ResearchStages": ["최적화 가설", "화질·속도 실험", "품질 검증", "기술 자산 등록"],
+      "ContractRoles": [2, 0, 3, 1], "ServiceRoles": [2, 2, 0, 1], "ResearchRoles": [1, 0, 1, 2],
+      "ContractCompetencies": [5, 0, 3, 1], "ServiceCompetencies": [5, 5, 0, 1], "ResearchCompetencies": [1, 0, 1, 5]
       }
     ]
   },

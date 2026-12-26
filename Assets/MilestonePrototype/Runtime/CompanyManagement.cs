@@ -19,6 +19,21 @@ namespace ProjectW.MilestonePrototype
         public int ServicePrice;
         public int ServiceCost;
         public int WorkDays;
+        public int WeeklyGrowthPermille = 8;
+        public int CycleAmplitude = 18;
+        public int CompetitionSupply = 100;
+        public int ContractCapacity = 4;
+        public int ServiceExperienceRequired = 1;
+        public int ServiceTechnologyRequired = 1;
+        public string[] ContractStages;
+        public string[] ServiceStages;
+        public string[] ResearchStages;
+        public int[] ContractRoles;
+        public int[] ServiceRoles;
+        public int[] ResearchRoles;
+        public int[] ContractCompetencies;
+        public int[] ServiceCompetencies;
+        public int[] ResearchCompetencies;
     }
 
     [Serializable]
@@ -76,6 +91,9 @@ namespace ProjectW.MilestonePrototype
         public int Expires;
         public int Cost;
         public int Reward;
+        public int Scale = 1;
+        public int RequiredCapacity;
+        public int MarketDemand;
     }
 
     [Serializable]
@@ -130,6 +148,11 @@ namespace ProjectW.MilestonePrototype
         public string UsedCard;
         public float PlaySeconds;
         public int[] Market;
+        public int[] MarketSize;
+        public int[] Economy;
+        public int[] Competition;
+        public int[] EconomyDirection;
+        public int[] EconomyPhaseUntil;
         public int[] Experience;
         public int[] Technology;
         public CompanyOpportunity Pending;

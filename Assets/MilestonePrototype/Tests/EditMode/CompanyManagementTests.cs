@@ -23,12 +23,15 @@ namespace ProjectW.MilestonePrototype.Tests
             game.AdvanceDay();
             Assert.That(game.Company.Pending, Is.Not.Null);
             Assert.That(game.CanAdvanceDay, Is.False);
+            int industry = game.Company.Pending.Industry;
             int day = game.Day;
             game.AdvanceDay();
             Assert.That(game.Day, Is.EqualTo(day));
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             Assert.That(game.Groups.Count, Is.EqualTo(1));
-            Assert.That(game.Tasks.Count, Is.EqualTo(3));
+            Assert.That(game.Tasks.Count, Is.EqualTo(4));
+            Assert.That(game.Tasks[0].Name, Is.EqualTo(game.CompanyRules.Industries[industry].ContractStages[0]));
+            Assert.That(game.Tasks[3].Name, Is.EqualTo(game.CompanyRules.Industries[industry].ContractStages[3]));
         }
 
         [Test]
@@ -96,6 +99,57 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(restored.CanAdvanceDay, Is.False);
             Assert.That(restored.DecideCompanyOpportunity(true), Is.True);
             Assert.That(restored.CanAdvanceDay, Is.True);
+        }
+
+        [Test]
+        public void MarketGrowthCycleAndCompetitionAreSeededAndPersistedSeparately()
+        {
+            var first = new MilestoneSimulation(913);
+            var second = new MilestoneSimulation(913);
+            for (int elapsed = 0; elapsed < 70; elapsed++)
+            {
+                if (first.Company.Pending != null) first.DecideCompanyOpportunity(false);
+                if (second.Company.Pending != null) second.DecideCompanyOpportunity(false);
+                first.AdvanceDay();
+                second.AdvanceDay();
+            }
+            Assert.That(first.Company.MarketSize, Is.EqualTo(second.Company.MarketSize));
+            Assert.That(first.Company.Economy, Is.EqualTo(second.Company.Economy));
+            Assert.That(first.Company.Competition, Is.EqualTo(second.Company.Competition));
+            Assert.That(first.Company.MarketSize[0], Is.GreaterThan(100));
+            Assert.That(first.Company.Market[0], Is.Not.EqualTo(first.Company.MarketSize[0]));
+
+            string json = JsonUtility.ToJson(first.CreateSnapshot());
+            var restored = new MilestoneSimulation(1);
+            Assert.That(restored.Restore(JsonUtility.FromJson<CampaignSnapshot>(json)), Is.True);
+            Assert.That(restored.Company.MarketSize, Is.EqualTo(first.Company.MarketSize));
+            Assert.That(restored.Company.EconomyPhaseUntil, Is.EqualTo(first.Company.EconomyPhaseUntil));
+        }
+
+        [Test]
+        public void BusinessModelsCreateDifferentDataAuthoredWorkflows()
+        {
+            var game = new MilestoneSimulation(44);
+            game.Company.Pending = new CompanyOpportunity
+            {
+                Id = "service-test", Kind = CompanyOpportunityKind.Service, Industry = 2,
+                Expires = game.Day + 5, Cost = 1, Scale = 1, MarketDemand = 100
+            };
+            Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            Assert.That(game.Tasks.Count, Is.EqualTo(4));
+            Assert.That(game.Tasks[0].Name, Is.EqualTo("시장 조사"));
+            Assert.That(game.Tasks[1].Name, Is.EqualTo("게임 프로토타입"));
+            Assert.That(game.Tasks[0].RequiredRole, Is.EqualTo(WorkRole.Analysis));
+
+            var research = new MilestoneSimulation(44);
+            research.Company.Pending = new CompanyOpportunity
+            {
+                Id = "research-test", Kind = CompanyOpportunityKind.Research, Industry = 2,
+                Expires = research.Day + 5, Cost = 1, Scale = 1, MarketDemand = 100
+            };
+            Assert.That(research.DecideCompanyOpportunity(true), Is.True);
+            Assert.That(research.Tasks[0].Name, Is.EqualTo("기술 가설"));
+            Assert.That(research.Tasks[3].Name, Is.EqualTo("기술 자산 등록"));
         }
     }
 }
