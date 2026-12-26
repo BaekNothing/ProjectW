@@ -44,9 +44,11 @@
     <type fullname="UnityEngine.JsonUtility" preserve="all" />
   </assembly>
   <assembly fullname="UnityEngine.UIElementsModule">
+    <type fullname="UnityEngine.UIElements.BaseField`1" preserve="all" />
     <type fullname="UnityEngine.UIElements.Button" preserve="all" />
     <type fullname="UnityEngine.UIElements.CallbackEventHandler" preserve="all" />
     <type fullname="UnityEngine.UIElements.DisplayStyle" preserve="all" />
+    <type fullname="UnityEngine.UIElements.EventBase" preserve="all" />
     <type fullname="UnityEngine.UIElements.EventCallback`1" preserve="all" />
     <type fullname="UnityEngine.UIElements.IEventHandler" preserve="all" />
     <type fullname="UnityEngine.UIElements.IResolvedStyle" preserve="all" />
@@ -75,6 +77,7 @@
     <type fullname="UnityEngine.UIElements.StyleFloat" preserve="all" />
     <type fullname="UnityEngine.UIElements.StyleLength" preserve="all" />
     <type fullname="UnityEngine.UIElements.TextElement" preserve="all" />
+    <type fullname="UnityEngine.UIElements.TextField" preserve="all" />
     <type fullname="UnityEngine.UIElements.ThemeStyleSheet" preserve="all" />
     <type fullname="UnityEngine.UIElements.TrickleDown" preserve="all" />
     <type fullname="UnityEngine.UIElements.UIDocument" preserve="all" />
@@ -112,6 +115,7 @@
     <type fullname="System.IO.File" preserve="all" />
     <type fullname="System.IO.Path" preserve="all" />
     <type fullname="System.Int32" preserve="all" />
+    <type fullname="System.Int64" preserve="all" />
     <type fullname="System.InvalidOperationException" preserve="all" />
     <type fullname="System.Math" preserve="all" />
     <type fullname="System.NotSupportedException" preserve="all" />

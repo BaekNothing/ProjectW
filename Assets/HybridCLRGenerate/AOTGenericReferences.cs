@@ -176,12 +176,17 @@ public class AOTGenericReferences : UnityEngine.MonoBehaviour
 	// UnityEngine.ResourceManagement.ResourceManager.CompletedOperation<object>
 	// UnityEngine.ResourceManagement.Util.GlobalLinkedListNodeCache<object>
 	// UnityEngine.ResourceManagement.Util.LinkedListNodeCache<object>
+	// UnityEngine.UIElements.BaseField<object>
+	// UnityEngine.UIElements.ChangeEvent.<>c<object>
+	// UnityEngine.UIElements.ChangeEvent<object>
+	// UnityEngine.UIElements.CustomStyleProperty<float>
 	// UnityEngine.UIElements.EventBase.<>c<object>
 	// UnityEngine.UIElements.EventBase<object>
 	// UnityEngine.UIElements.EventCallback<object>
 	// UnityEngine.UIElements.EventCallbackFunctor<object>
 	// UnityEngine.UIElements.ObjectPool.<>c<object>
 	// UnityEngine.UIElements.ObjectPool<object>
+	// UnityEngine.UIElements.PanelChangedEventBase<object>
 	// UnityEngine.UIElements.PointerEventBase<object>
 	// UnityEngine.UIElements.StyleEnum<int>
 	// UnityEngine.UIElements.UQuery.PredicateWrapper<object>

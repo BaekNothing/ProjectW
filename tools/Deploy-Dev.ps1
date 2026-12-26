@@ -19,6 +19,17 @@ function Invoke-Git {
     if ($LASTEXITCODE -ne 0) { throw "git failed: $($args -join ' ')" }
 }
 
+function Test-GeneratedSettingsChange([string]$path, [string]$from = 'HEAD', [string]$to = '') {
+    if ($path -notin @('Assets/AddressableAssetsData/AddressableAssetSettings.asset','ProjectSettings/ProjectSettings.asset')) { return $false }
+    $arguments = @('diff','--ignore-space-at-eol','--unified=0',$from)
+    if ($to) { $arguments += $to }
+    $arguments += @('--',$path)
+    $lines = @(Invoke-Git @arguments | Where-Object { $_ -match '^[+-]' -and $_ -notmatch '^(\+\+\+|---)' })
+    if ($lines.Count -eq 0) { return $true }
+    return $path -eq 'Assets/AddressableAssetsData/AddressableAssetSettings.asset' -and $lines.Count -eq 2 -and
+        $lines[0] -cmatch '^-[ ]+Hash: [0-9a-f]{32}$' -and $lines[1] -cmatch '^\+[ ]+Hash: [0-9a-f]{32}$'
+}
+
 function Get-ChangeKind([string]$path) {
     if ($path -match '^Assets/MilestonePrototype/(Runtime/|RemoteAssets/|Resources/task-system\.json(\.meta)?$)') { return 'Patch' }
     if ($path -match '^Assets/(Specification/|MilestonePrototype/Tests/)') { return 'None' }
@@ -33,7 +44,7 @@ if ($ExpectedSource -and $source -ne $ExpectedSource) { throw 'Source changed af
 $base = Invoke-Git log -1 --format=%H -- APK/ProjectW-HybridCLR.apk
 $channel = Invoke-Git log -1 --format=%H -- PatchChannels/dev.json
 if (!$base -or !$channel) { throw 'Cannot locate APK and patch deployment baselines.' }
-$baseChanges = @(Invoke-Git diff --name-only --no-renames $base $source | Where-Object { (Get-ChangeKind $_) -eq 'Apk' })
+$baseChanges = @(Invoke-Git diff --name-only --no-renames $base $source | Where-Object { (Get-ChangeKind $_) -eq 'Apk' -and !(Test-GeneratedSettingsChange $_ $base $source) })
 $patchBaseline = $channel
 if ((Invoke-Git log -1 --format=%H -- APK/ProjectW-HybridCLR.apk PatchChannels/dev.json) -eq $base) { $patchBaseline = $base }
 $patchChanges = @(Invoke-Git diff --name-only --no-renames $patchBaseline $source | Where-Object { (Get-ChangeKind $_) -eq 'Patch' })
@@ -77,7 +88,9 @@ try {
         if ((Invoke-Git rev-parse HEAD) -ne $source) { throw 'Source HEAD changed during deployment.' }
         $allowed = '^.. (APK/ProjectW-HybridCLR\.apk|PatchChannels/dev\.json)$'
         if ($selected -eq 'Apk') { $allowed = '^.. (APK/ProjectW-HybridCLR\.apk|PatchChannels/dev\.json|Assets/HybridCLRGenerate/(AOTGenericReferences\.cs|link\.xml))$' }
-        $unexpected = @(Invoke-Git status --porcelain --untracked-files=no | Where-Object { $_ -notmatch $allowed })
+        $unexpected = @(Invoke-Git status --porcelain --untracked-files=no | Where-Object {
+            $_ -notmatch $allowed -and !(Test-GeneratedSettingsChange $_.Substring(3))
+        })
         if ($unexpected.Count) { throw "Tracked changes during deployment: $($unexpected -join ', ')" }
     }
     Invoke-Git push origin ai-integration
@@ -101,7 +114,7 @@ try {
         } finally { $zip.Dispose() }
         Assert-Source
         Get-FileHash APK/ProjectW-HybridCLR.apk
-        Invoke-Git add -- APK/ProjectW-HybridCLR.apk Assets/HybridCLRGenerate/AOTGenericReferences.cs Assets/HybridCLRGenerate/link.xml
+        Invoke-Git add -- APK/ProjectW-HybridCLR.apk Assets/HybridCLRGenerate/AOTGenericReferences.cs Assets/HybridCLRGenerate/link.xml Assets/AddressableAssetsData/AddressableAssetSettings.asset ProjectSettings/ProjectSettings.asset
         if (Invoke-Git diff --cached --name-only) { Invoke-Git commit -m 'Build development base APK' }
         Invoke-Git push origin ai-integration
         $source = Invoke-Git rev-parse HEAD
@@ -141,7 +154,7 @@ try {
         }
     }
     Assert-Source
-    Invoke-Git add -- PatchChannels/dev.json
+    Invoke-Git add -- PatchChannels/dev.json Assets/AddressableAssetsData/AddressableAssetSettings.asset ProjectSettings/ProjectSettings.asset
     Invoke-Git commit -m "Activate development patch dev-$version"
     Invoke-Git push origin ai-integration
     $publishedChannel = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/BaekNothing/ProjectW/ai-integration/PatchChannels/dev.json?version=$version"

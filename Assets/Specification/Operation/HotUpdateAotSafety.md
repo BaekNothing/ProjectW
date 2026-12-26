@@ -663,12 +663,13 @@ surface. Development patches built after activation declare `minBaseVersion = 27
 compatibility requires an on-device cold-start download, no-update start, failed-network fallback,
 and transition into the title screen.
 
-## Planned Base APK v28
+## Base APK v28 AOT Baseline
 
 The enterprise management campaign adds the `CompanyState` nested save data, `CompanyMetaProfile`
 serialization (`JsonUtility.FromJson<CompanyMetaProfile>`), and closed managed collection shapes
 `List<CompanyLedgerEntry>`, `List<CompanyHistoryEntry>`, `List<CompanyService>`, and
 `List<CompanyRunRecord>`. The company speed menu uses `VisualElement.Contains(VisualElement)`;
 the hall-of-fame editor uses `TextField(string)` and `TextField.value` accessors.
-These are new dependencies and must be generated with base v28. Retain the v27 UI and remote
-content surface. Compatibility is pending completion of the base build and device smoke test.
+These dependencies were generated with base v28. The build completed successfully and the APK
+archive contains the embedded HotUpdate DLL, gameplay data, and the three AOT metadata assemblies.
+The v27 UI and remote-content surface is retained. Device smoke testing remains pending.

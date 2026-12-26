@@ -37,10 +37,10 @@ native plugins, Android settings, Unity, or HybridCLR change.
 
 ### Current base APK
 
-- Base version: `27`
+- Base version: `28`
 - Artifact: `APK/ProjectW-HybridCLR.apk`
-- Size: `53,392,038` bytes (`50.92 MiB`)
-- SHA-256: `148e496b94c33e2d97e04ffef0964293641d35e146c38028861c6133a7fb8034`
+- Size: `53,327,326` bytes (`50.86 MiB`)
+- SHA-256: `e8679a472118874f5148deac33f9d365c69c8eaac5ea85ea0c2e50775fa115f4`
 - Required for: the StudioUI UI Toolkit title and operations workspace, the reviewed interaction
   and motion system (including focus and reduced motion), the unified remote Addressables
   catalog/content pipeline, all fixed Bootstrap operations, centered floating popups with full-header
@@ -49,6 +49,11 @@ native plugins, Android settings, Unity, or HybridCLR change.
   for neutral-white rear/front hair layers using `IStyle.unityBackgroundImageTintColor`, plus the
   code-drawn three-frame boiling-line treatment on major workspace boundaries and section panels,
   plus the patchable remote StudioUI shell and its APK fallback.
+
+Base APK v28 adds the company-management campaign save/metadata shapes and the hall-of-fame
+text-field surface. The APK was built from source `197c0e2`; the subsequent saved-opportunity
+restore correction (`cb12617`) is delivered in the matching HotUpdate patch. The APK archive and
+embedded HotUpdate/AOT files were verified locally. Device smoke testing remains pending.
 
 Base APK v27 retains the v26 remote StudioUI flow and adds a paper-toned fixed loading panel while
 the channel, manifest, and immutable patch files are checked and verified. This panel necessarily
