@@ -662,3 +662,13 @@ layout members compiled directly into the new base. It does not expand the HotUp
 surface. Development patches built after activation declare `minBaseVersion = 27`. Device
 compatibility requires an on-device cold-start download, no-update start, failed-network fallback,
 and transition into the title screen.
+
+## Planned Base APK v28
+
+The enterprise management campaign adds the `CompanyState` nested save data, `CompanyMetaProfile`
+serialization (`JsonUtility.FromJson<CompanyMetaProfile>`), and closed managed collection shapes
+`List<CompanyLedgerEntry>`, `List<CompanyHistoryEntry>`, `List<CompanyService>`, and
+`List<CompanyRunRecord>`. The company speed menu uses `VisualElement.Contains(VisualElement)`;
+the hall-of-fame editor uses `TextField(string)` and `TextField.value` accessors.
+These are new dependencies and must be generated with base v28. Retain the v27 UI and remote
+content surface. Compatibility is pending completion of the base build and device smoke test.
