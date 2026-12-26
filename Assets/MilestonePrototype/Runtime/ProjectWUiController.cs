@@ -39,9 +39,7 @@ namespace ProjectW.MilestonePrototype
         private Label commandHint;
         private Button nextDayButton;
         private Button skipEventButton;
-        private Button planNavigationButton;
         private Button historyNavigationButton;
-        private Button proposalNavigationButton;
         private Button notificationButton;
         private Button automationButton;
         private VisualElement nextDayProgressTrack;
@@ -270,14 +268,11 @@ namespace ProjectW.MilestonePrototype
 
             foreach (Button button in root.Query<Button>(className: "nav-button").ToList())
             {
-                if (button == planNavigationButton || button == historyNavigationButton ||
-                    button == proposalNavigationButton) continue;
+                if (button == historyNavigationButton) continue;
                 string destination = button.name.Replace("nav-", string.Empty);
                 button.clicked += () => Navigate(destination);
             }
-            planNavigationButton.clicked += () => Navigate("plan");
             historyNavigationButton.clicked += () => Navigate("history");
-            proposalNavigationButton.clicked += () => Navigate("proposals");
         }
 
         private void BuildSimulationControls(VisualElement commandBar)
@@ -353,12 +348,8 @@ namespace ProjectW.MilestonePrototype
             Label label = sidebar.Q<Label>(className: "sidebar-label");
             VisualElement spacer = sidebar.Q<VisualElement>(className: "sidebar-spacer");
             VisualElement note = sidebar.Q<VisualElement>(className: "sidebar-note");
-            planNavigationButton = new Button { text = "계획" };
-            planNavigationButton.AddToClassList("nav-button");
             historyNavigationButton = new Button { text = "작업 기록" };
             historyNavigationButton.AddToClassList("nav-button");
-            proposalNavigationButton = new Button { text = "업무제안" };
-            proposalNavigationButton.AddToClassList("nav-button");
 
             sidebar.Clear();
             if (label != null) sidebar.Add(label);
@@ -367,8 +358,6 @@ namespace ProjectW.MilestonePrototype
             sidebar.Add(crew);
             sidebar.Add(historyNavigationButton);
             sidebar.Add(mail);
-            sidebar.Add(proposalNavigationButton);
-            sidebar.Add(planNavigationButton);
             sidebar.Add(codex);
             if (spacer != null) sidebar.Add(spacer);
             sidebar.Add(settings);
@@ -488,7 +477,7 @@ namespace ProjectW.MilestonePrototype
             {
                 if (mail.ArrivalDay > game.Day || knownMailIds.Contains(mail.Id)) continue;
                 knownMailIds.Add(mail.Id);
-                notifications.Add(mail.IsProposal ? "업무제안" : "메일",
+                notifications.Add("메일",
                     mail.Subject, mail.Body, game.Day, now);
             }
 
@@ -553,9 +542,7 @@ namespace ProjectW.MilestonePrototype
             activePage = page;
             foreach (Button button in root.Query<Button>(className: "nav-button").ToList())
                 button.EnableInClassList("is-selected",
-                    button == planNavigationButton ? page == "plan" :
                     button == historyNavigationButton ? page == "history" :
-                    button == proposalNavigationButton ? page == "proposals" :
                     button.name == "nav-" + page);
 
             pageContent.Clear();
@@ -565,8 +552,6 @@ namespace ProjectW.MilestonePrototype
                 case "crew": BuildCrew(); break;
                 case "history": BuildHistory(); break;
                 case "mail": BuildMail(); break;
-                case "proposals": BuildProposals(); break;
-                case "plan": BuildPlan(); break;
                 case "codex": BuildCodex(); break;
                 case "settings": BuildSettings(); break;
                 default: BuildSchedule(); break;
@@ -1717,26 +1702,8 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildMail()
         {
-            SetPageHeader("REQUEST DESK", "메일");
-            if (!string.IsNullOrEmpty(activeStakeholderRequestId))
-            {
-                StakeholderRequestState active = game.StakeholderState(activeStakeholderRequestId);
-                if (active != null)
-                {
-                    Button back = ActionButton("← 수신함으로", "secondary");
-                    back.clicked += () =>
-                    {
-                        activeStakeholderRequestId = null;
-                        Navigate("mail");
-                    };
-                    pageContent.Add(back);
-                    BuildStakeholderMailView(active);
-                    return;
-                }
-                activeStakeholderRequestId = null;
-            }
-
-            var list = Section("수신함", "메일에서는 요청·제약사항·기한을 확인합니다. 실행 설계는 계획하기에서 시작합니다.");
+            SetPageHeader("MESSAGE DESK", "메일");
+            var list = Section("수신함", "인사 면담, 중요 사건과 운영 알림을 확인합니다.");
             int visibleMailCount = 0;
             foreach (MailEvent mail in game.Mail.Where(game.IsMailVisibleInInbox)
                          .OrderBy(item => item.Read).ThenByDescending(item => item.ArrivalDay))
@@ -1769,23 +1736,6 @@ namespace ProjectW.MilestonePrototype
                 Button interview = ActionButton("인사 면담 열기", "primary");
                 interview.clicked += () => ShowPersonnelInterviewModal(mail);
                 scroll.Add(interview);
-            }
-            if (!string.IsNullOrEmpty(mail.StakeholderRequestId) &&
-                !mail.Id.StartsWith("stakeholder-result-"))
-            {
-                Button openRequest = ActionButton(
-                    game.StakeholderState(mail.StakeholderRequestId) == null ? "요청 확인" : "요청 계속 보기",
-                    "primary");
-                string mailId = mail.Id;
-                string requestId = mail.StakeholderRequestId;
-                openRequest.clicked += () =>
-                {
-                    game.OpenStakeholderRequest(mailId);
-                    activeStakeholderRequestId = requestId;
-                    ClosePopup(overlay);
-                    SaveAndRefresh("mail");
-                };
-                scroll.Add(openRequest);
             }
             dialog.Add(scroll);
             Button close = ActionButton("닫기", "secondary");

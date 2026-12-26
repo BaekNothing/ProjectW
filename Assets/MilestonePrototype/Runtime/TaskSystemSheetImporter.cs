@@ -40,11 +40,6 @@ namespace ProjectW.MilestonePrototype
             new SheetSpec("31_워크선행", 1344498368),
             new SheetSpec("32_태스크", 1675337721),
             new SheetSpec("33_태스크능력", 2076309975),
-            new SheetSpec("40_요청", 1395721714),
-            new SheetSpec("41_요청명확화", 1708910931),
-            new SheetSpec("42_요청가이드", 1366701778),
-            new SheetSpec("43_요청작업", 244813336),
-            new SheetSpec("44_요청옵션", 1452589751),
             new SheetSpec("50_이벤트", 865997809),
             new SheetSpec("51_이벤트노드", 1011461664),
             new SheetSpec("52_이벤트선택지", 1498538825),
@@ -116,7 +111,6 @@ namespace ProjectW.MilestonePrototype
             ApplyCompany(data, tables);
             ApplyCharacters(data, tables);
             ApplyWorksAndTasks(data, tables);
-            ApplyRequests(data, tables);
             ApplyEvents(data, tables);
             ApplyMail(data, Table(tables, "60_메일"));
             ApplyRandomWords(data, Table(tables, "61_랜덤업무단어"));
@@ -347,59 +341,6 @@ namespace ProjectW.MilestonePrototype
             TaskSystemData transfer = TaskSystemDataLoader.ParseUnchecked(json + "]}"); data.Works = transfer.Works; data.Tasks = transfer.Tasks;
         }
 
-        private static void ApplyRequests(TaskSystemData data, SheetTable[] tables)
-        {
-            SheetTable requests = Table(tables, "40_요청"), clarifications = Table(tables, "41_요청명확화"), guidance = Table(tables, "42_요청가이드");
-            SheetTable tasks = Table(tables, "43_요청작업"), options = Table(tables, "44_요청옵션");
-            string json = "{\"SchemaVersion\":1,\"StakeholderRequests\":["; bool first = true;
-            for (int row = 1; row < requests.Rows; row++)
-            {
-                if (!requests.Include(row, "RequestId")) continue;
-                string id = requests.Get(row, "RequestId"), item = "{"; bool p = true;
-                AddText(ref item, ref p, "Id", id); string[] texts = { "MailId", "Stakeholder", "ProjectName", "Brief" };
-                for (int i = 0; i < texts.Length; i++) AddText(ref item, ref p, texts[i], requests.Get(row, texts[i]));
-                string[] nums = { "PlannedWeeks", "SoftDeadlineDays", "HardDeadlineDays", "InitialClarity", "PlanAcceptanceScore", "MaxPlanRejections", "PlanReviewMinDays", "PlanReviewMaxDays", "LateScoreMultiplier", "MinimumSelectedTasks" };
-                for (int i = 0; i < nums.Length; i++) AddNumber(ref item, ref p, nums[i], requests, row);
-                Add(ref item, ref p, "Clarifications", ChildObjects(clarifications, "RequestId", id, new[] { "ClarificationId:Id", "Name" }, new[] { "LeadDays", "ClarityGain" }, null));
-                Add(ref item, ref p, "Guidance", ChildObjects(guidance, "RequestId", id, new[] { "Text" }, new[] { "MinimumClarity" }, null));
-                Add(ref item, ref p, "Tasks", RequestTasks(tasks, options, id)); AppendItem(ref json, ref first, item + "}");
-            }
-            TaskSystemData transfer = TaskSystemDataLoader.ParseUnchecked(json + "]}"); data.StakeholderRequests = transfer.StakeholderRequests;
-        }
-
-        private static string RequestTasks(SheetTable table, SheetTable options, string requestId)
-        {
-            string result = "["; bool first = true;
-            for (int row = 1; row < table.Rows; row++)
-            {
-                if (!table.Include(row, "TaskId") || table.Get(row, "RequestId") != requestId) continue;
-                string id = table.Get(row, "TaskId"), item = "{"; bool p = true;
-                AddText(ref item, ref p, "Id", id); AddText(ref item, ref p, "Name", table.Get(row, "Name")); AddText(ref item, ref p, "Description", table.Get(row, "Description"));
-                Add(ref item, ref p, "DefaultIncluded", Bool(table.Get(row, "DefaultIncluded"))); Add(ref item, ref p, "TargetIncluded", Bool(table.Get(row, "TargetIncluded")));
-                AddNumber(ref item, ref p, "ContributionWeight", table, row); Add(ref item, ref p, "RequiredRole", EnumValue(table.Get(row, "RequiredRole"), "WorkRole", table.Name, row, "RequiredRole"));
-                Add(ref item, ref p, "RequiredCompetencies", Delimited(table.Get(row, "RequiredCompetencyIndices"), true));
-                Add(ref item, ref p, "MinimumCompetencies", Delimited(table.Get(row, "MinimumCompetencies"), true)); AddNumber(ref item, ref p, "RequiredWork", table, row);
-                Add(ref item, ref p, "TargetIntentTags", Delimited(table.Get(row, "TargetIntentTags"), false)); Add(ref item, ref p, "RequiredInformation", Delimited(table.Get(row, "RequiredInformation"), false));
-                Add(ref item, ref p, "Options", RequestOptions(options, requestId, id)); AppendItem(ref result, ref first, item + "}");
-            }
-            return result + "]";
-        }
-
-        private static string RequestOptions(SheetTable table, string requestId, string taskId)
-        {
-            string result = "["; bool first = true;
-            for (int row = 1; row < table.Rows; row++)
-            {
-                if (!table.Include(row, "OptionId") || table.Get(row, "RequestId") != requestId || table.Get(row, "TaskId") != taskId) continue;
-                string item = "{"; bool p = true; AddText(ref item, ref p, "Id", table.Get(row, "OptionId")); AddText(ref item, ref p, "Name", table.Get(row, "Name")); AddText(ref item, ref p, "Description", table.Get(row, "Description"));
-                AddNumber(ref item, ref p, "AdditionalWork", table, row); Add(ref item, ref p, "TargetIncluded", Bool(table.Get(row, "TargetIncluded")));
-                Add(ref item, ref p, "RequiredInformation", Delimited(table.Get(row, "RequiredInformation"), false)); Add(ref item, ref p, "RiskNotes", Delimited(table.Get(row, "RiskNotesOrIntentTags"), false));
-                Add(ref item, ref p, "ConflictingOptionIds", Delimited(table.Get(row, "ConflictingOptionIds"), false));
-                AppendItem(ref result, ref first, item + "}");
-            }
-            return result + "]";
-        }
-
         private static void ApplyEvents(TaskSystemData data, SheetTable[] tables)
         {
             SheetTable events = Table(tables, "50_이벤트"), nodes = Table(tables, "51_이벤트노드"), choices = Table(tables, "52_이벤트선택지"), outcomes = Table(tables, "53_이벤트결과");
@@ -444,7 +385,7 @@ namespace ProjectW.MilestonePrototype
             {
                 if (!table.Include(row, "MailId")) continue;
                 string item = "{"; bool p = true; AddText(ref item, ref p, "Id", table.Get(row, "MailId"));
-                string[] texts = { "From", "Subject", "Body", "Instruction", "TargetTaskId", "TargetWorkId", "CriticalEventId", "CriticalNodeId", "StakeholderRequestId" };
+                string[] texts = { "From", "Subject", "Body", "Instruction", "TargetTaskId", "TargetWorkId", "CriticalEventId", "CriticalNodeId" };
                 for (int i = 0; i < texts.Length; i++) AddText(ref item, ref p, texts[i], table.Get(row, texts[i]));
                 string[] nums = { "ArrivalDay", "DeadlineDelta", "ResourceDelta" }; for (int i = 0; i < nums.Length; i++) AddNumber(ref item, ref p, nums[i], table, row);
                 Add(ref item, ref p, "Risk", EnumValue(table.Get(row, "Risk"), "RiskLevel", table.Name, row, "Risk"));

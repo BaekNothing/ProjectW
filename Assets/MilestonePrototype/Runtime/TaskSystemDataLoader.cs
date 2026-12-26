@@ -132,6 +132,12 @@ namespace ProjectW.MilestonePrototype
             if (data.Company != null)
             {
                 CompanySettings company = data.Company;
+                if (data.StakeholderRequests != null && data.StakeholderRequests.Length > 0)
+                    throw new InvalidOperationException("Company mode cannot contain legacy stakeholder requests.");
+                if (data.Mail != null)
+                    foreach (MailEvent mail in data.Mail)
+                        if (mail != null && (mail.IsProposal || !string.IsNullOrEmpty(mail.StakeholderRequestId)))
+                            throw new InvalidOperationException("Company mode cannot contain legacy request or proposal mail.");
                 if (company.InitialEmployees < 1 || company.InitialEmployees > data.Crew.Length ||
                     company.OpportunityInterval < 1 || company.OpportunityChancePercent < 1 || company.OpportunityChancePercent > 100 || company.InsolvencyGraceDays < 1 || company.LoanAmount < 1 ||
                     company.Offices == null || company.Offices.Length == 0 || company.Industries == null || company.Industries.Length == 0)

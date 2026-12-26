@@ -17,6 +17,20 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void CompanyDataContainsNoLegacyRequestOrProposalPipeline()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Load();
+            Assert.That(data.StakeholderRequests, Is.Null.Or.Empty);
+            Assert.That(data.Mail, Has.None.Matches<MailEvent>(mail =>
+                mail.IsProposal || !string.IsNullOrEmpty(mail.StakeholderRequestId)));
+            var game = new MilestoneSimulation(data);
+            Assert.That(game.Mail, Has.None.Matches<MailEvent>(mail =>
+                mail.IsProposal || !string.IsNullOrEmpty(mail.StakeholderRequestId)));
+            Assert.That(game.PlanningTask, Is.Null);
+            Assert.That(game.ReadyMadeProposals, Is.Empty);
+        }
+
+        [Test]
         public void OpportunityIsBlockingAndCreatesWorkOnAcceptance()
         {
             var game = new MilestoneSimulation();
