@@ -31,6 +31,22 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
+        private void BuildCompanyTitleActions()
+        {
+            if (!game.IsCompany) return;
+            VisualElement titleCard = titleScreen.Q<VisualElement>(className: "title-card");
+            if (titleCard == null || titleCard.Q<VisualElement>("company-title-actions") != null) return;
+            var actions = Box("title-meta-actions");
+            actions.name = "company-title-actions";
+            Button fate = ActionButton("운명", "secondary");
+            fate.clicked += ShowFateCollection;
+            Button hall = ActionButton("명예의 전당", "secondary");
+            hall.clicked += ShowCompanyHall;
+            actions.Add(fate);
+            actions.Add(hall);
+            titleCard.Add(actions);
+        }
+
         private void BuildCompanySpeedMenu(VisualElement commandBar)
         {
             companySpeedMenu = Box("company-speed-menu");
@@ -88,15 +104,17 @@ namespace ProjectW.MilestonePrototype
             grid.Add(Metric("재직 / 수용", game.ActiveEmployees + " / " + game.CompanyCapacity, "EMPLOYEES"));
             grid.Add(Metric("사업장", game.CompanyRules.Offices[company.Office].Name, "OFFICE"));
             pageContent.Add(grid);
-            var finance = Section("기업 재무", company.Payable > 0 ? "지급불능 · 금융 조달 또는 비용 축소가 필요합니다." : "모든 금액은 기업 화폐 운입니다.");
+            var finance = Section("기업 재무", company.Payable > 0 ? "지급불능 · 금융 조달 또는 비용 축소가 필요합니다." : "모든 금액은 WN으로 표시합니다.");
             CompanyAction(finance, "대출 조달", () => { if (game.CompanyLoan()) SaveAndRefresh("overview"); }, company.Debt < game.CompanyRules.LoanAmount * 3);
             CompanyAction(finance, "대출 상환", () => { if (game.RepayCompanyLoan()) SaveAndRefresh("overview"); }, company.Debt > 0 && game.Resources > 0);
+            AddMonthlyFinanceSummary(finance);
             for (int i = company.Ledger.Count - 1; i >= Math.Max(0, company.Ledger.Count - 8); i--)
             {
                 CompanyLedgerEntry entry = company.Ledger[i];
                 finance.Add(Text($"D{entry.Day} · {entry.Category} · {MilestoneSimulation.Woon(entry.Amount)} · 잔액 {MilestoneSimulation.Woon(entry.Cash)}", "body"));
             }
             pageContent.Add(finance);
+            pageContent.Add(BuildFinancialTrend());
             var office = Section("사업장", company.MovingTo >= 0 ? $"이전 중 · D{company.MoveCompleteDay} 완료" : "사업 규모에 맞춰 확장하거나 축소하세요.");
             for (int i = 0; i < game.CompanyRules.Offices.Length; i++)
             {
@@ -142,10 +160,88 @@ namespace ProjectW.MilestonePrototype
                 CompanyHistoryEntry entry = company.History[i];
                 history.Add(Text($"D{entry.Day} · {entry.Description} · {MilestoneSimulation.Woon(entry.Value)} · {entry.Employees}명", "body"));
             }
-            CompanyAction(history, "명예의 전당 / 인연", ShowCompanyHall);
             CompanyAction(history, "기업 매각 (엑싯)", () => ConfirmCompanyEnd("엑싯"));
             CompanyAction(history, "자발적 청산", () => ConfirmCompanyEnd("청산"));
             pageContent.Add(history);
+        }
+
+        private VisualElement BuildFinancialTrend()
+        {
+            int periods = Math.Max(1, Math.Min(8, (game.Day - 1) / 7 + 1));
+            int firstDay = Math.Max(1, game.Day - periods * 7 + 1);
+            var revenue = new int[periods];
+            var costs = new int[periods];
+            var closingCash = new int[periods];
+            var hasCash = new bool[periods];
+            foreach (CompanyLedgerEntry entry in game.Company.Ledger)
+            {
+                if (entry.Day < firstDay || entry.Day > game.Day) continue;
+                int period = Math.Max(0, Math.Min(periods - 1, (entry.Day - firstDay) / 7));
+                if (entry.Amount > 0 && (entry.Category.StartsWith("서비스 매출", StringComparison.Ordinal) ||
+                    entry.Category.StartsWith("업무 완료 수입", StringComparison.Ordinal)))
+                    revenue[period] += entry.Amount;
+                else if (entry.Amount < 0 && entry.Category != "대출 상환" && entry.Category != "미지급액 상환")
+                    costs[period] -= entry.Amount;
+                closingCash[period] = entry.Cash;
+                hasCash[period] = true;
+            }
+            int previousCash = game.Company.Ledger.Count > 0 ? game.Company.Ledger[0].Cash : game.Resources;
+            int maximum = 1;
+            for (int i = 0; i < periods; i++)
+            {
+                if (!hasCash[i]) closingCash[i] = previousCash;
+                previousCash = closingCash[i];
+                maximum = Math.Max(maximum, Math.Max(revenue[i], costs[i]));
+            }
+            closingCash[periods - 1] = game.Resources;
+
+            var chart = Section("최근 8주 재무 추이", "기간 매출·비용과 주말 현금 잔액을 구분해 표시합니다.");
+            for (int i = 0; i < periods; i++)
+            {
+                int start = firstDay + i * 7;
+                int end = Math.Min(game.Day, start + 6);
+                var row = Box("finance-trend-row");
+                row.Add(Text($"D{start}–{end} · 현금 {MilestoneSimulation.Woon(closingCash[i])}", "caption"));
+                row.Add(DashboardBar("매출", revenue[i] * 100 / maximum, MilestoneSimulation.Woon(revenue[i]), "success"));
+                row.Add(DashboardBar("비용", costs[i] * 100 / maximum, MilestoneSimulation.Woon(costs[i]), "warning"));
+                chart.Add(row);
+            }
+            return chart;
+        }
+
+        private void AddMonthlyFinanceSummary(VisualElement finance)
+        {
+            int monthStart = (game.Day - 1) / 30 * 30 + 1;
+            int monthEnd = monthStart + 29;
+            int income = 0;
+            int spending = 0;
+            foreach (CompanyLedgerEntry entry in game.Company.Ledger)
+            {
+                if (entry.Day < monthStart || entry.Day > game.Day) continue;
+                if (entry.Amount > 0 && (entry.Category.StartsWith("서비스 매출", StringComparison.Ordinal) ||
+                    entry.Category.StartsWith("업무 완료 수입", StringComparison.Ordinal))) income += entry.Amount;
+                if (entry.Amount < 0) spending -= entry.Amount;
+            }
+
+            int payroll = 0;
+            foreach (CrewMember employee in game.Crew)
+                if (!employee.Departed) payroll += game.CurrentBaseSalary(employee);
+            int fixedCost = game.CompanyRules.Offices[game.Company.Office].Rent + payroll +
+                (game.Company.Debt > 0 ? Math.Max(1, game.Company.Debt / 20) : 0);
+
+            int expectedBalance = 0;
+            foreach (WorkGroup group in game.Groups)
+                if (group != null && !string.IsNullOrEmpty(group.CompanyOpportunityId) &&
+                    !group.RewardClaimed && group.State != WorkState.Complete && group.State != WorkState.Failed &&
+                    group.HardDeadline <= monthEnd)
+                    expectedBalance += Math.Max(0, group.RewardCredits);
+
+            var metrics = Box("metric-grid");
+            metrics.Add(Metric("이번 달 확정 수입", MilestoneSimulation.Woon(income), $"D{monthStart}–{game.Day}"));
+            metrics.Add(Metric("이번 달 발생 비용", MilestoneSimulation.Woon(spending), $"D{monthStart}–{game.Day}"));
+            metrics.Add(Metric("월 고정비", MilestoneSimulation.Woon(fixedCost), "급여 + 임대료 + 이자"));
+            metrics.Add(Metric("이번 달 예상 잔금", MilestoneSimulation.Woon(expectedBalance), "진행 중 계약 · 미확정"));
+            finance.Add(metrics);
         }
 
         private void ShowCompanyOpportunity()
@@ -221,8 +317,8 @@ namespace ProjectW.MilestonePrototype
             CompanyAction(dialog, record.Displayed ? "전시 해제" : "명예의 전당에 전시", () =>
             { record.Displayed = !record.Displayed; ProjectWSaveStore.SaveCompanyMeta(companyProfile); ClosePopup(overlay); ShowCompanyEnd(); });
             CompanyAction(dialog, "새 기업 창업", () => StartNextCompany(null));
-            CompanyAction(dialog, "첫 거래처 인연으로 창업", () => StartNextCompany("첫 거래처"), companyProfile.FirstClientCards > 0 && companyProfile.Currency > 0);
-            CompanyAction(dialog, "연구실의 인연으로 창업", () => StartNextCompany("연구실의 인연"), companyProfile.ResearchCards > 0 && companyProfile.Currency > 0);
+            CompanyAction(dialog, "첫 거래처 운명으로 창업", () => StartNextCompany("첫 거래처"), companyProfile.FirstClientCards > 0 && companyProfile.Currency > 0);
+            CompanyAction(dialog, "연구실의 운명으로 창업", () => StartNextCompany("연구실의 인연"), companyProfile.ResearchCards > 0 && companyProfile.Currency > 0);
             ShowModal(overlay, dialog);
         }
 
@@ -299,6 +395,40 @@ namespace ProjectW.MilestonePrototype
                 foreach (CompanyHistoryEntry entry in record.History)
                     if (record.Displayed) scroll.Add(Text($"D{entry.Day} · {entry.Description} · 현금 {MilestoneSimulation.Woon(entry.Cash)} · 매출 {MilestoneSimulation.Woon(entry.Revenue)} · 비용 {MilestoneSimulation.Woon(entry.Costs)} · {entry.Employees}명", "muted"));
             }
+            dialog.Add(scroll);
+            CompanyAction(dialog, "닫기", () => ClosePopup(overlay));
+            ShowModal(overlay, dialog);
+        }
+
+        private void ShowFateCollection()
+        {
+            var overlay = Box("modal-overlay");
+            string current = string.IsNullOrEmpty(game.Company.UsedCard) ? "없음" :
+                game.Company.UsedCard == "첫 거래처" ? "첫 거래처 운명" :
+                game.Company.UsedCard == "연구실의 인연" ? "연구실의 운명" : game.Company.UsedCard;
+            var dialog = Section("운명", $"이번 창업에 적용된 운명: {current} · 운명 재화 {companyProfile.Currency}");
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.Add(Text("운명은 회차를 마치며 발견하고, 다음 기업을 창업할 때 한 번 소비하는 시작 조건입니다.", "body"));
+
+            var firstClient = Box("summary-row");
+            firstClient.Add(Text("첫 거래처", "summary-title"));
+            firstClient.Add(Badge(companyProfile.FirstClientCards > 0 ? $"{companyProfile.FirstClientCards}장" : "미보유", companyProfile.FirstClientCards > 0 ? "success" : "neutral"));
+            firstClient.Add(Text("새 기업이 첫 외주 계약 기회를 보유한 상태로 시작합니다.", "muted"));
+            scroll.Add(firstClient);
+
+            var laboratory = Box("summary-row");
+            laboratory.Add(Text("연구실의 운명", "summary-title"));
+            laboratory.Add(Badge(companyProfile.ResearchCards > 0 ? $"{companyProfile.ResearchCards}장" : "미보유", companyProfile.ResearchCards > 0 ? "success" : "neutral"));
+            laboratory.Add(Text("새 기업이 커머스 기술 1단계를 보유한 상태로 시작합니다.", "muted"));
+            scroll.Add(laboratory);
+
+            if (game.Company.Ended)
+            {
+                CompanyAction(scroll, "첫 거래처 운명으로 창업", () => StartNextCompany("첫 거래처"), companyProfile.FirstClientCards > 0 && companyProfile.Currency > 0);
+                CompanyAction(scroll, "연구실의 운명으로 창업", () => StartNextCompany("연구실의 인연"), companyProfile.ResearchCards > 0 && companyProfile.Currency > 0);
+            }
+            else scroll.Add(Text("현재 회차가 끝나면 보유한 운명을 다음 창업에 사용할 수 있습니다.", "caption"));
+
             dialog.Add(scroll);
             CompanyAction(dialog, "닫기", () => ClosePopup(overlay));
             ShowModal(overlay, dialog);

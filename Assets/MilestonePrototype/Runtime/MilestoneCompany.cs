@@ -12,7 +12,7 @@ namespace ProjectW.MilestonePrototype
             get { int count = 0; foreach (CrewMember employee in Crew) if (!employee.Departed) count++; return count; }
         }
 
-        public static string Woon(int amount) => $"{(long)amount * 100000:N0} 운";
+        public static string Woon(int amount) => $"{(long)amount * 100000:N0} WN";
 
         private string EmployeeId(int index) => index >= 0 && index < Crew.Count ? Crew[index].Id : null;
 

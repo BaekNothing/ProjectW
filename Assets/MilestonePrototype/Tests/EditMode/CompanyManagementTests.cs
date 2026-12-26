@@ -14,6 +14,7 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Groups.Count, Is.Zero);
             Assert.That(game.StartRecruitment(), Is.False);
             Assert.That(game.IsLost, Is.False);
+            Assert.That(MilestoneSimulation.Woon(35), Is.EqualTo("3,500,000 WN"));
         }
 
         [Test]

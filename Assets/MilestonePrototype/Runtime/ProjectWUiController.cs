@@ -249,6 +249,7 @@ namespace ProjectW.MilestonePrototype
             Button startButton = Require<Button>("start-button");
             startButton.clicked += EnterDesktop;
             Require<Button>("title-options-button").clicked += ShowTitleOptions;
+            BuildCompanyTitleActions();
             Require<Button>("theme-button").clicked += ToggleTheme;
             nextDayButton.clicked += HandleNextDayButton;
             AddPlanNavigation();
