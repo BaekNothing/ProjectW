@@ -9,6 +9,13 @@ namespace ProjectW.MilestonePrototype.Tests
 {
     public sealed class MilestoneSimulationTests
     {
+        [SetUp]
+        public void UsePrototypeEngineFixture() =>
+            TaskSystemDataLoader.Configure("Assets/MilestonePrototype/Tests/EditMode/Fixtures");
+
+        [TearDown]
+        public void ClearPrototypeEngineFixture() => TaskSystemDataLoader.Configure(null);
+
         private const string PlanningWorkId = "test-planning-work";
         private const string FollowupWorkId = "test-followup-work";
         private const string RootTaskId = "test-root";
@@ -2476,7 +2483,7 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void BaseVersionMatchesCurrentAotBaseline()
         {
-            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(27));
+            Assert.That(PatchBootstrapper.BaseVersion, Is.EqualTo(28));
         }
 
         [Test]

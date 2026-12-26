@@ -108,6 +108,24 @@ namespace ProjectW.MilestonePrototype
             if (data.Crew.Length != MilestoneSimulation.TeamSize)
                 throw new InvalidOperationException(
                     $"A field team must contain exactly {MilestoneSimulation.TeamSize} crew members.");
+            if (data.Company != null)
+            {
+                CompanySettings company = data.Company;
+                if (company.InitialEmployees < 1 || company.InitialEmployees > data.Crew.Length ||
+                    company.OpportunityInterval < 1 || company.OpportunityChancePercent < 1 || company.OpportunityChancePercent > 100 || company.InsolvencyGraceDays < 1 || company.LoanAmount < 1 ||
+                    company.Offices == null || company.Offices.Length == 0 || company.Industries == null || company.Industries.Length == 0)
+                    throw new InvalidOperationException("Company settings are invalid.");
+                foreach (CompanyOffice office in company.Offices)
+                    if (office == null || string.IsNullOrEmpty(office.Name) || office.Capacity < 1 || office.MoveCost < 0 || office.Rent < 0 || office.MoveDays < 1)
+                        throw new InvalidOperationException("Company office settings are invalid.");
+                if (company.Offices[0].Capacity < company.InitialEmployees)
+                    throw new InvalidOperationException("Initial office cannot house the initial workforce.");
+                foreach (CompanyIndustry industry in company.Industries)
+                    if (industry == null || string.IsNullOrEmpty(industry.Name) || string.IsNullOrEmpty(industry.Contract) ||
+                        string.IsNullOrEmpty(industry.Service) || string.IsNullOrEmpty(industry.Technology) || industry.WorkDays < 3 ||
+                        industry.ContractReward < 1 || industry.DevelopmentCost < 1 || industry.ServicePrice < 1 || industry.ServiceCost < 1)
+                        throw new InvalidOperationException("Company industry settings are invalid.");
+            }
             if (data.Balance.PersonnelFirstDay < 2 ||
                 data.Balance.PersonnelMinimumIntervalDays < 1 ||
                 data.Balance.PersonnelMaximumIntervalDays < data.Balance.PersonnelMinimumIntervalDays ||

@@ -58,6 +58,7 @@ namespace ProjectW.MilestonePrototype
         public bool Required;
         public string PrerequisiteId;
         public int AssignedCharacter = -1;
+        public string AssignedEmployeeId;
         public bool IsParallelAssignment;
         public TaskState State;
         public int DelayDays;
@@ -73,6 +74,7 @@ namespace ProjectW.MilestonePrototype
         public TaskOutcome LastOutcome;
         public int ScheduledDay;
         public int ScheduledWorker = -1;
+        public string ScheduledEmployeeId;
         public int StartedDay;
         public int CompletedDay;
         public int IncidentCheckpointMask;
@@ -83,6 +85,7 @@ namespace ProjectW.MilestonePrototype
         public int ContributionWeight;
         public int[] MinimumCompetencies;
         public int PlannedCharacter = -1;
+        public string PlannedEmployeeId;
         public string SelectedTaskBlockId;
         public string SelectedInterpretationId;
         public string[] SelectedIntentTags;
@@ -182,6 +185,11 @@ namespace ProjectW.MilestonePrototype
     [Serializable]
     public sealed class WorkGroup
     {
+        public string CompanyOpportunityId;
+        public CompanyOpportunityKind CompanyKind;
+        public int CompanyIndustry = -1;
+        public string TrainingEmployeeId;
+        public string MaintenanceServiceId;
         public string Id;
         public string Name;
         public int SoftDeadline;
@@ -482,6 +490,7 @@ namespace ProjectW.MilestonePrototype
     [Serializable]
     public sealed class TaskSystemData
     {
+        public CompanySettings Company;
         public int SchemaVersion;
         public string TransferCategory;
         public int CampaignEndDay;
@@ -735,6 +744,7 @@ namespace ProjectW.MilestonePrototype
     [Serializable]
     public sealed class CampaignSnapshot
     {
+        public CompanyState Company;
         public int SchemaVersion = 1;
         public int Day;
         public int Resources;

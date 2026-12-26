@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ProjectW.MilestonePrototype
 {
-    public sealed class MilestoneSimulation
+    public sealed partial class MilestoneSimulation
     {
         public const string PlanningWorkId = "internal-planning-office";
         public const string PlanningTaskId = "internal-proposal-development";
@@ -60,7 +60,7 @@ namespace ProjectW.MilestonePrototype
             balance.InterruptionCostDays + balance.ResumptionCostDays;
         public int PlanningHorizonDay => Math.Max(CampaignEndDay, Day + 30);
         public bool IsWon => false;
-        public bool IsLost => Resources <= 0;
+        public bool IsLost => IsCompany ? Company.Ended : Resources <= 0;
         public List<WorkTask> Tasks { get; } = new List<WorkTask>();
         public List<CrewMember> Crew { get; } = new List<CrewMember>();
         public CrewRelationship[] CrewRelationships { get; private set; } = new CrewRelationship[0];
@@ -160,7 +160,7 @@ namespace ProjectW.MilestonePrototype
         public MailEvent PendingPersonnelRequest => Mail.FirstOrDefault(mail =>
             mail.IsPersonnelRequest && !mail.Resolved && mail.ArrivalDay <= Day);
         public bool HasPendingPersonnelDecision => PendingPersonnelRequest != null;
-        public bool CanAdvanceDay => !IsLost && !MustResolveCriticalChoice &&
+        public bool CanAdvanceDay => !IsLost && (!IsCompany || Company.Pending == null) && !MustResolveCriticalChoice &&
                                      !HasPendingIncidentDecision && !HasPendingPersonnelDecision;
 
         public int NextEventDay
@@ -289,6 +289,7 @@ namespace ProjectW.MilestonePrototype
             int resolved = 0;
             SetCompetencyAutoAssignment(true);
             OptimizeAutomaticStaffingPlan();
+            if (IsCompany) return 0;
 
             foreach (MailEvent mail in Mail.Where(item => item.ArrivalDay <= Day &&
                          !string.IsNullOrEmpty(item.StakeholderRequestId)).ToList())
@@ -540,7 +541,7 @@ namespace ProjectW.MilestonePrototype
                 : Groups.FirstOrDefault(group => group.Id == mail.TargetWorkId &&
                     group.AwaitingAcceptance);
             if (mail == null || work == null) return false;
-            Resources = Math.Max(0, Resources - work.HardPenaltyCredits);
+            ChangeFunds(-work.HardPenaltyCredits, "계약 위약금");
             work.State = WorkState.Failed;
             foreach (WorkTask task in Tasks.Where(candidate => candidate.GroupId == work.Id))
             {
@@ -744,8 +745,8 @@ namespace ProjectW.MilestonePrototype
         public MilestoneSimulation(TaskSystemData data, int seed = 731)
         {
             TaskSystemDataLoader.Validate(data);
-            random = new Random(seed);
-            proposalRandom = new Random(seed ^ 1597463007);
+            random = data.Company == null ? new Random(seed) : new CompanyRandom(seed);
+            proposalRandom = data.Company == null ? new Random(seed ^ 1597463007) : new CompanyRandom(seed ^ 1597463007);
             balance = data.Balance;
             randomTaskWords = data.RandomTaskWords;
             baseTasks = data.Tasks;
@@ -786,23 +787,26 @@ namespace ProjectW.MilestonePrototype
             CampaignEndDay = data.CampaignEndDay;
             MidpointReviewDay = data.MidpointReviewDay;
             Resources = data.StartingResources;
+            InitializeCompany(data.Company, seed);
             nextPersonnelChallengeDay = Math.Max(2, balance.PersonnelFirstDay);
             CompetencyAutoAssignment = true;
-            Groups.AddRange(data.Works);
-            Tasks.AddRange(data.Tasks);
-            EnsurePlanningPipeline();
-            for (int i = 0; i < data.Crew.Length; i++) Crew.Add(CloneCrewDefinition(data.Crew[i]));
+            if (!IsCompany) { Groups.AddRange(data.Works); Tasks.AddRange(data.Tasks); }
+            if (!IsCompany) EnsurePlanningPipeline();
+            int initialEmployees = IsCompany ? Math.Min(data.Crew.Length, CompanyRules.InitialEmployees) : data.Crew.Length;
+            for (int i = 0; i < initialEmployees; i++) Crew.Add(CloneCrewDefinition(data.Crew[i]));
             NormalizeCrewIds();
             EnsureCrewRelationships();
             StaffingPlan = CreateDefaultStaffingPlan();
-            Mail.AddRange(baseMail);
+            foreach (MailEvent mail in baseMail)
+                if (!IsCompany || !string.IsNullOrEmpty(mail.StakeholderRequestId)) Mail.Add(mail);
             ExtractWeeklyFieldItemsFromMail();
             Codex.AddRange(baseCodex);
             DiscoverCurrentCrewTraits();
             NormalizeLoadedData();
             RefreshStates();
-            LastReport.Lines.Add("첫 번째 개척 기지가 가동되었습니다.");
-            Log("캠페인을 시작했습니다.");
+            LastReport.Lines.Add(IsCompany ? "차고에서 기업을 창업했습니다." : "첫 번째 개척 기지가 가동되었습니다.");
+            Log(IsCompany ? "기업 운영을 시작했습니다." : "캠페인을 시작했습니다.");
+            if (IsCompany) { Company.PeakEmployees = ActiveEmployees; RecordCompanyEvent("기업 설립"); }
             DeliverWeeklyFieldReport();
             TriggerCriticalEvent();
         }
@@ -1743,7 +1747,7 @@ namespace ProjectW.MilestonePrototype
             CrewMember member = Crew[crewIndex];
             if (member.Departed) return false;
             string previousPersonality = member.Personality;
-            Resources -= cost;
+            ChangeFunds(-cost, "인사 비용");
             if (!inheritAbilities && crewIndex < crewSpecialties.Length)
             {
                 member.Specialty = crewSpecialties[crewIndex];
@@ -1883,13 +1887,13 @@ namespace ProjectW.MilestonePrototype
             switch (kind)
             {
                 case PersonnelRequestKind.JobChange:
-                    Resources = Math.Max(0, Resources - balance.PersonnelRetentionCost);
+                    ChangeFunds(-balance.PersonnelRetentionCost, "인력 유지 비용");
                     member.SalaryAdjustment += balance.PersonnelSalaryIncrease;
                     member.Trust += 15;
                     member.Dissatisfaction -= 25;
                     break;
                 case PersonnelRequestKind.Illness:
-                    Resources = Math.Max(0, Resources - balance.UnscheduledCheckupResourceCost);
+                    ChangeFunds(-balance.UnscheduledCheckupResourceCost, "검진 비용");
                     member.PersonalLeaveDays = Math.Max(member.PersonalLeaveDays,
                         balance.PersonnelSickLeaveDays);
                     member.ActiveAbsenceKind = PersonnelRequestKind.Illness;
@@ -2019,6 +2023,13 @@ namespace ProjectW.MilestonePrototype
         public bool StartRecruitment(string replacementCrewName)
         {
             if (IsLost) return false;
+            if (IsCompany)
+            {
+                int reserved = ActiveEmployees;
+                foreach (RecruitmentRequest pending in Recruitments) if (!pending.Completed) reserved++;
+                int capacity = Company.MovingTo >= 0 ? Math.Min(CompanyCapacity, CompanyRules.Offices[Company.MovingTo].Capacity) : CompanyCapacity;
+                if (reserved >= capacity) return false;
+            }
             CrewMember former = null;
             if (!string.IsNullOrEmpty(replacementCrewName))
             {
@@ -2214,7 +2225,7 @@ namespace ProjectW.MilestonePrototype
                     task.Deadline = targetWork.HardDeadline;
                 RefreshStates();
             }
-            Resources = Math.Max(0, Resources + resourceDelta);
+            ChangeFunds(resourceDelta, "운영 결정");
         }
 
         public bool IsWeeklyFieldIncidentMail(MailEvent mail) => mail != null &&
@@ -2611,7 +2622,7 @@ namespace ProjectW.MilestonePrototype
 
         private void ApplyCriticalOutcome(CriticalEventOutcome outcome)
         {
-            Resources = Math.Max(0, Resources + outcome.ResourceDelta);
+            ChangeFunds(outcome.ResourceDelta, "중요 사건");
             if (outcome.CrewIndex >= 0 && outcome.CrewIndex < Crew.Count)
             {
                 CrewMember member = Crew[outcome.CrewIndex];
@@ -2788,7 +2799,7 @@ namespace ProjectW.MilestonePrototype
         public DayReport AdvanceDay()
         {
             var report = new DayReport();
-            if (IsLost) return report;
+            if (IsLost || (IsCompany && !CanAdvanceDay)) return report;
 
             bool weekendRest = CurrentWeekday == Weekday.Saturday || CurrentWeekday == Weekday.Sunday;
             bool regularFridayCheckup = IsRegularCheckupDay(Day);
@@ -2906,10 +2917,11 @@ namespace ProjectW.MilestonePrototype
             GeneratePersonnelChallenge(report);
             RefreshStates();
             ApplyDeadlineResults(report);
-            ApplyMidpointReview(report);
+            if (!IsCompany) ApplyMidpointReview(report);
             RefreshStates();
             DeliverScheduledCriticalMail();
             TriggerCriticalEvent();
+            AdvanceCompanyDay();
             LastReport = report;
             if (report.Lines.Count == 0) report.Lines.Add("특이사항 없이 하루가 지났습니다.");
             foreach (string line in report.Lines) Log(line);
@@ -3136,7 +3148,7 @@ namespace ProjectW.MilestonePrototype
                     report.Lines.Add($"제안 승인 취소: {work.Name} / 예산 부족");
                     continue;
                 }
-                Resources -= work.ProposalCostCredits;
+                ChangeFunds(-work.ProposalCostCredits, "프로젝트 착수비");
                 work.SoftDeadline = Day + Math.Max(1, work.ProposalSoftDurationDays);
                 work.HardDeadline = Day + Math.Max(work.ProposalSoftDurationDays + 1,
                     work.ProposalHardDurationDays);
@@ -3159,7 +3171,7 @@ namespace ProjectW.MilestonePrototype
             if (!regular)
             {
                 if (Resources < balance.UnscheduledCheckupResourceCost) return false;
-                Resources -= balance.UnscheduledCheckupResourceCost;
+                ChangeFunds(-balance.UnscheduledCheckupResourceCost, "검진 비용");
                 member.MedicalLeaveDay = Day;
             }
             else member.MedicalHalfDay = Day;
@@ -3252,8 +3264,8 @@ namespace ProjectW.MilestonePrototype
         {
             if (Day % balance.PayrollIntervalDays != 0) return;
             int payroll = TotalPayroll();
-            Resources = Math.Max(0, Resources - payroll);
-            report.Lines.Add($"급여 지급: 월 기본급 합계 -{payroll}자원");
+            ChangeFunds(-payroll, "급여");
+            report.Lines.Add(IsCompany ? $"급여 지급: 월 기본급 합계 {Woon(payroll)}" : $"급여 지급: 월 기본급 합계 -{payroll}자원");
             foreach (CrewMember member in Crew)
                 if (!member.Departed)
                     member.History.Add($"DAY {Day}: 기본급 {CurrentBaseSalary(member)} 지급");
@@ -4072,9 +4084,18 @@ namespace ProjectW.MilestonePrototype
                 ? 0 : IntentFit(task.SelectedIntentTags, definition.TargetIntentTags);
         }
 
-        public CampaignSnapshot CreateSnapshot() => new CampaignSnapshot
+        public CampaignSnapshot CreateSnapshot()
         {
+            if (IsCompany)
+            {
+                SaveEmployeeReferences();
+                Company.TaskRandomState = ((CompanyRandom)random).State;
+                Company.ProposalRandomState = ((CompanyRandom)proposalRandom).State;
+            }
+            return new CampaignSnapshot
+            {
             SchemaVersion = ProjectWSaveStore.CampaignSchema,
+            Company = Company,
             Day = Day,
             Resources = Resources,
             Tasks = Tasks.ToArray(),
@@ -4104,13 +4125,21 @@ namespace ProjectW.MilestonePrototype
             NextPersonnelChallengeDay = nextPersonnelChallengeDay,
             Recruitments = Recruitments,
             CrewRelationships = CrewRelationships
-        };
+            };
+        }
 
         public bool Restore(CampaignSnapshot snapshot)
         {
             if (snapshot == null || snapshot.SchemaVersion != ProjectWSaveStore.CampaignSchema ||
                 snapshot.Tasks == null || snapshot.Groups == null ||
                 snapshot.Crew == null || snapshot.Mail == null) return false;
+            if (IsCompany && snapshot.Company == null) return false;
+            if (IsCompany)
+            {
+                Company = snapshot.Company;
+                ((CompanyRandom)random).State = Company.TaskRandomState;
+                ((CompanyRandom)proposalRandom).State = Company.ProposalRandomState;
+            }
             Day = Math.Max(1, snapshot.Day);
             Resources = Math.Max(0, snapshot.Resources);
             Tasks.Clear(); Tasks.AddRange(snapshot.Tasks);
@@ -4120,14 +4149,15 @@ namespace ProjectW.MilestonePrototype
             var restoredCrew = new CrewMember[restoredCrewCount];
             for (int i = 0; i < restoredCrewCount; i++) restoredCrew[i] = snapshot.Crew[i];
             Crew.AddRange(restoredCrew);
-            for (int i = restoredCrewCount; i < baseCrew.Length; i++)
+            for (int i = restoredCrewCount; !IsCompany && i < baseCrew.Length; i++)
                 Crew.Add(CloneCrewDefinition(baseCrew[i]));
             NormalizeCrewIds();
+            if (IsCompany) RestoreEmployeeReferences();
             CrewRelationships = snapshot.CrewRelationships ?? new CrewRelationship[0];
             EnsureCrewRelationships();
             StaffingPlan = NormalizeStaffingPlan(snapshot.StaffingPlan);
             Recruitments = snapshot.Recruitments ?? new RecruitmentRequest[0];
-            MigrateLegacyRecruitments();
+            if (!IsCompany) MigrateLegacyRecruitments();
             Mail.Clear(); Mail.AddRange(snapshot.Mail);
             MergeMissingStakeholderRequestMail();
             pendingWeeklyFieldItems.Clear();
@@ -4158,7 +4188,7 @@ namespace ProjectW.MilestonePrototype
             nextPersonnelChallengeDay = snapshot.NextPersonnelChallengeDay > Day
                 ? snapshot.NextPersonnelChallengeDay
                 : Day + Math.Max(1, balance.PersonnelMinimumIntervalDays);
-            EnsurePlanningPipeline();
+            if (!IsCompany) EnsurePlanningPipeline();
             PendingMedicalResults = snapshot.PendingMedicalResults ?? new MedicalResult[0];
             ActiveCriticalEventId = snapshot.ActiveCriticalEventId;
             ActiveCriticalNodeId = snapshot.ActiveCriticalNodeId;
@@ -4187,7 +4217,7 @@ namespace ProjectW.MilestonePrototype
             }
             SystemLog.Clear();
             if (snapshot.Log != null) SystemLog.AddRange(snapshot.Log);
-            MigrateLegacyGeneratedSideMissions();
+            if (!IsCompany) MigrateLegacyGeneratedSideMissions();
             NormalizeLoadedData();
             RefreshStates();
             if (HasActiveCriticalEvent && ActiveCriticalNodeArrivalDay <= 0)
@@ -4917,7 +4947,7 @@ namespace ProjectW.MilestonePrototype
                     if (!group.SoftPenaltyApplied)
                     {
                         group.SoftPenaltyApplied = true;
-                        Resources = Math.Max(0, Resources - group.SoftPenaltyCredits);
+                        ChangeFunds(-group.SoftPenaltyCredits, "계약 지연 비용");
                     }
                     report.Lines.Add($"소프트 마감 초과: {group.Name}");
                 }
@@ -4936,7 +4966,7 @@ namespace ProjectW.MilestonePrototype
                 if (!group.HardPenaltyApplied)
                 {
                     group.HardPenaltyApplied = true;
-                    Resources = Math.Max(0, Resources - group.HardPenaltyCredits);
+                    ChangeFunds(-group.HardPenaltyCredits, "계약 실패 비용");
                 }
                 foreach (WorkTask task in Tasks.Where(candidate =>
                              candidate.GroupId == group.Id && candidate.State != TaskState.Complete))
@@ -5057,6 +5087,7 @@ namespace ProjectW.MilestonePrototype
         private void TryTriggerIncidentCheckpoint(
             WorkTask sourceTask, CrewMember member, int checkpointPercent, DayReport report)
         {
+            if (IsCompany) return;
             int bit = checkpointPercent == 0 ? 1 : checkpointPercent == 50 ? 2 : 4;
             if ((sourceTask.IncidentCheckpointMask & bit) != 0) return;
             sourceTask.IncidentCheckpointMask |= bit;
@@ -5245,8 +5276,9 @@ namespace ProjectW.MilestonePrototype
         {
             if (group.State != WorkState.Complete || group.RewardClaimed) return;
             group.RewardClaimed = true;
-            Resources += group.RewardCredits;
-            report.Lines.Add($"보상: {group.Name} credit +{group.RewardCredits}");
+            ChangeFunds(group.RewardCredits, "업무 완료 수입 · " + group.Name);
+            CompleteCompanyWork(group);
+            report.Lines.Add(IsCompany ? $"보상: {group.Name} +{Woon(group.RewardCredits)}" : $"보상: {group.Name} credit +{group.RewardCredits}");
         }
 
         private void ApplyScheduledAssignments(DayReport report)

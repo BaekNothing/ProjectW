@@ -1,0 +1,2664 @@
+{
+  "SchemaVersion": 1,
+  "CampaignEndDay": 90,
+  "MidpointReviewDay": 45,
+  "StartingResources": 36,
+  "RecruitmentFamilyNames": [
+    "김", "이", "박", "최", "정", "강", "조", "윤", "장", "임",
+    "한", "오", "서", "신", "권", "황", "안", "송", "전", "홍"
+  ],
+  "RecruitmentGivenNames": [
+    "하준", "서윤", "도윤", "지우", "민준", "수아", "예준", "하린", "시우", "유진",
+    "현우", "다은", "준서", "채원", "지호", "나연", "태윤", "소민", "건우", "은서"
+  ],
+  "Balance": {
+    "PrimaryProgressDays": 1,
+    "ParallelProgressDays": 1,
+    "ParallelMaximumRemainingDays": 3,
+    "InterruptionCostDays": 0.5,
+    "ResumptionCostDays": 0.5,
+    "MatchingFatigue": 4,
+    "MismatchedFatigue": 7,
+    "ParallelFatigue": 5,
+    "SpecialtyMismatchDissatisfaction": 3,
+    "CompetencyGapDissatisfaction": 2,
+    "ParallelDissatisfaction": 5,
+    "RestDissatisfactionRecovery": 4,
+    "WeekendDissatisfactionRecovery": 6,
+    "MaximumDissatisfactionEfficiencyPenalty": 0.4,
+    "SoftDeadlineFatigue": 4,
+    "RestRecovery": 9,
+    "WeekendFatigueRecovery": 9,
+    "WeekendMentalRecovery": 8,
+    "WeekendInjuryRecoveryChance": 35,
+    "FirstRegularCheckupDay": 61,
+    "RegularCheckupIntervalDays": 56,
+    "UnscheduledCheckupResourceCost": 1,
+    "RegenerationResourceCost": 3,
+    "RegenerationAbilityInheritanceCost": 5,
+    "RegenerationPerkInheritanceCost": 4,
+    "PersonnelFirstDay": 8,
+    "PersonnelMinimumIntervalDays": 7,
+    "PersonnelMaximumIntervalDays": 12,
+    "PersonnelVacationLeadDays": 2,
+    "PersonnelVacationDays": 3,
+    "PersonnelSickLeaveDays": 3,
+    "PersonnelRetentionCost": 2,
+    "PersonnelSalaryIncrease": 1,
+    "RecruitmentMinimumDays": 5,
+    "RecruitmentMaximumDays": 10,
+    "HandoverMinimumRetentionPercent": 45,
+    "HandoverMaximumRetentionPercent": 85,
+    "HandoverMinimumDelayDays": 1,
+    "HandoverMaximumDelayDays": 3,
+    "HandoverFatigue": 8,
+    "HandoverDissatisfaction": 5,
+    "RelationshipInitialAffinity": 50,
+    "RelationshipInitialTeamwork": 20,
+    "RelationshipDailyAffinityLimit": 3,
+    "RelationshipDailyTeamworkLimit": 4,
+    "RelationshipHealthyFailureAffinityLoss": 1,
+    "RelationshipAbsenceAffinityLoss": 1,
+    "RelationshipAbsenceTeamworkLoss": 1,
+    "RelationshipSuccessTeamworkGain": 1,
+    "RelationshipGreatSuccessAffinityGain": 1,
+    "RelationshipGreatSuccessTeamworkGain": 2,
+    "RelationshipMinimumEfficiency": 0.9,
+    "RelationshipMaximumEfficiency": 1.1,
+    "RelationshipStaffingScoreWeight": 12,
+    "RegenerationPersonalityRetentionWeight": 60,
+    "PayrollIntervalDays": 30,
+    "BaseSalary": 1,
+    "ExperiencePerSalaryIncrease": 20,
+    "SalaryIncrease": 1,
+    "HighFatigueAccidentChance": 28,
+    "MediumFatigueAccidentChance": 10,
+    "MismatchAccidentChance": 6,
+    "SideMissionLimit": 3,
+    "BaseSideMissionChance": 1,
+    "RandomWorkLimit": 3,
+    "RandomWorkMinSoftDays": 3,
+    "RandomWorkMaxSoftDays": 6,
+    "RandomWorkHardDeadlineDays": 3,
+    "RandomWorkMinReward": 6,
+    "RandomWorkMaxReward": 10,
+    "RandomWorkSoftPenalty": 1,
+    "RandomWorkHardPenalty": 4,
+    "RandomWorkDependencyChance": 15,
+    "RandomWorkChanceScalePercent": 80,
+    "RandomWorkMinRequiredDays": 1,
+    "RandomWorkMaxRequiredDays": 2,
+    "PlanningCycleWork": 3,
+    "PlanningProposalMin": 3,
+    "PlanningProposalMax": 4,
+    "PlanningPerkOutputMultiplier": 1.25,
+    "PrerequisiteProgressLimit": 0.3,
+    "GreatSuccessSpilloverChance": 80,
+    "GreatSuccessSpilloverProgress": 0.3,
+    "StalledParallelCompletionThreshold": 0.8,
+    "StalledParallelForceDays": 14,
+    "ForcedCompletionOutcomePenaltyScale": 0.5,
+    "LowOutputChance": 20,
+    "HighOutputChance": 20,
+    "FreshLowOutputChance": 5,
+    "FreshHighOutputChance": 35,
+    "ExhaustedLowOutputChance": 100,
+    "ExhaustedHighOutputChance": 0,
+    "LowOutputMultiplier": 0.5,
+    "HighOutputMultiplier": 1.5
+  },
+  "StakeholderRequests": [
+    {
+      "Id": "landing-brief",
+      "MailId": "mail-stakeholder-landing",
+      "Stakeholder": "다온커머스 운영팀 김서진",
+      "ProjectName": "기존 주문 화면 환불 기능",
+      "Brief": "기존 주문 화면에 환불 기능을 추가해주세요. 다음 주까지요. 관리자들이 쓰기 편하면 됩니다.",
+      "PlannedWeeks": 3,
+      "SoftDeadlineDays": 17,
+      "HardDeadlineDays": 21,
+      "InitialClarity": 25,
+      "PlanAcceptanceScore": 70,
+      "MaxPlanRejections": 3,
+      "PlanReviewMinDays": 1,
+      "PlanReviewMaxDays": 3,
+      "LateScoreMultiplier": 0.8,
+      "MinimumSelectedTasks": 3,
+      "Clarifications": [
+        {
+          "Id": "call",
+          "Name": "통화",
+          "LeadDays": 2,
+          "ClarityGain": 25
+        },
+        {
+          "Id": "meeting",
+          "Name": "회의",
+          "LeadDays": 4,
+          "ClarityGain": 50
+        }
+      ],
+      "Guidance": [
+        {
+          "MinimumClarity": 0,
+          "Text": "기존 주문 화면에 환불 기능을 추가하고 싶다."
+        },
+        {
+          "MinimumClarity": 40,
+          "Text": "부분 환불과 배송 전 취소가 필요하며, 환불 승인은 관리자만 할 수 있다."
+        },
+        {
+          "MinimumClarity": 70,
+          "Text": "카드와 포인트 복원, 회계 연동, 감사 기록이 실제 검수 기준이다."
+        }
+      ],
+      "Tasks": [
+        {
+          "Id": "member-permission",
+          "Name": "회원과 권한",
+          "Description": "환불 요청자와 승인자의 권한 범위를 정의합니다.",
+          "DefaultIncluded": true,
+          "TargetIncluded": true,
+          "ContributionWeight": 17,
+          "RequiredRole": 1,
+          "RequiredCompetencies": [1, 5],
+          "MinimumCompetencies": [5, 4],
+          "RequiredWork": 3,
+          "TargetIntentTags": ["permission"],
+          "RequiredInformation": ["환불 요청 가능 사용자", "최종 승인자", "기존 관리자 권한표"],
+          "Options": [
+            {
+              "Id": "multi-role",
+              "Name": "다중 권한",
+              "Description": "상담원·매니저·회계 담당자의 권한을 분리합니다.",
+              "AdditionalWork": 2,
+              "TargetIncluded": true,
+              "RequiredInformation": ["역할별 승인 한도"],
+              "RiskNotes": ["권한표가 없으면 과도한 권한이 부여될 수 있음"]
+            },
+            {
+              "Id": "delegated-approval",
+              "Name": "대리 승인",
+              "Description": "승인자 부재 시 지정된 대리인이 처리합니다.",
+              "AdditionalWork": 2,
+              "TargetIncluded": false,
+              "RequiredInformation": ["대리 승인 기간과 대상"],
+              "RiskNotes": ["승인 책임 소재가 불명확해질 수 있음"]
+            },
+            {
+              "Id": "two-factor",
+              "Name": "2단계 인증",
+              "Description": "고액 환불 승인 시 추가 인증을 요구합니다.",
+              "AdditionalWork": 3,
+              "TargetIncluded": false,
+              "RequiredInformation": ["인증 수단", "고액 기준"],
+              "RiskNotes": ["인증 서비스 연동과 운영 대응 필요"]
+            }
+          ]
+        },
+        {
+          "Id": "order-refund",
+          "Name": "상품과 주문",
+          "Description": "주문 상태에서 취소·환불 가능한 범위와 흐름을 정의합니다.",
+          "DefaultIncluded": true,
+          "TargetIncluded": true,
+          "ContributionWeight": 17,
+          "RequiredRole": 1,
+          "RequiredCompetencies": [1, 0],
+          "MinimumCompetencies": [5, 4],
+          "RequiredWork": 4,
+          "TargetIntentTags": ["order", "refund"],
+          "RequiredInformation": ["취소 가능 주문 상태", "배송 상태값", "부분 취소 정책"],
+          "Options": [
+            {
+              "Id": "partial-cancel",
+              "Name": "부분 취소",
+              "Description": "주문의 일부 상품과 수량만 취소합니다.",
+              "AdditionalWork": 3,
+              "TargetIncluded": true,
+              "RequiredInformation": ["묶음 할인 재계산 규칙"],
+              "RiskNotes": ["할인·배송비 재계산 예외가 증가함"]
+            },
+            {
+              "Id": "post-shipping-return",
+              "Name": "배송 후 반품",
+              "Description": "배송 완료 주문의 반품 접수와 회수 상태를 관리합니다.",
+              "AdditionalWork": 5,
+              "TargetIncluded": false,
+              "RequiredInformation": ["택배 회수 연동 규격"],
+              "RiskNotes": ["물류 연동 없이 완료 상태를 확정할 수 없음"]
+            },
+            {
+              "Id": "branch-price",
+              "Name": "지점별 금액",
+              "Description": "지점별 판매가와 수수료를 환불액에 반영합니다.",
+              "AdditionalWork": 3,
+              "TargetIncluded": false,
+              "RequiredInformation": ["지점별 정산 규칙"],
+              "RiskNotes": ["원주문 가격 보존 여부를 확인해야 함"]
+            }
+          ]
+        },
+        {
+          "Id": "payment-refund",
+          "Name": "결제와 환불",
+          "Description": "결제수단별 환불 요청과 결과 반영을 처리합니다.",
+          "DefaultIncluded": true,
+          "TargetIncluded": true,
+          "ContributionWeight": 17,
+          "RequiredRole": 2,
+          "RequiredCompetencies": [2, 5],
+          "MinimumCompetencies": [6, 5],
+          "RequiredWork": 5,
+          "TargetIntentTags": ["payment", "refund"],
+          "RequiredInformation": ["PG 환불 API", "테스트 상점 계정", "결제수단 목록"],
+          "Options": [
+            {
+              "Id": "partial-refund",
+              "Name": "부분 환불",
+              "Description": "승인된 일부 금액만 원결제에 환불합니다.",
+              "AdditionalWork": 4,
+              "TargetIncluded": true,
+              "RequiredInformation": ["PG 부분취소 지원 여부"],
+              "RiskNotes": ["복수 환불 합계 검증 필요"]
+            },
+            {
+              "Id": "mixed-payment",
+              "Name": "복합 결제",
+              "Description": "카드·포인트·쿠폰 사용액을 수단별로 복원합니다.",
+              "AdditionalWork": 5,
+              "TargetIncluded": true,
+              "RequiredInformation": ["포인트·쿠폰 복원 정책"],
+              "RiskNotes": ["복원 순서에 따라 잔액이 달라질 수 있음"]
+            },
+            {
+              "Id": "duplicate-guard",
+              "Name": "중복 결제 방지",
+              "Description": "재시도와 동시 요청에서도 환불을 한 번만 실행합니다.",
+              "AdditionalWork": 3,
+              "TargetIncluded": true,
+              "RequiredInformation": ["PG 요청 식별자 보존기간"],
+              "RiskNotes": ["운영 환경 재시도 정책 확인 필요"]
+            }
+          ]
+        },
+        {
+          "Id": "notification",
+          "Name": "알림과 소통",
+          "Description": "환불 접수·승인·실패 결과를 사용자와 담당자에게 알립니다.",
+          "DefaultIncluded": false,
+          "TargetIncluded": false,
+          "ContributionWeight": 16,
+          "RequiredRole": 3,
+          "RequiredCompetencies": [3, 1],
+          "MinimumCompetencies": [4, 4],
+          "RequiredWork": 3,
+          "TargetIntentTags": ["notification"],
+          "RequiredInformation": ["기존 알림 채널", "메시지 승인 담당자"],
+          "Options": [
+            {
+              "Id": "multi-channel",
+              "Name": "다채널 발송",
+              "Description": "메일과 문자로 환불 상태를 안내합니다.",
+              "AdditionalWork": 3,
+              "TargetIncluded": false,
+              "RequiredInformation": ["문자 발송 서비스 계정"],
+              "RiskNotes": ["채널별 개인정보 동의 확인 필요"]
+            },
+            {
+              "Id": "scheduled-send",
+              "Name": "예약 발송",
+              "Description": "업무 시간에 맞춰 알림을 예약합니다.",
+              "AdditionalWork": 2,
+              "TargetIncluded": false,
+              "RequiredInformation": ["발송 금지 시간"],
+              "RiskNotes": ["상태 변경과 예약 취소 동기화 필요"]
+            },
+            {
+              "Id": "retry",
+              "Name": "실패 재처리",
+              "Description": "알림 발송 실패를 기록하고 재시도합니다.",
+              "AdditionalWork": 3,
+              "TargetIncluded": false,
+              "RequiredInformation": ["재시도 횟수와 간격"],
+              "RiskNotes": ["중복 알림 방지 필요"]
+            }
+          ]
+        },
+        {
+          "Id": "reporting",
+          "Name": "조회와 보고",
+          "Description": "환불 현황과 정산 근거를 조회·내보냅니다.",
+          "DefaultIncluded": false,
+          "TargetIncluded": true,
+          "ContributionWeight": 16,
+          "RequiredRole": 1,
+          "RequiredCompetencies": [1, 2],
+          "MinimumCompetencies": [5, 4],
+          "RequiredWork": 4,
+          "TargetIntentTags": ["report"],
+          "RequiredInformation": ["회계팀 정산 양식", "조회 보존기간"],
+          "Options": [
+            {
+              "Id": "realtime-summary",
+              "Name": "실시간 집계",
+              "Description": "상태별 환불 금액과 건수를 즉시 집계합니다.",
+              "AdditionalWork": 4,
+              "TargetIncluded": false,
+              "RequiredInformation": ["허용 집계 지연"],
+              "RiskNotes": ["대량 주문에서 조회 부하 증가"]
+            },
+            {
+              "Id": "excel-export",
+              "Name": "엑셀 출력",
+              "Description": "회계 정산 양식으로 환불 내역을 내려받습니다.",
+              "AdditionalWork": 2,
+              "TargetIncluded": true,
+              "RequiredInformation": ["필수 열과 마스킹 규칙"],
+              "RiskNotes": ["개인정보 포함 범위 확인 필요"]
+            },
+            {
+              "Id": "large-volume",
+              "Name": "대용량 대응",
+              "Description": "대규모 기간 조회를 비동기로 처리합니다.",
+              "AdditionalWork": 4,
+              "TargetIncluded": false,
+              "RequiredInformation": ["최대 조회 건수"],
+              "RiskNotes": ["별도 작업 큐와 파일 보관 정책 필요"]
+            }
+          ]
+        },
+        {
+          "Id": "admin-operation",
+          "Name": "관리자와 운영",
+          "Description": "운영자가 환불 상태를 추적하고 잘못된 처리를 통제합니다.",
+          "DefaultIncluded": false,
+          "TargetIncluded": true,
+          "ContributionWeight": 17,
+          "RequiredRole": 1,
+          "RequiredCompetencies": [1, 5],
+          "MinimumCompetencies": [5, 5],
+          "RequiredWork": 4,
+          "TargetIntentTags": ["operation", "audit"],
+          "RequiredInformation": ["운영 담당자", "감사 보존기간", "장애 대응 절차"],
+          "Options": [
+            {
+              "Id": "bulk-process",
+              "Name": "일괄 처리",
+              "Description": "여러 환불 건을 선택해 한 번에 승인합니다.",
+              "AdditionalWork": 3,
+              "TargetIncluded": false,
+              "RequiredInformation": ["일괄 승인 한도"],
+              "RiskNotes": ["대량 오처리 위험 증가"]
+            },
+            {
+              "Id": "audit-log",
+              "Name": "감사 로그",
+              "Description": "요청·승인·실행 주체와 변경 시각을 보존합니다.",
+              "AdditionalWork": 3,
+              "TargetIncluded": true,
+              "RequiredInformation": ["로그 열람 권한", "보존기간"],
+              "RiskNotes": ["개인정보와 로그 보관 정책 확인 필요"]
+            },
+            {
+              "Id": "rollback",
+              "Name": "되돌리기",
+              "Description": "환불 처리 자체가 아닌 내부 상태 변경을 취소합니다.",
+              "AdditionalWork": 5,
+              "TargetIncluded": false,
+              "RequiredInformation": ["되돌릴 수 있는 상태 범위"],
+              "RiskNotes": ["PG 환불은 단순 되돌리기가 불가능함"],
+              "ConflictingOptionIds": ["bulk-process"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "RandomTaskWords": {
+    "Adjectives": [
+      {
+        "Id": "adjective-stable",
+        "Text": "안정적인",
+        "Risk": 0,
+        "Difficulty": 0
+      },
+      {
+        "Id": "adjective-unstable",
+        "Text": "불안정한",
+        "Risk": 1,
+        "Difficulty": 1
+      },
+      {
+        "Id": "adjective-dangerous",
+        "Text": "위험한",
+        "Risk": 2,
+        "Difficulty": 2
+      },
+      {
+        "Id": "adjective-very-unstable",
+        "Text": "매우 불안정한",
+        "Risk": 2,
+        "Difficulty": 3
+      },
+      {
+        "Id": "adjective-urgent",
+        "Text": "긴급한",
+        "Risk": 2,
+        "Difficulty": 2
+      },
+      {
+        "Id": "adjective-degraded",
+        "Text": "성능 저하된",
+        "Risk": 1,
+        "Difficulty": 1
+      },
+      {
+        "Id": "adjective-contaminated",
+        "Text": "오염된",
+        "Risk": 2,
+        "Difficulty": 2
+      },
+      {
+        "Id": "adjective-overloaded",
+        "Text": "과부하된",
+        "Risk": 2,
+        "Difficulty": 3
+      },
+      {
+        "Id": "adjective-isolated",
+        "Text": "고립된",
+        "Risk": 1,
+        "Difficulty": 1
+      },
+      {
+        "Id": "adjective-unverified",
+        "Text": "미검증",
+        "Risk": 1,
+        "Difficulty": 1
+      }
+    ],
+    "Targets": [
+      {
+        "Id": "target-bedrock",
+        "Text": "암반",
+        "Role": 1,
+        "RequiredCompetencies": [
+          1
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "target-strata",
+        "Text": "지층",
+        "Role": 1,
+        "RequiredCompetencies": [
+          1
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "target-aggregate",
+        "Text": "골재",
+        "Role": 0,
+        "RequiredCompetencies": [
+          2
+        ],
+        "Difficulty": 0
+      },
+      {
+        "Id": "target-equipment",
+        "Text": "장비",
+        "Role": 0,
+        "RequiredCompetencies": [
+          0
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "target-supply-schedule",
+        "Text": "보급 일정",
+        "Role": 2,
+        "RequiredCompetencies": [
+          2
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "target-field-crew",
+        "Text": "현장 인력",
+        "Role": 2,
+        "RequiredCompetencies": [
+          5
+        ],
+        "Difficulty": 0
+      },
+      {
+        "Id": "target-unknown-zone",
+        "Text": "미지 구역",
+        "Role": 3,
+        "RequiredCompetencies": [
+          3,
+          1
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "target-weather-change",
+        "Text": "기상 변화",
+        "Role": 3,
+        "RequiredCompetencies": [
+          3
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "target-water-loop",
+        "Text": "식수 순환망",
+        "Role": 0,
+        "RequiredCompetencies": [
+          0,
+          4
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "target-power-bus",
+        "Text": "전력 버스",
+        "Role": 0,
+        "RequiredCompetencies": [
+          0,
+          2
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "target-cooling-line",
+        "Text": "냉각 배관",
+        "Role": 0,
+        "RequiredCompetencies": [
+          0,
+          4
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "target-medical-stock",
+        "Text": "의료 비축품",
+        "Role": 2,
+        "RequiredCompetencies": [
+          2,
+          4
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "target-relay-station",
+        "Text": "중계기",
+        "Role": 1,
+        "RequiredCompetencies": [
+          1,
+          5
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "target-dust-zone",
+        "Text": "분진 지대",
+        "Role": 3,
+        "RequiredCompetencies": [
+          3,
+          4
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "target-storage-bay",
+        "Text": "적재 구획",
+        "Role": 2,
+        "RequiredCompetencies": [
+          2,
+          5
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "target-sensor-grid",
+        "Text": "센서망",
+        "Role": 1,
+        "RequiredCompetencies": [
+          1,
+          0
+        ],
+        "Difficulty": 1
+      }
+    ],
+    "Actions": [
+      {
+        "Id": "action-survey",
+        "Text": "탐사",
+        "Role": 1,
+        "RequiredCompetencies": [
+          1
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "action-analysis",
+        "Text": "분석",
+        "Role": 1,
+        "RequiredCompetencies": [
+          1
+        ],
+        "Difficulty": 0
+      },
+      {
+        "Id": "action-transport",
+        "Text": "운반",
+        "Role": 0,
+        "RequiredCompetencies": [
+          2,
+          3
+        ],
+        "Difficulty": 0
+      },
+      {
+        "Id": "action-maintenance",
+        "Text": "정비",
+        "Role": 0,
+        "RequiredCompetencies": [
+          0
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "action-coordinate",
+        "Text": "조정",
+        "Role": 2,
+        "RequiredCompetencies": [
+          5,
+          2
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "action-inspection",
+        "Text": "점검",
+        "Role": 2,
+        "RequiredCompetencies": [
+          4
+        ],
+        "Difficulty": 0
+      },
+      {
+        "Id": "action-response",
+        "Text": "대응",
+        "Role": 3,
+        "RequiredCompetencies": [
+          3,
+          4
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "action-pioneer",
+        "Text": "개척",
+        "Role": 3,
+        "RequiredCompetencies": [
+          3,
+          0
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "action-calibrate",
+        "Text": "보정",
+        "Role": 0,
+        "RequiredCompetencies": [
+          0,
+          1
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "action-replace",
+        "Text": "교체",
+        "Role": 0,
+        "RequiredCompetencies": [
+          0,
+          4
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "action-secure",
+        "Text": "확보",
+        "Role": 3,
+        "RequiredCompetencies": [
+          3,
+          5
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "action-recover",
+        "Text": "회수",
+        "Role": 3,
+        "RequiredCompetencies": [
+          3,
+          2
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "action-verify",
+        "Text": "검증",
+        "Role": 1,
+        "RequiredCompetencies": [
+          1,
+          5
+        ],
+        "Difficulty": 1
+      },
+      {
+        "Id": "action-reroute",
+        "Text": "우회",
+        "Role": 2,
+        "RequiredCompetencies": [
+          2,
+          5
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "action-decontaminate",
+        "Text": "제염",
+        "Role": 3,
+        "RequiredCompetencies": [
+          3,
+          4
+        ],
+        "Difficulty": 2
+      },
+      {
+        "Id": "action-reallocate",
+        "Text": "재배정",
+        "Role": 2,
+        "RequiredCompetencies": [
+          2,
+          5
+        ],
+        "Difficulty": 1
+      }
+    ]
+  },
+  "Works": [
+    {
+      "Id": "foundation",
+      "Name": "정착 기반",
+      "RevealDay": 0,
+      "SoftDeadline": 45,
+      "HardDeadline": 60,
+      "Required": true,
+      "RewardCredits": 5,
+      "SoftPenaltyCredits": 2,
+      "HardPenaltyCredits": 7,
+      "PredecessorIds": []
+    }
+  ],
+  "Tasks": [
+    {
+      "Id": "survey",
+      "Name": "착륙 지점 조사",
+      "Kind": 0,
+      "RequiredRole": 1,
+      "RequiredCompetencies": [
+        1,
+        3
+      ],
+      "RequiredWork": 6,
+      "Required": true,
+      "PrerequisiteId": "",
+      "AssignedCharacter": -1,
+      "GroupId": "foundation",
+      "Risk": 1,
+      "Importance": 2,
+      "Difficulty": 2
+    }
+  ],  "PerkDefinitions": [
+    {
+      "Name": "정밀 정비",
+      "Description": "작업 50%·100% 시점 돌발 확률 ×0.65",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 0.65,
+      "IncidentCompleteMultiplier": 0.65,
+      "FatigueCostMultiplier": 1,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "안전 우선",
+      "Description": "모든 시점 돌발 확률 ×0.7, 작업 피로 ×1.1",
+      "IncidentStartMultiplier": 0.7,
+      "IncidentHalfMultiplier": 0.7,
+      "IncidentCompleteMultiplier": 0.7,
+      "FatigueCostMultiplier": 1.1,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "현장 분석",
+      "Description": "작업 0% 시점 돌발 확률 ×0.6",
+      "IncidentStartMultiplier": 0.6,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 1,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "위험 감지",
+      "Description": "작업 50%·100% 시점 돌발 확률 ×0.7",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 0.7,
+      "IncidentCompleteMultiplier": 0.7,
+      "FatigueCostMultiplier": 1,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "일정 조율",
+      "Description": "일거리 생산 ×1.25, 모든 시점 돌발 확률 ×0.85, 작업 피로 ×0.85",
+      "IncidentStartMultiplier": 0.85,
+      "IncidentHalfMultiplier": 0.85,
+      "IncidentCompleteMultiplier": 0.85,
+      "FatigueCostMultiplier": 0.85,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "신뢰 형성",
+      "Description": "일반 휴식 회복 ×1.25, 주말 회복 ×1.1",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 1,
+      "RestRecoveryMultiplier": 1.25,
+      "WeekendRecoveryMultiplier": 1.1
+    },
+    {
+      "Name": "환경 적응",
+      "Description": "작업 피로 ×0.75, 주말 회복 ×1.3",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 0.75,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 1.3
+    },
+    {
+      "Name": "위기 대응",
+      "Description": "작업 50%·100% 시점 돌발 확률 ×0.8, 작업 피로 ×1.15",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 0.8,
+      "IncidentCompleteMultiplier": 0.8,
+      "FatigueCostMultiplier": 1.15,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "서투름",
+      "Description": "작업 50%·100% 시점 돌발 확률 ×3, 작업 피로 ×1.15",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 3,
+      "IncidentCompleteMultiplier": 3,
+      "FatigueCostMultiplier": 1.15,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 1
+    }
+  ],
+  "PersonalityDefinitions": [
+    { "Name": "원칙적", "Pace": -1, "Risk": -2, "Flexibility": -2, "Sociability": -1, "Empathy": 0 },
+    { "Name": "분석적", "Pace": -1, "Risk": -1, "Flexibility": 0, "Sociability": -1, "Empathy": 0 },
+    { "Name": "다정함", "Pace": 0, "Risk": -1, "Flexibility": 1, "Sociability": 2, "Empathy": 2 },
+    { "Name": "대담함", "Pace": 2, "Risk": 2, "Flexibility": 1, "Sociability": 1, "Empathy": 0 },
+    { "Name": "신중함", "Pace": -2, "Risk": -2, "Flexibility": -1, "Sociability": -1, "Empathy": 1 },
+    { "Name": "호기심", "Pace": 1, "Risk": 1, "Flexibility": 2, "Sociability": 0, "Empathy": 0 },
+    { "Name": "현실적", "Pace": 0, "Risk": -1, "Flexibility": 0, "Sociability": -1, "Empathy": -1 },
+    { "Name": "유연함", "Pace": 0, "Risk": 0, "Flexibility": 2, "Sociability": 1, "Empathy": 1 },
+    { "Name": "과감함", "Pace": 2, "Risk": 2, "Flexibility": 0, "Sociability": 0, "Empathy": -1 },
+    { "Name": "집요함", "Pace": -1, "Risk": 0, "Flexibility": -2, "Sociability": -2, "Empathy": -1 },
+    { "Name": "사교적", "Pace": 1, "Risk": 0, "Flexibility": 1, "Sociability": 2, "Empathy": 1 },
+    { "Name": "낙관적", "Pace": 1, "Risk": 1, "Flexibility": 1, "Sociability": 2, "Empathy": 2 }
+  ],
+  "Crew": [
+    {
+      "Id": "crew-han-tech",
+      "Name": "한서윤",
+      "PortraitLabel": "한\n서윤",
+      "PortraitAddress": "portraits/crew/office/v1/complete-01",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1001,
+      "Personality": "원칙적",
+      "Memo": "기지 핵심 설비를 맡는 선임 기술관. 위험한 상황에서도 절차를 우선한다.",
+      "Perks": [
+        "정밀 정비",
+        "안전 우선"
+      ],
+      "Specialty": 0,
+      "Skill": 4,
+      "Competencies": [
+        7,
+        4,
+        5,
+        4,
+        3,
+        3
+      ],
+      "Trust": 55,
+      "Pride": 45,
+      "Authority": 35,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-yun-analysis",
+      "Name": "윤지우",
+      "PortraitLabel": "윤\n지우",
+      "PortraitAddress": "portraits/crew/office/v1/complete-02",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1002,
+      "Personality": "분석적",
+      "Memo": "불확실한 정보를 빠르게 정리하는 분석관. 현장 조사와 위험 판정에 강하다.",
+      "Perks": [
+        "현장 분석",
+        "위험 감지"
+      ],
+      "Specialty": 1,
+      "Skill": 4,
+      "Competencies": [
+        3,
+        7,
+        4,
+        5,
+        3,
+        4
+      ],
+      "Trust": 50,
+      "Pride": 55,
+      "Authority": 30,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-mi-manager",
+      "Name": "김수아",
+      "PortraitLabel": "김\n수아",
+      "PortraitAddress": "portraits/crew/office/v1/complete-03",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1003,
+      "Personality": "다정함",
+      "Memo": "작업 순서와 자원 배분을 조율하는 관리자. 대원들의 신뢰가 높다.",
+      "Perks": [
+        "일정 조율",
+        "신뢰 형성"
+      ],
+      "Specialty": 2,
+      "Skill": 4,
+      "Competencies": [
+        4,
+        4,
+        7,
+        3,
+        4,
+        6
+      ],
+      "Trust": 60,
+      "Pride": 40,
+      "Authority": 50,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-kang-adaptation",
+      "Name": "강하린",
+      "PortraitLabel": "강\n하린",
+      "PortraitAddress": "portraits/crew/office/v1/complete-04",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1004,
+      "Personality": "대담함",
+      "Memo": "예상 밖의 환경 변화에 대응하는 적응관. 고위험 임무에서도 판단이 빠르다.",
+      "Perks": [
+        "환경 적응",
+        "위기 대응"
+      ],
+      "Specialty": 3,
+      "Skill": 4,
+      "Competencies": [
+        4,
+        5,
+        3,
+        7,
+        5,
+        4
+      ],
+      "Trust": 45,
+      "Pride": 60,
+      "Authority": 35,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-park-facility",
+      "Name": "박유진",
+      "PortraitLabel": "박\n유진",
+      "PortraitAddress": "portraits/crew/office/v1/complete-05",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1005,
+      "Personality": "신중함",
+      "Memo": "동력과 배관 설비를 오래 다뤄 온 기술자. 기지 공학이 장기다.",
+      "Perks": ["정밀 정비"],
+      "Specialty": 0,
+      "Skill": 4,
+      "Competencies": [6, 3, 5, 4, 4, 2],
+      "Trust": 48,
+      "Pride": 42,
+      "Authority": 30,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-oh-research",
+      "Name": "오다은",
+      "PortraitLabel": "오\n다은",
+      "PortraitAddress": "portraits/crew/office/v1/complete-06",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1006,
+      "Personality": "호기심",
+      "Memo": "표본과 관측 자료를 끝까지 파고드는 연구관. 과학 탐사가 장기다.",
+      "Perks": ["현장 분석"],
+      "Specialty": 1,
+      "Skill": 4,
+      "Competencies": [2, 6, 4, 5, 4, 4],
+      "Trust": 52,
+      "Pride": 50,
+      "Authority": 28,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-seo-supply",
+      "Name": "서채원",
+      "PortraitLabel": "서\n채원",
+      "PortraitAddress": "portraits/crew/office/v1/complete-07",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1007,
+      "Personality": "현실적",
+      "Memo": "재고와 운송 흐름을 조율하는 보급관. 자원 운영이 장기다.",
+      "Perks": ["일정 조율"],
+      "Specialty": 2,
+      "Skill": 4,
+      "Competencies": [4, 2, 6, 4, 4, 5],
+      "Trust": 58,
+      "Pride": 38,
+      "Authority": 48,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-lim-ecology",
+      "Name": "임나연",
+      "PortraitLabel": "임\n나연",
+      "PortraitAddress": "portraits/crew/office/v1/complete-08",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1008,
+      "Personality": "유연함",
+      "Memo": "생태 변화와 거주 환경을 함께 살피는 적응관. 환경 적응이 장기다.",
+      "Perks": ["환경 적응"],
+      "Specialty": 3,
+      "Skill": 4,
+      "Competencies": [2, 5, 4, 6, 5, 3],
+      "Trust": 50,
+      "Pride": 46,
+      "Authority": 32,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-jeong-power",
+      "Name": "정소민",
+      "PortraitLabel": "정\n소민",
+      "PortraitAddress": "portraits/crew/office/v1/complete-09",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1009,
+      "Personality": "과감함",
+      "Memo": "전력망 복구 속도가 빠른 기술관. 기지 공학과 자원 운영이 장기다.",
+      "Perks": ["위기 대응"],
+      "Specialty": 0,
+      "Skill": 4,
+      "Competencies": [5, 3, 6, 4, 2, 4],
+      "Trust": 44,
+      "Pride": 58,
+      "Authority": 36,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-choi-observer",
+      "Name": "최은서",
+      "PortraitLabel": "최\n은서",
+      "PortraitAddress": "portraits/crew/office/v1/complete-10",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1010,
+      "Personality": "집요함",
+      "Memo": "장기 관측 기록의 작은 오차도 놓치지 않는 분석관. 과학 탐사가 장기다.",
+      "Perks": ["위험 감지"],
+      "Specialty": 1,
+      "Skill": 4,
+      "Competencies": [4, 5, 2, 6, 4, 5],
+      "Trust": 47,
+      "Pride": 54,
+      "Authority": 34,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-moon-operations",
+      "Name": "장시우",
+      "PortraitLabel": "장\n시우",
+      "PortraitAddress": "portraits/crew/office/v1/complete-11",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1011,
+      "Personality": "사교적",
+      "Memo": "조직 갈등을 조정하며 일정을 지키는 운영관. 지휘와 외교가 장기다.",
+      "Perks": ["신뢰 형성"],
+      "Specialty": 2,
+      "Skill": 4,
+      "Competencies": [2, 4, 5, 4, 4, 6],
+      "Trust": 62,
+      "Pride": 36,
+      "Authority": 52,
+      "DailyOutput": 1
+    },
+    {
+      "Id": "crew-bae-environment",
+      "Name": "안지호",
+      "PortraitLabel": "안\n지호",
+      "PortraitAddress": "portraits/crew/office/v1/complete-12",
+      "PortraitVersion": 1,
+      "PortraitSeed": 1012,
+      "Personality": "낙관적",
+      "Memo": "생명 유지와 외부 환경 사이의 균형을 찾는 적응관. 생명 유지가 장기다.",
+      "Perks": ["안전 우선"],
+      "Specialty": 3,
+      "Skill": 4,
+      "Competencies": [4, 4, 2, 5, 6, 4],
+      "Trust": 54,
+      "Pride": 44,
+      "Authority": 31,
+      "DailyOutput": 1
+    }
+  ],
+  "CriticalEvents": [
+    {
+      "Id": "solar-storm-chain",
+      "StartDay": 12,
+      "FirstNodeId": "storm-warning",
+      "Nodes": [
+        {
+          "Id": "storm-warning",
+          "From": "궤도 기상 관제",
+          "Subject": "태양 폭풍 접근",
+          "Body": "고에너지 입자 폭풍이 18시간 안에 기지를 통과합니다. 전력망을 차폐하면 비축 부품을 소모하고, 현장 보강은 대원 부담과 실패 위험을 감수해야 합니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "spend-shielding",
+              "Text": "비축 부품으로 전력망을 차폐한다",
+              "Forecast": "확정 비용: 자원 -2 · 전원 피로 -5 · 작업 성공률 +5%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "차폐가 안정적으로 작동했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -5,
+                  "SuccessChanceDelta": 5,
+                  "NextNodeId": "distress-call"
+                }
+              ]
+            },
+            {
+              "Id": "field-reinforcement",
+              "Text": "대원을 보내 현장에서 보강한다",
+              "Forecast": "70% 안정화 / 30% 과부하 · 자원과 피로, 성공률 변동",
+              "Outcomes": [
+                {
+                  "Weight": 70,
+                  "Text": "현장 보강이 제시간에 끝났다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 8,
+                  "SuccessChanceDelta": 3,
+                  "NextNodeId": "distress-call"
+                },
+                {
+                  "Weight": 30,
+                  "Text": "보강 중 계통이 손상되어 복구 부담이 커졌다.",
+                  "ResourceDelta": -3,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 15,
+                  "SuccessChanceDelta": -5,
+                  "NextNodeId": "distress-call"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "distress-call",
+          "From": "외곽 채굴 전초기지",
+          "Subject": "폭풍 속 구조 요청",
+          "Body": "폭풍으로 고립된 전초기지가 구조 전력을 요청했습니다. 우리도 여유가 없지만, 응답하면 이후 물자 회수 기회가 생길 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "send-rescue",
+              "Text": "구조대를 보낸다",
+              "Forecast": "60% 구조 성공 / 40% 장기 수색 · 전원 피로 증가",
+              "Outcomes": [
+                {
+                  "Weight": 60,
+                  "Text": "생존자를 확보하고 보급 좌표를 받았다.",
+                  "ResourceDelta": 1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 10,
+                  "SuccessChanceDelta": 4,
+                  "NextNodeId": "supply-wreck"
+                },
+                {
+                  "Weight": 40,
+                  "Text": "수색이 길어져 인력과 물자를 소모했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 18,
+                  "SuccessChanceDelta": -3,
+                  "NextNodeId": "supply-wreck"
+                }
+              ]
+            },
+            {
+              "Id": "hold-position",
+              "Text": "기지를 지키며 통신 안내만 제공한다",
+              "Forecast": "확정 효과: 전원 피로 -4 · 작업 성공률 -2%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "기지는 안전했지만 현장 사기는 가라앉았다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -4,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": "supply-wreck"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "supply-wreck",
+          "From": "개척 운영 본부",
+          "Subject": "표류 보급선 처리",
+          "Body": "폭풍이 지나간 뒤 손상된 보급선이 탐지되었습니다. 즉시 회수하면 큰 자원을 얻을 수 있지만 잔류 방사선 위험이 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "salvage-now",
+              "Text": "지금 회수한다",
+              "Forecast": "50% 자원 +5 / 50% 자원 +2·전원 피로 +12",
+              "Outcomes": [
+                {
+                  "Weight": 50,
+                  "Text": "온전한 보급 컨테이너를 확보했다.",
+                  "ResourceDelta": 5,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 4,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": ""
+                },
+                {
+                  "Weight": 50,
+                  "Text": "회수는 성공했지만 잔류 방사선 대응에 지쳤다.",
+                  "ResourceDelta": 2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 12,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": ""
+                }
+              ]
+            },
+            {
+              "Id": "mark-and-withdraw",
+              "Text": "좌표만 기록하고 철수한다",
+              "Forecast": "확정 효과: 자원 +1 · 전원 피로 -6",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "안전한 부품만 회수하고 사건을 마무리했다.",
+                  "ResourceDelta": 1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -6,
+                  "SuccessChanceDelta": 0,
+                  "NextNodeId": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "dust-front-chain",
+      "StartDay": 18,
+      "FirstNodeId": "dust-forecast",
+      "Nodes": [
+        {
+          "Id": "dust-forecast",
+          "From": "환경 관측실",
+          "Subject": "분진 전선 접근",
+          "Body": "고농도 분진 구름이 접근 중입니다. 외부 작업을 줄이고 밀폐부를 먼저 확인하면 비용이 들지만 위험을 낮출 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "seal-early",
+              "Text": "외부 작업을 줄이고 밀폐부를 선점검한다",
+              "Forecast": "확정 비용: 자원 -1 · 전원 피로 -3 · 작업 성공률 +3%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "밀폐부 점검이 끝나 분진 접근에 대비했다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -3,
+                  "SuccessChanceDelta": 3,
+                  "NextNodeId": "seal-breach"
+                }
+              ]
+            },
+            {
+              "Id": "hold-output",
+              "Text": "현재 작업을 유지하고 직전에 대응한다",
+              "Forecast": "70% 무사 통과 / 30% 설비 부담 증가",
+              "Outcomes": [
+                {
+                  "Weight": 70,
+                  "Text": "분진이 예상 범위 안에서 지나가 작업을 유지했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 3,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": "seal-breach"
+                },
+                {
+                  "Weight": 30,
+                  "Text": "분진 영향이 커져 외벽 설비 대응 부담이 늘었다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 10,
+                  "SuccessChanceDelta": -3,
+                  "NextNodeId": "seal-breach"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "seal-breach",
+          "From": "기지 유지보수실",
+          "Subject": "외벽 밀폐부 손상",
+          "Body": "분진이 일부 접속부를 통과했습니다. 부품을 즉시 교체하거나 현장 보강으로 버틸 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "replace-seal",
+              "Text": "예비 부품으로 손상 부위를 교체한다",
+              "Forecast": "확정 비용: 자원 -2 · 전원 피로 -2 · 작업 성공률 +3%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "손상 부품을 교체해 접속부를 안정화했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -2,
+                  "SuccessChanceDelta": 3,
+                  "NextNodeId": "dust-cleanup"
+                }
+              ]
+            },
+            {
+              "Id": "field-patch",
+              "Text": "현장 보강으로 임시 대응한다",
+              "Forecast": "60% 보강 성공 / 40% 추가 손상",
+              "Outcomes": [
+                {
+                  "Weight": 60,
+                  "Text": "현장 보강이 성공해 교체 없이 버텼다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 7,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": "dust-cleanup"
+                },
+                {
+                  "Weight": 40,
+                  "Text": "임시 보강이 늦어져 추가 부품을 소모했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 13,
+                  "SuccessChanceDelta": -3,
+                  "NextNodeId": "dust-cleanup"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "dust-cleanup",
+          "From": "환경 관측실",
+          "Subject": "분진 통과 후 정리",
+          "Body": "분진 전선이 지나갔습니다. 외부에 남은 장비와 자재를 회수할 수 있지만 추가 작업 부담이 생깁니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "recover-external",
+              "Text": "외부 자재까지 회수한다",
+              "Forecast": "50% 자원 +3 / 50% 자원 +1·전원 피로 +10",
+              "Outcomes": [
+                {
+                  "Weight": 50,
+                  "Text": "외부 자재를 온전하게 회수했다.",
+                  "ResourceDelta": 3,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 5,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": ""
+                },
+                {
+                  "Weight": 50,
+                  "Text": "일부 자재만 회수하고 정리 작업이 길어졌다.",
+                  "ResourceDelta": 1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 10,
+                  "SuccessChanceDelta": -1,
+                  "NextNodeId": ""
+                }
+              ]
+            },
+            {
+              "Id": "close-hatches",
+              "Text": "기지 내부 정리만 하고 종료한다",
+              "Forecast": "확정 효과: 전원 피로 -5",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "외부 회수를 포기하고 기지 정리에 집중했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -5,
+                  "SuccessChanceDelta": 0,
+                  "NextNodeId": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "coolant-leak-chain",
+      "StartDay": 27,
+      "FirstNodeId": "coolant-alarm",
+      "Nodes": [
+        {
+          "Id": "coolant-alarm",
+          "From": "기지 유지보수실",
+          "Subject": "냉각 계통 누수 경보",
+          "Body": "냉각 배관의 압력 저하가 확인되었습니다. 예비 배관으로 우회하거나 운용을 유지한 채 누수 지점을 직접 찾을 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "route-backup",
+              "Text": "예비 배관으로 즉시 우회한다",
+              "Forecast": "확정 비용: 자원 -1 · 전원 피로 -2 · 작업 성공률 +2%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "예비 배관 전환이 완료되어 누수 구간을 분리했다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -2,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "coolant-isolation"
+                }
+              ]
+            },
+            {
+              "Id": "trace-live",
+              "Text": "운용을 유지하며 누수 지점을 찾는다",
+              "Forecast": "70% 빠른 확인 / 30% 누수 확대",
+              "Outcomes": [
+                {
+                  "Weight": 70,
+                  "Text": "운용 중 점검으로 누수 지점을 빠르게 찾았다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 4,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "coolant-isolation"
+                },
+                {
+                  "Weight": 30,
+                  "Text": "누수 범위가 넓어져 추가 부품이 필요해졌다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 11,
+                  "SuccessChanceDelta": -3,
+                  "NextNodeId": "coolant-isolation"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "coolant-isolation",
+          "From": "설비 지원실",
+          "Subject": "냉각 구역 격리",
+          "Body": "누수 지점이 좁혀졌습니다. 교체 부품을 사용하거나 대원을 투입해 임시 차단할 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "swap-module",
+              "Text": "교체 모듈로 손상 구역을 격리한다",
+              "Forecast": "확정 비용: 자원 -2 · 전원 피로 -2 · 작업 성공률 +4%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "교체 모듈로 손상 구역을 안정적으로 격리했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -2,
+                  "SuccessChanceDelta": 4,
+                  "NextNodeId": "coolant-recovery"
+                }
+              ]
+            },
+            {
+              "Id": "manual-clamp",
+              "Text": "현장 차단 작업을 실시한다",
+              "Forecast": "60% 차단 성공 / 40% 추가 작업",
+              "Outcomes": [
+                {
+                  "Weight": 60,
+                  "Text": "현장 차단이 성공해 추가 부품 사용을 피했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 7,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": "coolant-recovery"
+                },
+                {
+                  "Weight": 40,
+                  "Text": "차단 작업이 길어져 대원 부담이 커졌다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 14,
+                  "SuccessChanceDelta": -3,
+                  "NextNodeId": "coolant-recovery"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "coolant-recovery",
+          "From": "기지 유지보수실",
+          "Subject": "냉각 계통 복구",
+          "Body": "주요 냉각 기능이 복구되었습니다. 손상 부품 일부를 재사용 대상으로 분류할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "sort-parts",
+              "Text": "손상 부품을 선별해 회수한다",
+              "Forecast": "50% 자원 +3 / 50% 자원 +1·전원 피로 +8",
+              "Outcomes": [
+                {
+                  "Weight": 50,
+                  "Text": "재사용 가능한 부품을 충분히 확보했다.",
+                  "ResourceDelta": 3,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 4,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": ""
+                },
+                {
+                  "Weight": 50,
+                  "Text": "소량의 부품만 확보하고 분류 작업이 길어졌다.",
+                  "ResourceDelta": 1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 8,
+                  "SuccessChanceDelta": -1,
+                  "NextNodeId": ""
+                }
+              ]
+            },
+            {
+              "Id": "discard-parts",
+              "Text": "손상 부품을 폐기하고 작업을 끝낸다",
+              "Forecast": "확정 효과: 전원 피로 -4",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "손상 부품을 폐기하고 냉각 계통을 정상 운용 상태로 돌렸다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -4,
+                  "SuccessChanceDelta": 0,
+                  "NextNodeId": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "supply-pod-chain",
+      "StartDay": 36,
+      "FirstNodeId": "pod-signal",
+      "Nodes": [
+        {
+          "Id": "pod-signal",
+          "From": "외곽 센서 관제",
+          "Subject": "미확인 보급 포드 신호",
+          "Body": "정규 보급 일정에 없는 포드 신호가 탐지되었습니다. 원격 확인을 먼저 하거나 즉시 현장에 접근할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "scan-pod",
+              "Text": "원격 확인을 먼저 실시한다",
+              "Forecast": "확정 비용: 전원 피로 +2 · 작업 성공률 +2%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "원격 확인으로 포드 위치와 접근 지점을 정리했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 2,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "pod-approach"
+                }
+              ]
+            },
+            {
+              "Id": "approach-now",
+              "Text": "즉시 회수팀을 보낸다",
+              "Forecast": "70% 빠른 접근 / 30% 경로 문제",
+              "Outcomes": [
+                {
+                  "Weight": 70,
+                  "Text": "회수팀이 빠르게 포드 근처에 도착했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 5,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": "pod-approach"
+                },
+                {
+                  "Weight": 30,
+                  "Text": "예상하지 못한 지형 문제로 접근 시간이 늘었다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 11,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": "pod-approach"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "pod-approach",
+          "From": "현장 탐사팀",
+          "Subject": "포드 접근 경로 붕괴",
+          "Body": "포드 접근 경로 일부가 무너졌습니다. 우회 경로를 확보하거나 짧은 직선 구간을 강행할 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "secure-detour",
+              "Text": "우회 경로를 확보한다",
+              "Forecast": "확정 비용: 자원 -1 · 전원 피로 +3",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "우회 경로를 확보해 포드 접근을 이어갔다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 3,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": "pod-cargo"
+                }
+              ]
+            },
+            {
+              "Id": "cross-direct",
+              "Text": "직선 접근을 시도한다",
+              "Forecast": "60% 단축 성공 / 40% 추가 소모",
+              "Outcomes": [
+                {
+                  "Weight": 60,
+                  "Text": "직선 구간을 통과해 회수 시간을 줄였다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 7,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "pod-cargo"
+                },
+                {
+                  "Weight": 40,
+                  "Text": "접근 중 장비가 손상되어 자원을 소모했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 13,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": "pod-cargo"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "pod-cargo",
+          "From": "보급 통제실",
+          "Subject": "포드 화물 확인",
+          "Body": "포드를 확보했습니다. 정상 봉인 화물만 가져오거나 손상된 컨테이너까지 추가 확인할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "open-damaged",
+              "Text": "손상 컨테이너까지 확인한다",
+              "Forecast": "50% 자원 +5 / 50% 자원 +2·전원 피로 +12",
+              "Outcomes": [
+                {
+                  "Weight": 50,
+                  "Text": "손상 컨테이너 안에서 추가 보급품을 확보했다.",
+                  "ResourceDelta": 5,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 6,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": ""
+                },
+                {
+                  "Weight": 50,
+                  "Text": "추가 화물은 적었고 확인 작업만 길어졌다.",
+                  "ResourceDelta": 2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 12,
+                  "SuccessChanceDelta": -1,
+                  "NextNodeId": ""
+                }
+              ]
+            },
+            {
+              "Id": "sealed-only",
+              "Text": "정상 봉인 화물만 회수한다",
+              "Forecast": "확정 효과: 자원 +2 · 전원 피로 -3",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "정상 봉인 화물만 회수하고 현장에서 철수했다.",
+                  "ResourceDelta": 2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -3,
+                  "SuccessChanceDelta": 0,
+                  "NextNodeId": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "comms-blackout-chain",
+      "StartDay": 46,
+      "FirstNodeId": "blackout-detected",
+      "Nodes": [
+        {
+          "Id": "blackout-detected",
+          "From": "통신 관제",
+          "Subject": "장거리 통신 두절",
+          "Body": "본부와의 장거리 통신이 끊겼습니다. 내부 채널을 안정화하거나 외부 송신기를 바로 재기동할 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "stabilize-local",
+              "Text": "기지 내부 채널부터 안정화한다",
+              "Forecast": "확정 효과: 전원 피로 -2 · 작업 성공률 +2%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "내부 통신 채널을 정리해 운영 혼선을 줄였다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -2,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "blind-window"
+                }
+              ]
+            },
+            {
+              "Id": "restart-transmitter",
+              "Text": "외부 송신기를 즉시 재기동한다",
+              "Forecast": "70% 복구 진전 / 30% 장비 과부하",
+              "Outcomes": [
+                {
+                  "Weight": 70,
+                  "Text": "송신기 재기동이 성공해 외부 신호를 일부 복구했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 5,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "blind-window"
+                },
+                {
+                  "Weight": 30,
+                  "Text": "송신기 재기동 중 장비 부담이 커졌다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 11,
+                  "SuccessChanceDelta": -3,
+                  "NextNodeId": "blind-window"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "blind-window",
+          "From": "개척 운영 본부",
+          "Subject": "외부 지시 없는 운영 구간",
+          "Body": "외부 지시를 받을 수 없는 시간이 길어지고 있습니다. 작업 우선순위를 내부 기준으로 재편하거나 중계기 점검을 강행할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "replan-internal",
+              "Text": "내부 기준으로 작업 우선순위를 재정리한다",
+              "Forecast": "확정 비용: 전원 피로 +3 · 작업 성공률 +2%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "외부 지시 없이도 작업 우선순위를 다시 정리했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 3,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "relay-restored"
+                }
+              ]
+            },
+            {
+              "Id": "send-relay-team",
+              "Text": "외곽 중계기 점검팀을 보낸다",
+              "Forecast": "60% 조기 복구 / 40% 추가 소모",
+              "Outcomes": [
+                {
+                  "Weight": 60,
+                  "Text": "외곽 중계기 점검으로 복구 시간이 줄었다.",
+                  "ResourceDelta": 1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 7,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "relay-restored"
+                },
+                {
+                  "Weight": 40,
+                  "Text": "점검팀이 추가 부품을 사용하고 늦게 복귀했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 14,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": "relay-restored"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "relay-restored",
+          "From": "통신 관제",
+          "Subject": "통신 복구 후 시험",
+          "Body": "장거리 링크가 다시 접속되었습니다. 송신 출력을 높여 추가 시험을 하거나 안정 설정을 유지할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "stress-test-link",
+              "Text": "복구 링크를 추가 시험한다",
+              "Forecast": "50% 자원 +2 / 50% 전원 피로 +10·작업 성공률 -2%p",
+              "Outcomes": [
+                {
+                  "Weight": 50,
+                  "Text": "추가 시험에서 예비 통신 장비를 확보했다.",
+                  "ResourceDelta": 2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 5,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": ""
+                },
+                {
+                  "Weight": 50,
+                  "Text": "추가 시험 중 장비 설정이 불안정해 작업 부담이 늘었다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 10,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": ""
+                }
+              ]
+            },
+            {
+              "Id": "keep-stable",
+              "Text": "현재 안정 설정을 유지한다",
+              "Forecast": "확정 효과: 전원 피로 -4",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "현재 설정을 유지하고 통신 사건을 종료했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -4,
+                  "SuccessChanceDelta": 0,
+                  "NextNodeId": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "biofilter-alert-chain",
+      "StartDay": 57,
+      "FirstNodeId": "filter-alert",
+      "Nodes": [
+        {
+          "Id": "filter-alert",
+          "From": "생명유지 관제실",
+          "Subject": "필터 경보 발생",
+          "Body": "생명유지 필터의 압력 기록이 정상 구간을 벗어났습니다. 설비 부하를 낮추고 진단하거나 운용을 유지하며 원인을 찾을 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "reduce-load",
+              "Text": "설비 부하를 낮추고 진단한다",
+              "Forecast": "확정 비용: 전원 피로 -2 · 작업 성공률 +3%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "설비 부하를 낮추고 필터 상태를 안정적으로 확인했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -2,
+                  "SuccessChanceDelta": 3,
+                  "NextNodeId": "contamination-check"
+                }
+              ]
+            },
+            {
+              "Id": "keep-running",
+              "Text": "운용을 유지하며 원인을 추적한다",
+              "Forecast": "70% 빠른 확인 / 30% 필터 부담 증가",
+              "Outcomes": [
+                {
+                  "Weight": 70,
+                  "Text": "운용을 유지하면서 원인을 빠르게 좁혔다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 4,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "contamination-check"
+                },
+                {
+                  "Weight": 30,
+                  "Text": "필터 부담이 커져 추가 교체 부품이 필요해졌다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 11,
+                  "SuccessChanceDelta": -3,
+                  "NextNodeId": "contamination-check"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "contamination-check",
+          "From": "의료 지원실",
+          "Subject": "필터 부산물 검출",
+          "Body": "필터에서 예상보다 많은 부산물이 발견되었습니다. 모듈을 교체하거나 세척 후 재사용할 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "replace-filter",
+              "Text": "예비 필터 모듈로 교체한다",
+              "Forecast": "확정 비용: 자원 -2 · 전원 피로 -2 · 작업 성공률 +3%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "예비 필터 교체로 계통 상태를 정상화했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -2,
+                  "SuccessChanceDelta": 3,
+                  "NextNodeId": "recovery-cycle"
+                }
+              ]
+            },
+            {
+              "Id": "clean-reuse",
+              "Text": "필터를 세척해 재사용한다",
+              "Forecast": "60% 재사용 성공 / 40% 추가 소모",
+              "Outcomes": [
+                {
+                  "Weight": 60,
+                  "Text": "세척한 필터를 재사용해 부품 소모를 줄였다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 7,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": "recovery-cycle"
+                },
+                {
+                  "Weight": 40,
+                  "Text": "재사용 준비가 실패해 추가 자원을 소모했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 13,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": "recovery-cycle"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "recovery-cycle",
+          "From": "생명유지 관제실",
+          "Subject": "필터 계통 복구",
+          "Body": "필터 계통이 정상 운용 상태로 돌아왔습니다. 사용 가능한 소재를 선별하거나 전량 폐기할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "salvage-media",
+              "Text": "사용 가능한 소재를 선별한다",
+              "Forecast": "50% 자원 +3 / 50% 자원 +1·전원 피로 +8",
+              "Outcomes": [
+                {
+                  "Weight": 50,
+                  "Text": "재사용 가능한 소재를 충분히 확보했다.",
+                  "ResourceDelta": 3,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 4,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": ""
+                },
+                {
+                  "Weight": 50,
+                  "Text": "소량만 회수하고 분류 작업이 길어졌다.",
+                  "ResourceDelta": 1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 8,
+                  "SuccessChanceDelta": -1,
+                  "NextNodeId": ""
+                }
+              ]
+            },
+            {
+              "Id": "discard-media",
+              "Text": "남은 소재를 전량 폐기한다",
+              "Forecast": "확정 효과: 전원 피로 -4",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "남은 소재를 폐기하고 설비 점검을 종료했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -4,
+                  "SuccessChanceDelta": 0,
+                  "NextNodeId": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "rover-distress-chain",
+      "StartDay": 69,
+      "FirstNodeId": "rover-distress",
+      "Nodes": [
+        {
+          "Id": "rover-distress",
+          "From": "외곽 탐사팀",
+          "Subject": "탐사 차량 구조 요청",
+          "Body": "외곽 탐사 차량이 이동 불가 상태로 구조 요청을 보냈습니다. 위치를 다시 확인한 뒤 출발하거나 즉시 구조팀을 보낼 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "confirm-route",
+              "Text": "위치와 경로를 재확인한 뒤 출발한다",
+              "Forecast": "확정 비용: 전원 피로 +2 · 작업 성공률 +2%p",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "구조 경로를 확인해 안전한 접근 지점을 확보했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 2,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "ravine-route"
+                }
+              ]
+            },
+            {
+              "Id": "rescue-now",
+              "Text": "즉시 구조팀을 보낸다",
+              "Forecast": "70% 빠른 접근 / 30% 경로 지연",
+              "Outcomes": [
+                {
+                  "Weight": 70,
+                  "Text": "구조팀이 빠르게 탐사 차량 근처에 도착했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 6,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": "ravine-route"
+                },
+                {
+                  "Weight": 30,
+                  "Text": "경로 확인 부족으로 접근 시간이 늘었다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 12,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": "ravine-route"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "ravine-route",
+          "From": "현장 구조팀",
+          "Subject": "협곡 경로 차단",
+          "Body": "구조 지점 앞 협곡 구간이 막혔습니다. 우회 경로를 확보하거나 짧은 위험 구간을 통과할 수 있습니다.",
+          "Risk": 2,
+          "Choices": [
+            {
+              "Id": "take-detour",
+              "Text": "우회 경로를 확보한다",
+              "Forecast": "확정 비용: 자원 -1 · 전원 피로 +3",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "우회 경로를 확보해 구조 지점으로 이동했다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 3,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": "rover-recovery"
+                }
+              ]
+            },
+            {
+              "Id": "cross-ravine",
+              "Text": "짧은 위험 구간을 통과한다",
+              "Forecast": "60% 단축 성공 / 40% 추가 소모",
+              "Outcomes": [
+                {
+                  "Weight": 60,
+                  "Text": "위험 구간을 통과해 구조 시간을 줄였다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 8,
+                  "SuccessChanceDelta": 2,
+                  "NextNodeId": "rover-recovery"
+                },
+                {
+                  "Weight": 40,
+                  "Text": "접근 장비가 손상되어 추가 자원을 소모했다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 14,
+                  "SuccessChanceDelta": -2,
+                  "NextNodeId": "rover-recovery"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "Id": "rover-recovery",
+          "From": "보급 통제실",
+          "Subject": "탐사 차량 회수",
+          "Body": "대원은 안전 구역에 도착했습니다. 남은 차량 부품까지 회수하거나 인원만 철수할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "recover-rover",
+              "Text": "차량 부품까지 회수한다",
+              "Forecast": "50% 자원 +4 / 50% 자원 +1·전원 피로 +12",
+              "Outcomes": [
+                {
+                  "Weight": 50,
+                  "Text": "탐사 차량의 주요 부품을 함께 회수했다.",
+                  "ResourceDelta": 4,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 6,
+                  "SuccessChanceDelta": 1,
+                  "NextNodeId": ""
+                },
+                {
+                  "Weight": 50,
+                  "Text": "일부 부품만 회수하고 작업이 길어졌다.",
+                  "ResourceDelta": 1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 12,
+                  "SuccessChanceDelta": -1,
+                  "NextNodeId": ""
+                }
+              ]
+            },
+            {
+              "Id": "crew-only",
+              "Text": "대원만 철수하고 차량은 포기한다",
+              "Forecast": "확정 효과: 전원 피로 -4",
+              "Outcomes": [
+                {
+                  "Weight": 100,
+                  "Text": "대원만 안전하게 철수시키고 차량 회수를 포기했다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -4,
+                  "SuccessChanceDelta": 0,
+                  "NextNodeId": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "Mail": [
+    {
+      "Id": "mail-stakeholder-landing",
+      "ArrivalDay": 1,
+      "From": "다온커머스 운영팀 김서진",
+      "Subject": "[요청] 기존 주문 화면 환불 기능",
+      "Body": "기존 주문 화면에 환불 기능을 추가해주세요. 다음 주까지요. 관리자들이 쓰기 편하면 됩니다.",
+      "Instruction": "요청과 빠진 정보를 확인하세요. 계획하기에서 기본 작업을 ON/OFF하고 필요한 확장 사양과 담당자를 선택한 뒤 공수와 일정을 검토하세요.",
+      "TargetTaskId": "",
+      "TargetWorkId": "",
+      "DeadlineDelta": 0,
+      "ResourceDelta": 0,
+      "Risk": 1,
+      "Read": false,
+      "Resolved": false,
+      "ActivatesWork": false,
+      "IsCritical": false,
+      "CriticalEventId": "",
+      "CriticalNodeId": "",
+      "IsMedicalReport": false,
+      "MedicalResults": [],
+      "StakeholderRequestId": "landing-brief"
+    },
+    {
+      "Id": "mail-2",
+      "ArrivalDay": 4,
+      "From": "보급 통제실",
+      "Subject": "추가 보급 승인",
+      "Body": "초기 운영 보고가 승인되었습니다.",
+      "Instruction": "자원 2를 수령합니다.",
+      "TargetTaskId": "",
+      "TargetWorkId": "",
+      "DeadlineDelta": 0,
+      "ResourceDelta": 2,
+      "Risk": 0,
+      "Read": false,
+      "Resolved": false,
+      "ActivatesWork": false,
+      "IsCritical": false,
+      "CriticalEventId": "",
+      "CriticalNodeId": "",
+      "IsMedicalReport": false,
+      "MedicalResults": []
+    },
+    {
+      "Id": "mail-6",
+      "ArrivalDay": 13,
+      "From": "설비 지원실",
+      "Subject": "냉각 부품 우선 배정",
+      "Body": "확보된 부품을 현장 비축에 반영합니다.",
+      "Instruction": "자원 1을 수령합니다.",
+      "TargetTaskId": "",
+      "TargetWorkId": "",
+      "DeadlineDelta": 0,
+      "ResourceDelta": 1,
+      "Risk": 0,
+      "Read": false,
+      "Resolved": false,
+      "ActivatesWork": false,
+      "IsCritical": false,
+      "CriticalEventId": "",
+      "CriticalNodeId": "",
+      "IsMedicalReport": false,
+      "MedicalResults": []
+    },
+    {
+      "Id": "mail-7",
+      "ArrivalDay": 18,
+      "From": "생산 지원실",
+      "Subject": "배양 샘플 추가 확보",
+      "Body": "식량 라인 검증에 활용할 수 있습니다.",
+      "Instruction": "자원 1을 수령합니다.",
+      "TargetTaskId": "",
+      "TargetWorkId": "",
+      "DeadlineDelta": 0,
+      "ResourceDelta": 1,
+      "Risk": 0,
+      "Read": false,
+      "Resolved": false,
+      "ActivatesWork": false,
+      "IsCritical": false,
+      "CriticalEventId": "",
+      "CriticalNodeId": "",
+      "IsMedicalReport": false,
+      "MedicalResults": []
+    },
+    {
+      "Id": "mail-10",
+      "ArrivalDay": 31,
+      "From": "의료 지원국",
+      "Subject": "의료 비축품 선납",
+      "Body": "의료실 확장 전에 비축품을 확보할 수 있습니다.",
+      "Instruction": "자원 1을 지출합니다.",
+      "TargetTaskId": "",
+      "TargetWorkId": "",
+      "DeadlineDelta": 0,
+      "ResourceDelta": -1,
+      "Risk": 1,
+      "Read": false,
+      "Resolved": false,
+      "ActivatesWork": false,
+      "IsCritical": false,
+      "CriticalEventId": "",
+      "CriticalNodeId": "",
+      "IsMedicalReport": false,
+      "MedicalResults": []
+    },
+    {
+      "Id": "mail-14",
+      "ArrivalDay": 47,
+      "From": "인사 운영실",
+      "Subject": "교차 훈련 승인",
+      "Body": "훈련 계획에 사용할 지원분을 반영합니다.",
+      "Instruction": "자원 1을 수령합니다.",
+      "TargetTaskId": "",
+      "TargetWorkId": "",
+      "DeadlineDelta": 0,
+      "ResourceDelta": 1,
+      "Risk": 0,
+      "Read": false,
+      "Resolved": false,
+      "ActivatesWork": false,
+      "IsCritical": false,
+      "CriticalEventId": "",
+      "CriticalNodeId": "",
+      "IsMedicalReport": false,
+      "MedicalResults": []
+    },
+    {
+      "Id": "mail-17",
+      "ArrivalDay": 58,
+      "From": "통신 관제",
+      "Subject": "반복 신호 로그 확보",
+      "Body": "신호 분석에 참고할 수 있는 자료를 전달합니다.",
+      "Instruction": "자원 1을 수령합니다.",
+      "TargetTaskId": "",
+      "TargetWorkId": "",
+      "DeadlineDelta": 0,
+      "ResourceDelta": 1,
+      "Risk": 0,
+      "Read": false,
+      "Resolved": false,
+      "ActivatesWork": false,
+      "IsCritical": false,
+      "CriticalEventId": "",
+      "CriticalNodeId": "",
+      "IsMedicalReport": false,
+      "MedicalResults": []
+    },
+    {
+      "Id": "mail-18",
+      "ArrivalDay": 61,
+      "From": "건설 지원실",
+      "Subject": "추가 거주 모듈 자재 배정",
+      "Body": "확장 작업에 사용할 자재를 비축에 반영합니다.",
+      "Instruction": "자원 2를 수령합니다.",
+      "TargetTaskId": "",
+      "TargetWorkId": "",
+      "DeadlineDelta": 0,
+      "ResourceDelta": 2,
+      "Risk": 0,
+      "Read": false,
+      "Resolved": false,
+      "ActivatesWork": false,
+      "IsCritical": false,
+      "CriticalEventId": "",
+      "CriticalNodeId": "",
+      "IsMedicalReport": false,
+      "MedicalResults": []
+    }
+  ],
+  "Codex": [
+    {
+      "Id": "stakeholder-request-loop",
+      "Category": "핵심 운영",
+      "Name": "스테이크홀더 요청과 부합도",
+      "Description": "스테이크홀더 요청은 메일로 도착합니다. 메일 탭에는 요청 원문, 제약, 기한, 추가 정보 요청만 남고, 계획하기를 누르면 같은 요청이 포커싱된 계획 탭으로 이동합니다. 이후 계획으로와 메일로 버튼으로 동일 요청의 두 화면을 오갈 수 있습니다.\n\n계획 탭에는 60/30/10 비중의 빈 슬롯과 사용 가능한 작업 블록 풀이 열립니다. 원하는 블록을 각 슬롯에 한 번씩 놓고 담당자를 드롭다운에서 선택합니다. 이 배정은 계획안일 뿐 실제 작업 큐를 차지하지 않습니다. 명확도 40%에는 핵심 슬롯, 70%에는 나머지 슬롯의 필요한 작업과 중요도 힌트가 드러납니다.\n\n완성한 계획서를 보내면 1~3일 뒤 검토 결과가 도착하며, 대기 중에는 계획을 수정하거나 다시 보낼 수 없습니다. 검토일은 다음 이벤트까지 진행의 정지 지점이고, 기다린 시간도 예상 완료일에 포함됩니다. 예상 완료가 소프트 마감 안이고 숨은 요청 부합도가 기준 이상일 때만 승인되어 작업 큐에 등록됩니다. 반려되면 메일 답변을 확인해 수정할 수 있고, 세 번 반려되면 요청이 실패합니다. 담당자 오른쪽 요약에서 스탯 등급, 전문 일치, 효율, 불만을 확인하고 상세 팝업을 열 수 있습니다. 모든 Task가 끝나면 슬롯에 놓은 블록이 숨은 요구에 얼마나 맞는지 비중별로 합산해 0~100점 부합도를 받습니다. 하드 마감 실패는 점수를 주지 않습니다. FULL AUTO에서는 요청 열기, 범위·옵션 선택, 담당자 배치, 계획 제출과 반려 후 재제출을 자동 처리합니다."
+    },
+    {
+      "Id": "guide-campaign-goal",
+      "Category": "시작과 목표",
+      "Name": "캠페인의 목표",
+      "Description": "플레이어는 개척 운영 담당자로서 12명의 대원을 운용합니다. 이 게임에는 승리 세션과 고정 종료일이 없습니다. 초기 필수 일을 모두 끝내는 것은 장기 운영 중 하나의 이정표일 뿐입니다.\n\n자원은 목숨입니다. 일 완료 보상으로 보충되지만 급여, 마감 패널티, 재생 시술로 장기적으로 누수됩니다. 자원이 0이 되면 생존 기록이 종료되고, 그때까지 도달한 DAY가 점수입니다. 필수 일 실패, DAY 90 경과, 전원 부상은 그 자체로 세션을 끝내지 않습니다."
+    },
+    {
+      "Id": "guide-campaign-calendar",
+      "Category": "시작과 목표",
+      "Name": "달력과 주요 시점",
+      "Description": "AUTO 체크박스는 다음날로 버튼 바로 왼쪽에 있습니다. AUTO를 켜면 1× 기준 15초 동안 하루 진행률이 버튼 안에서 0%부터 100%까지 차오르고, 100%가 되면 다음 날로 넘어갑니다. 버튼을 누를 때마다 1× → 2× → 4× → 8× → 일시정지 → 1× 순서로 바뀌며, AUTO를 켤 때의 기본 속도는 1×입니다. 확인이나 결정을 요구하는 팝업이 열리면 시간과 진행률이 자동으로 멈추고, 팝업을 닫으면 선택한 배속으로 이어집니다. AUTO를 끄면 진행률은 사라지고 시간이 저절로 흐르지 않습니다.\n\n수동 상태의 다음날로 버튼은 하루의 작업과 사건을 처리합니다. '다음 이벤트까지'를 선택하면 완료 예상, 추가 정보 도착, 메일, 마감처럼 의미 있는 다음 날짜까지 하루씩 진행하며, 도중에 새 결정이나 예상 밖 결과가 생기면 즉시 멈춥니다. 30일마다 급여를 지급하며 DAY 45에는 완료·지연·실패한 일의 수를 요약하는 중간평가가 발생합니다. 필수 최종 일인 '최종 가동'은 DAY 60부터 공개됩니다.\n\n중간평가는 현재 정보를 요약할 뿐 별도 합격·불합격 효과는 없습니다. DAY 90은 초기 콘텐츠와 간트의 기준일이며 종료일이 아닙니다. 간트와 예약 범위는 현재 날짜보다 최소 30일 앞까지 계속 확장됩니다."
+    },
+    {
+      "Id": "guide-day-order",
+      "Category": "시작과 목표",
+      "Name": "하루 처리 순서",
+      "Description": "하루는 다음 순서로 처리됩니다.\n1. 편성 정책에 따른 자동 휴식 결정\n2. 오늘 시작하기로 예약한 직접 개입 적용\n3. 긴급 일의 우선 선점\n4. 기억된 직접 개입 규칙 적용\n5. 역할 뎁스·운용 모드·피로선·운영 성향에 따른 조직 자동 배치\n6. 부상·휴식 여부 확정과 회복 처리\n7. 주 작업을 먼저, 병행 작업을 나중에 실행\n8. 급여일이면 전 대원의 기본급 차감\n9. 날짜 증가와 잠금·완료·마감 판정\n10. 중간평가와 콘텐츠 도착 처리\n\n플레이어는 매 Task를 반복 배정하기보다 조직 편성과 일 우선순위를 관리합니다. 작업 결과로 오른 경력은 같은 날의 급여 계산에 반영되며, 마감 실패 판정은 날짜가 넘어간 뒤 발생합니다."
+    },
+    {
+      "Id": "guide-work-task",
+      "Category": "일과 작업",
+      "Name": "일과 작업의 차이",
+      "Description": "일(Work)은 플레이어가 달성해야 하는 상위 목표이고, 작업(Task)은 대원에게 실제로 배정하는 실행 단위입니다. 하나의 일은 여러 작업을 가질 수 있습니다.\n\n일이 소유하는 데이터\n• 소프트·하드 마감\n• 필수 여부와 보상·패널티\n• 선행 일 목록\n• 공개일 또는 승인 대기 상태\n\n작업이 소유하는 데이터\n• 기본 작업량과 현재 진행량\n• 필수·선택 여부\n• 선행 작업, 담당자, 예약일\n• 요구 역할과 1~3개 요구 역량\n• 위험도, 중요도, 난이도, 결과 기록\n\nFULL AUTO는 수익성과 위험을 비교해 제안서를 만들고 승인된 일을 작업 큐에 편입합니다. 초기 캠페인 본업은 공개일에 따라 열리고, 외부 돌발임무는 AUTO OFF일 때 즉시 팝업에서 결정합니다. 거절·취소된 일과 실행 작업이 없는 빈 일은 작업창에 나타나지 않습니다."
+    },
+    {
+      "Id": "guide-work-states",
+      "Category": "일과 작업",
+      "Name": "상태와 잠금",
+      "Description": "일 상태는 잠김, 대기, 진행, 완료, 실패입니다. 작업 상태도 잠김, 대기, 진행, 완료, 실패로 나뉩니다.\n\n일은 선행 일이 미완료이거나 공개일 전이거나 수락 메일을 기다리면 잠깁니다. 작업은 소속 일이 잠겼을 때 잠깁니다. 작업의 선행 작업이 미완료여도 수동 배정은 가능하지만 진행률이 제한됩니다. 자동 배정은 선행 관계가 모두 끝날 때까지 기다립니다.\n\n작업은 실제 하루 산출을 만든 날부터 진행 상태가 됩니다. 완료 작업에는 마지막 담당자가 기록으로 남지만 그 대원의 현재 작업 슬롯을 차지하지 않습니다."
+    },
+    {
+      "Id": "guide-prerequisite",
+      "Category": "일과 작업",
+      "Name": "선행 관계와 30% 제한",
+      "Description": "작업은 하나의 선행 작업을 가질 수 있습니다. 선행 작업이 끝나지 않아도 후행 작업을 수동으로 배정할 수 있지만, 후행 작업은 유효 작업량의 30%를 넘어서 진행하지 못합니다. 이미 30%에 도달했다면 그날 산출은 0이 될 수 있습니다. 선행 작업이 대성공하고 아직 끝나지 않았다면 같은 담당자의 후순위 병행 작업은 80% 확률로 0.3인일의 여유 작업을 받습니다.\n\n남은 작업이 0.5인일 이하이고 담당자가 대기 중이거나 그 작업만 끝내면 일이 완료되는 경우에는 하루짜리 마감 우선 처리가 적용됩니다. 그래도 80%를 넘긴 병행 작업이 14일 연속 정체되면 제한 마감되며, 끝내지 못한 비율은 전체 완성도와 직접 후속 작업자의 결과 판정에 감점으로 남습니다.\n\n일도 여러 선행 일을 가질 수 있으며, 이 경우 모든 선행 일이 완료되어야 잠금이 풀립니다. 자동 배정과 예약 실행은 선행 일과 선행 작업이 모두 완료된 작업만 시작합니다. 간트의 화살표와 예상 시작일도 같은 선행 완료 예측을 따릅니다. 제한 비율 PrerequisiteProgressLimit의 기본값은 0.3입니다."
+    },
+    {
+      "Id": "guide-assignment",
+      "Category": "일과 작업",
+      "Name": "주 작업과 병행 작업",
+      "Description": "대원 한 명은 하나의 주 작업과 여러 강제 병행 작업을 맡을 수 있습니다. 병행 작업은 작업량과 관계없이 배정할 수 있지만 각 작업마다 추가 피로와 불만을 지불합니다.\n\n기본값\n• 주 작업 진행 계수: ×1.0\n• 병행 작업 진행 계수: ×1.0\n• 역할 일치 피로: +4\n• 역할 불일치 피로: +7\n• 병행 추가 피로: +5\n• 병행 추가 불만: +5\n• 대성공 여유 작업: 80% 확률, +0.3인일\n• 80% 초과 정체 제한: 14일\n\n하루 처리에서는 주 작업이 먼저 실행되고 병행 작업이 나중에 실행됩니다. 0.5인일 이하의 마감 정리는 대기 담당자 또는 마지막 필수 작업에 하루 우선순위를 줍니다. 부상 또는 예약 휴식 중인 대원은 모두 진행하지 않습니다."
+    },
+    {
+      "Id": "guide-progress-formula",
+      "Category": "일과 작업",
+      "Name": "진행량 계산식",
+      "Description": "하루 최종 진행량은 다음 곱으로 계산합니다.\n\n대원의 DailyOutput × 주/병행 진행 계수 × 요구 등급 배율 × 전문 영역 배율 × 불만 배율 × 당일 결과 배율\n\n역량 값 2~7은 F/D/C/B/A/S 등급으로 표시됩니다. 요구 등급보다 낮아도 배정은 가능하지만 산출이 줄고 부족한 등급 단계마다 불만이 쌓입니다. 전문 영역이 다르면 효율이 0.8배가 되고 불만이 추가됩니다. 불만은 피로와 별도이며 100에 가까울수록 산출을 더 낮춥니다.\n\n계산된 진행량은 남은 작업량을 넘지 않으며 선행 작업이 미완료라면 30% 상한을 먼저 적용합니다."
+    },
+    {
+      "Id": "guide-task-outcome",
+      "Category": "일과 작업",
+      "Name": "실패·성공·대성공",
+      "Description": "작업을 수행할 때마다 피로에 따라 실패, 성공, 대성공 중 하나가 결정됩니다. 여기서 실패는 작업 전체 실패가 아니라 그날의 낮은 산출을 뜻합니다.\n\n피로 0: 실패 5% / 성공 60% / 대성공 35%\n피로 50: 실패 20% / 성공 60% / 대성공 20%\n피로 100: 실패 100% / 성공 0% / 대성공 0%\n\n중간 피로도는 선형 보간합니다. 결과 배율 기본값은 실패 ×0.5, 성공 ×1.0, 대성공 ×1.5입니다. 결과와 실제 산출은 작업 기록, 보고서, 메신저에 남습니다."
+    },
+    {
+      "Id": "guide-schedule",
+      "Category": "일과 작업",
+      "Name": "예약과 예상 일정",
+      "Description": "작업 상세에서 대원과 시작일을 골라 예약할 수 있습니다. 같은 대원에게 같은 날짜의 예약을 두 개 만들 수 없습니다. 예약일이 오면 수동 학습 및 적성 자동 배정보다 먼저 주 작업 배정을 시도합니다. 대원이 다른 주 작업을 수행 중이거나 조건을 만족하지 못하면 예약이 불발될 수 있습니다.\n\n예상 일정은 남은 작업량, 담당 변경 비용, 현재 피로의 기대 산출, 선행 작업, 선행 일, 대원의 기존 작업과 예약을 반영합니다. 이미 담당자가 있는 병행 작업도 선행 작업의 예상 완료 다음 날부터 남은 기간을 계산하므로, 실행할 수 없는데 오늘 끝나는 것처럼 반복 표시하지 않습니다. 미배정 작업은 하루 1.0 산출 기준으로 표시됩니다. 예상은 운영 가이드이며 확률 결과와 사고 때문에 실제 일정과 달라질 수 있습니다."
+    },
+    {
+      "Id": "guide-handover",
+      "Category": "일과 작업",
+      "Name": "중단과 인수인계",
+      "Description": "진행 중인 작업의 담당자를 바꾸거나 배정을 해제하면 문맥 비용이 유효 작업량에 추가됩니다. 기본값은 중단 0.5일 + 재개 0.5일, 합계 1.0일입니다. 담당자를 여러 번 바꾸면 비용과 SplitCount가 계속 누적됩니다.\n\n아직 진행량이 0인 작업, 완료 또는 실패한 작업에는 새 인수인계 비용이 붙지 않습니다. 부상, 휴식, 재생은 담당자를 자동으로 떼지 않으므로 인수인계 비용도 만들지 않습니다. 작업 상세는 변경을 확정하기 전에 예상 추가 비용을 표시합니다."
+    },
+    {
+      "Id": "guide-deadline",
+      "Category": "일과 작업",
+      "Name": "마감·보상·패널티",
+      "Description": "각 일에는 소프트 마감과 하드 마감이 있습니다. 소프트 마감을 넘기면 지정 자원 패널티가 한 번 적용되고, 이후 그 일의 작업은 하루 피로 +4를 추가로 받습니다. 하드 마감을 넘기면 미완료 작업이 모두 실패하고 배정과 예약이 해제됩니다.\n\n일을 완료하면 RewardCredits를 한 번 지급합니다. 필수 일과 선택 일 모두 하드 마감 실패 시 해당 일과 미완료 작업이 실패하고 자원 패널티를 적용하지만, 그 자체로 운영 기록을 종료하지 않습니다. 모든 자원 차감은 0 아래로 내려가지 않으며 자원 0만 운영 기록을 종료합니다."
+    },
+    {
+      "Id": "guide-side-mission",
+      "Category": "일과 작업",
+      "Name": "생성형 사이드 미션",
+      "Description": "새 일거리는 배경 타이머가 아니라 사업 기획실의 '일거리 탐색·제안서 작성' Task에서 생산됩니다. 관리 전문, 지휘교섭 5 이상, 일정 조율 또는 신뢰 형성 퍽을 가진 대원만 담당할 수 있습니다. 기본 3일 작업량을 채우면 담당자의 이름으로 제안 후보 3~4건이 생기고 같은 Task는 0%부터 다음 기획을 시작합니다. 일정 조율 퍽은 기획 산출을 1.25배로 높입니다.\n\nFULL AUTO는 적합한 기획자를 배치하고 다음 급여를 남길 수 있는 후보 중 순이익과 위험을 비교해 대기 제안 한도까지 여러 후보를 차례로 제출합니다. 승인된 프로젝트의 실행 Task에는 불필요한 직렬 선행관계가 없어 여러 대원이 같은 날 병렬로 착수할 수 있습니다. 주 작업 자리가 모두 찼을 때 남은 작업량 3일 이하의 제안 Task는 대원당 하나씩 지원 작업으로 추가 배치될 수 있으며 병행 피로와 불만을 지불합니다. 사장실 검토와 보완 메일, 투자비 지출을 거쳐 승인된 제안만 작업 목록에 들어옵니다.\n\n사장이 보내는 돌발임무는 AUTO OFF일 때 즉시 결정 팝업으로 나타납니다. FULL AUTO는 돌발임무를 자동 승인합니다. 승인한 임무만 작업 목록에 들어가고 수동 거절하면 표시된 자원이 즉시 차감됩니다."
+    },
+    {
+      "Id": "guide-worker-profile",
+      "Category": "작업자",
+      "Name": "대원 프로필",
+      "Description": "현재 현장 팀은 정확히 12명입니다. 각 대원은 이름, 텍스트 초상, 메모, 성격, 퍽, 전문 영역, 여섯 역량, 피로, 불만, 경력, 부상, 신뢰, 자존심, 권위, 일일 산출을 가집니다. 이 초기값은 task-system.json에서 정의되고 캠페인 중 변화값은 저장 데이터에 보존됩니다.\n\n대원 목록은 F~S 역량 등급, 상태, 피로, 불만, 전문 영역, 담당 작업과 신뢰를 보여줍니다. 피로는 육체 상태이며 불만은 부적합·과도한 병행에서 생기는 별도 부담입니다."
+    },
+    {
+      "Id": "guide-competencies",
+      "Category": "작업자",
+      "Name": "전문 역할과 여섯 역량",
+      "Description": "전문 영역은 기술, 분석, 관리, 적응의 네 종류입니다. 모든 대원은 여섯 역량을 모두 가지며 2~7 값은 F/D/C/B/A/S로 표시됩니다.\n\n역량 순서\n0 기지공학\n1 과학탐사\n2 자원운용\n3 환경적응\n4 생명유지\n5 지휘교섭\n\n작업은 이 중 1~3개와 요구 등급을 가집니다. 등급이 부족해도 배정할 수 있지만 효율이 낮고 불만이 증가합니다. 전문 영역이 다를 때도 배정할 수 있으나 효율 감소와 추가 불만을 감수합니다. 작업자 버튼을 길게 누르면 배정 전에 이 결과를 미리 볼 수 있습니다."
+    },
+    {
+      "Id": "guide-fatigue-injury",
+      "Category": "작업자",
+      "Name": "피로·상태·사고",
+      "Description": "피로는 0~100입니다. 표시 상태는 0~29 정상, 30~54 피로, 55~79 과로, 80~100 소진입니다. 피로가 높을수록 낮은 산출 확률과 사고 확률이 올라갑니다.\n\n기본 사고 확률\n• 피로 55~79: 10%\n• 피로 80 이상: 28%\n• 전문 역할 불일치: 위 확률에 +6%\n\n사고가 나면 2~4일 부상을 입고 작업 진행 0.5일을 잃지만 담당자는 유지됩니다. 부상 상태로 하루를 시작하면 작업하지 않고 남은 부상일이 1 감소합니다. 네 대원이 동시에 부상이어도 그 자체로 운영 기록이 종료되지는 않습니다."
+    },
+    {
+      "Id": "guide-rest-regeneration",
+      "Category": "작업자",
+      "Name": "휴식과 재생",
+      "Description": "휴식 예약은 다음 하루의 작업을 쉬게 하고 피로를 9 회복합니다. 맞춤 작업은 하루 피로 4가 쌓여 5일 근무와 주말 2일 휴식 후에는 피로가 약 2 증가하고, 하루를 더 쉬면 시작점보다 약 7 낮아집니다. 회복은 즉시가 아니라 다음날 처리에서 발생하며 현재 작업 담당은 유지됩니다. 부상 중이거나 이미 휴식이 예약된 대원에게는 다시 예약할 수 없습니다.\n\n재생 기본 비용은 3자원입니다. 능력 인계 +5, 퍽 인계 +4를 선택할 수 있어 모두 보존하면 12자원을 선불로 냅니다. 인계하지 않은 능력과 퍽은 해당 자리의 초기 데이터로 돌아갑니다. 피로·부상·휴식·경력은 항상 초기화되어 월급이 다시 1부터 시작합니다. 성격은 기존 성격 60% 유지, 나머지 40%는 다른 팀 성격 중 무작위입니다. 담당 작업은 유지되며 문맥 비용은 붙지 않습니다."
+    },
+    {
+      "Id": "guide-career-payroll",
+      "Category": "작업자",
+      "Name": "경력과 기본급",
+      "Description": "대원은 실제 작업 처리를 한 번 할 때마다 경력 1을 얻습니다. 주 작업과 병행 작업을 모두 수행하면 같은 날 여러 번 오를 수 있습니다. 기본 월급은 대원당 1자원이며 경력 20마다 +1자원 상승합니다.\n\n계산식\n개인 기본급 = 1 + floor(경력 / 20) × 1\n팀 급여 = 열두 대원의 개인 기본급 합계\n\nDAY 30·60·90 작업이 끝난 뒤 팀 급여를 자원에서 차감합니다. 대기, 휴식, 부상 중인 대원도 고용 상태이므로 급여 대상입니다. 재생으로 경력과 불만을 0으로 초기화합니다."
+    },
+    {
+      "Id": "guide-trust-personality",
+      "Category": "작업자",
+      "Name": "신뢰와 성격",
+      "Description": "신뢰는 대원이 플레이어인 운영 담당자를 어떻게 보는지 나타내는 0~100 값입니다. 승무원끼리는 방향성 호감도와 공동 협업도를 별도로 가집니다. 같은 일에서 성공하면 협업도가 오르고 대성공은 상대의 호감도도 높입니다. 평상 피로에서 반복 실패하면 호감과 협업이 낮아질 수 있습니다.\n\n부상·병가·휴가·검진 공백으로 같은 일의 동료가 계속 작업하면 동료는 부담을 느껴 호감과 협업이 낮아지고, 쉬는 쪽은 일을 떠받친 동료에게 고마움을 느낍니다. 성격은 외부 사회 축으로 정의되어 긍정적 관계 성장과 공백 반응을 보정합니다. 자동 배치는 역량·피로·마감 판단 뒤에 기존 호감과 협업이 좋은 조합을 약하게 선호합니다. 승무원 인사카드의 관계 보기 버튼은 방향별 호감, 공동 협업, 최근 변화 이유를 별도 팝업으로 엽니다."
+    },
+    {
+      "Id": "guide-perks",
+      "Category": "작업자",
+      "Name": "퍽과 업무 효과",
+      "Description": "각 대원은 초기 퍽 목록을 가지고 상세 화면에 표시됩니다. 퍽 정의에 따라 작업 단계별 돌발 확률, 작업 피로, 일반 휴식과 주말 회복이 실제로 보정됩니다. 일정 조율은 일거리 생산 산출도 1.25배로 높이며, 일정 조율과 신뢰 형성은 전문 역할이나 지휘교섭 등급과 별개로 기획 담당 자격을 줍니다.\n\n작업 중 새 퍽을 얻거나 장점·단점이 발생하는 시스템은 아직 구현되지 않았습니다. 재생 때 퍽을 인계하지 않으면 해당 대원 자리의 초기 퍽으로 돌아갑니다."
+    },
+    {
+      "Id": "guide-learned-assignment",
+      "Category": "자동화",
+      "Name": "기억된 직접 개입",
+      "Description": "Task의 직접 담당 변경은 정상 운영이 아니라 예외 개입입니다. 직접 개입하면 게임은 작업 종류, 요구 역할, 난이도, 위험도, 중요도의 조합과 선택한 대원을 기억합니다. 같은 조건이 다시 나타나고 해당 대원이 비어 있으면 조직 편성보다 먼저 그 예외를 적용합니다.\n\n기억된 개입은 캠페인 저장과 내정보에서 확인할 수 있습니다. 새로운 상황은 수동으로 가르칠 필요 없이 역할별 뎁스 차트와 운영 정책이 처리합니다."
+    },
+    {
+      "Id": "guide-competency-auto",
+      "Category": "자동화",
+      "Name": "조직 편성과 자동 운영",
+      "Description": "우선순위 앱에서 네 역할의 대원 순번, 대원별 주력·지원·회복조·비상대기 모드, 자동 휴식 피로선, 연속성·균형·마감·성장 운영 성향을 정합니다. 조직 자동 운영은 일 우선순위대로 공석을 채우며 현재 담당자는 더 좋은 후보가 생겨도 그대로 유지합니다.\n\nFULL AUTO는 피로가 한계에 닿은 대원을 회복조로 전환하고, 마감이 가까운 일을 긴급 또는 총력으로 전환하며, 평상시에는 균형 운영·마감 압박 시에는 마감 운영을 선택합니다. 고객 요청의 계획 담당자뿐 아니라 사업 기획실의 일거리 생산 담당자도 전문 역할, 지휘교섭, 기획 퍽, 피로와 기존 업무를 비교해 자동 배치합니다. 기획 담당자가 제안 후보를 완성하면 승인된 프로젝트의 독립 Task들을 가용 대원에게 동시에 분산합니다.\n\n회복조는 새 업무를 받지 않고 자동으로 쉬며, 비상대기는 긴급! 일에만 투입됩니다. 피로가 지정 한계에 닿으면 현재 작업 맥락을 보존한 채 하루를 쉽니다. 역할 순번, 요구 역량, 피로, 운용 모드와 운영 성향이 함께 담당자를 결정합니다.\n\n긴급! 일은 낮은 우선순위 담당자를 선점할 수 있고 총력! 담당자는 정기검진과 주말 휴식을 생략합니다. AUTO OFF에서는 개별 Task 담당 변경과 시작일 예약을 직접 조정할 수 있습니다. 모든 편성과 정책은 캠페인 저장에 보존됩니다."
+    },
+    {
+      "Id": "guide-resources",
+      "Category": "자원과 운영",
+      "Name": "자원의 수입과 지출",
+      "Description": "캠페인은 자원 12로 시작합니다. 현재 자원은 하나의 통합 정수이며 일 완료 보상과 메일로 얻고, 마감 패널티·재생 시술·월 급여로 소비합니다.\n\n주요 기본값\n• 생성형 사이드 미션 보상: 6~10\n• 재생 시술: 3\n• 개인 초기 월 기본급: 1\n• 소프트·하드 패널티: 각 일 데이터 또는 생성 밸런스 사용\n\n자원은 어떤 차감에서도 0 아래로 내려가지 않습니다. 자원 0은 즉시 운영 기록을 종료하며 현재 부채나 미지급 급여 상태는 없습니다. 경제 밸런스와 추가 사용처는 개발 중입니다."
+    },
+    {
+      "Id": "guide-critical-events",
+      "Category": "상호작용",
+      "Name": "[!중요!] 선택 이벤트",
+      "Description": "중요 선택 이벤트는 메일 제목에 [!중요!]로 표시됩니다. 선택 메일은 도착일을 포함해 7일 안에 회신하면 됩니다. 그동안 날짜를 정상적으로 진행할 수 있지만 마지막 날에는 회신해야 다음 날로 넘어갈 수 있습니다. 선택을 마치면 후속 상황은 2~3일 뒤에 도착하며, 같은 고리가 끝나기 전에는 다른 중요 이벤트가 끼어들지 않습니다.\n\n각 선택지는 표시된 가능성에 따라 결과를 굴립니다. 결과는 자원, 특정 대원 또는 전원의 피로, 이후 작업의 실패·성공 확률에 영향을 줄 수 있습니다. 작업 성공률 보정은 대성공 확률을 바꾸지 않고 실패 확률과 일반 성공 확률 사이에서 이동하며 한 회차 동안 누적됩니다."
+    },
+    {
+      "Id": "guide-mail",
+      "Category": "상호작용",
+      "Name": "통신 메일",
+      "Description": "메일은 ArrivalDay가 된 날부터 도착합니다. 읽지 않은 메일은 [NEW]로 표시되고 읽었거나 처리한 메일보다 위에 정렬됩니다. 같은 읽음 상태에서는 최신 도착일이 먼저입니다.\n\n일정을 증감하는 일반 미니 사건은 개별 메일로 표시하지 않고 매주 월요일 주간현장 현황공유 한 통에 모읍니다. 각 안건을 승인하면 그때 일정에 반영되고 무시하면 일정 변화 없이 닫힙니다. [!중요!] 미션, PM 제안 결과와 검진 결과는 별도 메일을 유지합니다. 사장실 돌발임무는 즉시 결정 팝업으로 나타나며 결정 뒤 기록만 메일에 남습니다. 같은 효과는 한 번만 적용되며 미래 메일은 미리 처리할 수 없습니다."
+    },
+    {
+      "Id": "guide-messenger",
+      "Category": "상호작용",
+      "Name": "메신저와 대원 보고",
+      "Description": "메신저에서는 대원별 현재 상태와 작업 현황을 질문할 수 있습니다. 질문과 답변은 하나의 대화 항목으로 저장됩니다. 작업 산출, 완료, 사고 같은 TaskRecord도 같은 대원의 날짜순 대화 흐름에 합쳐 표시됩니다. 새 기록 수는 바탕화면 배지에 반영되고 메신저를 열면 확인 처리됩니다.\n\n상태 답변은 피로, 부상, 휴식 예정, 신뢰 관계를 설명합니다. 작업 답변은 주 작업과 병행 작업의 이름과 진행률을 보고합니다. 성격은 같은 사실의 표현뿐 아니라 동료 관계가 좋아지는 속도와 병가·휴가 공백을 받아들이는 반응에도 사용됩니다."
+    },
+    {
+      "Id": "guide-reports",
+      "Category": "상호작용",
+      "Name": "보고서와 마일스톤",
+      "Description": "보고서는 완료·진행·대기·잠김 작업 수, 지연, 고위험 작업, 과로 또는 부상 대원 수와 최근 결과를 요약합니다. 마일스톤 앱은 시작되었거나 끝난 일을 최신 활동 순으로 누적하는 프로젝트 히스토리입니다. 각 일의 기간과 소요 일수, 참여자, 완료 작업과 누적 산출, 획득 자원, 성과·기록·사건 로그를 보여줍니다. 아직 시작하지 않은 계획은 간트에서 확인합니다. 간트는 일과 작업의 시간 배치, 오늘, 마감선, 실제 진행, 예상 잔여, 담당자, 선행 화살표를 함께 보여줍니다.\n\n작업 막대 위의 작은 말풍선 딱지는 해당 날짜의 결과입니다. 대성공은 진한 녹색 별, 성공은 녹색 체크, 실패는 붉은 느낌표로 표시되며 누르면 담당자와 산출을 확인할 수 있습니다. 완료 막대는 실제 시작일과 완료일에 고정됩니다. 미완료 예상 막대는 현재 상태가 바뀔 때 다시 계산되므로 확정 예약이 아닙니다. 세 화면은 같은 시뮬레이션 상태를 서로 다른 의사결정 관점으로 표현합니다."
+    },
+    {
+      "Id": "guide-codex",
+      "Category": "상호작용",
+      "Name": "도감의 역할",
+      "Description": "도감은 플레이어용 가이드이자 현재 구현 명세입니다. 카테고리 헤더를 눌러 항목을 접거나 펼칠 수 있습니다. 기본 가이드 항목은 처음부터 공개되며, 생성형 사이드 미션을 완료하면 그 임무에 사용된 형용사·대상·행동 단어가 별도 카테고리에 해금됩니다.\n\n가이드의 수치는 task-system.json의 현재 기본값을 설명합니다. 밸런스 데이터가 바뀌면 이 문서도 같은 변경에서 갱신해야 합니다. '현재', '아직', '향후'라는 표현은 구현된 효과와 계획된 효과를 구분하기 위한 개발 명세 표기입니다."
+    },
+    {
+      "Id": "guide-desktop",
+      "Category": "시스템과 데이터",
+      "Name": "운영 데스크와 창",
+      "Description": "바탕화면 아이콘으로 통신, 간트, 마일스톤, 대원, 보고서, 도감, 메신저, 내정보, 옵션을 엽니다. 이미 열린 앱의 바탕화면 아이콘을 누르면 최소화가 해제되고 창이 가장 위로 올라옵니다. 창은 포커스 순서, 이동, 최소화, 닫기, 우하단 크기 조절을 지원합니다. 두 손가락 핀치는 선택한 창을 중심 기준으로 확대·축소하고 중심 이동으로 창도 함께 옮깁니다.\n\n화면 배율은 1.0×, 1.4×, 1.8×, 2.2×이며 기본은 1.8×입니다. 배율은 글자뿐 아니라 버튼, 여백, 패널과 터치 영역에 함께 적용됩니다. Escape는 가장 앞의 열린 창부터 닫습니다. 창 배치와 배율은 캠페인과 별도의 데스크 설정으로 저장됩니다."
+    },
+    {
+      "Id": "guide-save",
+      "Category": "시스템과 데이터",
+      "Name": "저장 데이터",
+      "Description": "캠페인 저장에는 날짜, 자원, 일과 작업 상태, 대원, 메일과 주간 안건 결정, 시스템 로그, 기억된 직접 개입, 역할별 뎁스 차트, 운용 모드, 피로선, 운영 성향, 발견한 임무 단어·대원 특성, 제안·검진·중요 사건 상태가 포함됩니다. 앱 일시정지와 종료, 주요 조작 뒤에 PlayerPrefs 기반 JSON으로 저장합니다. 현재 캠페인 schema는 2이고, 데스크 schema 1은 화면 배율, 메신저 확인 수, 열린 창의 위치·크기·최소화·순서를 별도로 보존합니다.\n\n편성 정보가 없는 기존 schema 2 저장은 균형 운영, 전문 역할 우선 뎁스, 전원 주력, 피로선 70으로 보정합니다. 손상되거나 지원하지 않는 schema의 저장은 불러오지 않습니다. 다중 저장 슬롯과 클라우드 저장은 현재 없습니다."
+    },
+    {
+      "Id": "guide-data-source",
+      "Category": "시스템과 데이터",
+      "Name": "외부 데이터 명세",
+      "Description": "게임 정의와 밸런스의 기준 파일은 Assets/MilestonePrototype/Resources/task-system.json입니다. 캠페인 길이, 시작 자원, 모든 밸런스 수치, 고정 일과 작업, 대원 초기값, 메일, 임무 단어, 기본 도감이 여기에 있습니다. 런타임은 SchemaVersion=1과 필수 배열, 대원 수 12명, F~S 역량 범위와 참조 가능한 작업 데이터를 검증합니다.\n\n자주 조정하는 값은 코드 상수로 복제하지 않는 것이 원칙입니다. 필드 이름은 C# 직렬화 모델과 정확히 일치해야 합니다. 도감은 사용자 설명이면서 데이터 변경 시 함께 수정해야 하는 미니 기획서입니다."
+    },
+    {
+      "Id": "guide-patch",
+      "Category": "시스템과 데이터",
+      "Name": "패치와 현재 기술 경계",
+      "Description": "현재 base APK는 version 11입니다. ProjectW.Bootstrap이 개발 채널을 확인해 하나의 패치 매니페스트에 포함된 HotUpdate DLL, task-system.json, AOT 메타데이터, Addressables 카탈로그와 번들의 크기·SHA-256을 검증하고 staging에서 current 슬롯으로 승격합니다. 시작 실패 시 previous 슬롯으로 롤백하며 네트워크 실패 시 마지막 정상 패치 또는 APK 내장본을 사용합니다.\n\n게임 규칙과 원격 이미지 같은 Addressables 콘텐츠는 동일한 dev 릴리스에서 함께 패치할 수 있습니다. Unity·패키지·네이티브·Contracts의 새 AOT 표면은 새 APK가 필요합니다."
+    }
+  ]
+}

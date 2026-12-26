@@ -12,7 +12,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectW.MilestonePrototype
 {
-    public sealed class ProjectWUiController : MonoBehaviour
+    public sealed partial class ProjectWUiController : MonoBehaviour
     {
         private const string CampaignSaveKey = "projectw.campaign.v1";
         private const string UiThemeKey = "projectw.ui.theme.v1";
@@ -57,7 +57,7 @@ namespace ProjectW.MilestonePrototype
         private float notificationPanelHideAt = float.MaxValue;
         private IPatchDiagnostics diagnostics;
         private string patchVersion;
-        private string activePage = "schedule";
+        private string activePage = "overview";
         private string activeStakeholderRequestId;
         private bool darkTheme;
         private bool reduceMotion;
@@ -93,12 +93,13 @@ namespace ProjectW.MilestonePrototype
             game = new MilestoneSimulation();
             if (ProjectWSaveStore.TryLoadCampaign(CampaignSaveKey, out CampaignSnapshot snapshot))
                 game.Restore(snapshot);
+            InitializeCompanyProfile();
             notifications = new NotificationCenter(NotificationHistoryLimit, NotificationBannerSeconds);
             ResetNotificationTracking();
 
             darkTheme = PlayerPrefs.GetInt(UiThemeKey, 0) == 1;
             reduceMotion = PlayerPrefs.GetInt(ReduceMotionKey, 0) == 1;
-            automationEnabled = PlayerPrefs.GetInt(AutomationKey, 1) == 1;
+            automationEnabled = game.IsCompany || PlayerPrefs.GetInt(AutomationKey, 1) == 1;
             game.SetAutomaticOperations(automationEnabled);
             simulationSpeed = 1;
             lastAutomationUpdateAt = Time.unscaledTime;
@@ -289,14 +290,15 @@ namespace ProjectW.MilestonePrototype
 
             commandBar.Clear();
             commandBar.Add(commandCopy);
-            commandBar.Add(skipEventButton);
-            commandBar.Add(automationButton);
+            if (!game.IsCompany) { commandBar.Add(skipEventButton); commandBar.Add(automationButton); }
+            else BuildCompanySpeedMenu(commandBar);
             commandBar.Add(nextDayButton);
             RefreshSimulationControls();
         }
 
         private void HandleNextDayButton()
         {
+            if (game.IsCompany) { ToggleCompanySpeedMenu(); return; }
             if (!automationEnabled)
             {
                 AdvanceDay();
@@ -575,7 +577,7 @@ namespace ProjectW.MilestonePrototype
         {
             bool popupPaused = automationEnabled && HasOpenPopup();
             dayLabel.text = $"DAY {game.Day:00} · {MilestoneSimulation.WeekdayName(game.CurrentWeekday)}요일";
-            resourceLabel.text = $"RESOURCES  {game.Resources:N0}";
+            resourceLabel.text = game.IsCompany ? MilestoneSimulation.Woon(game.Resources) : $"RESOURCES  {game.Resources:N0}";
             nextDayButton.SetEnabled(!game.IsLost && !popupPaused &&
                 (automationEnabled || game.CanAdvanceDay));
             nextDayButton.text = automationEnabled
@@ -590,11 +592,11 @@ namespace ProjectW.MilestonePrototype
             commandHint.text = popupPaused
                 ? "팝업 확인 중 · 자동 진행 일시정지"
                 : automationEnabled && simulationPaused
-                ? "자동 진행 일시정지 · 버튼을 누르면 1×로 재개합니다."
+                ? "자동 진행 일시정지 · 배속을 선택하면 재개합니다."
                 : !game.CanAdvanceDay
                     ? "미결정 항목을 처리하면 시간 진행을 재개합니다."
                     : automationEnabled
-                        ? $"다음 날까지 {remaining:0}초 · {simulationSpeed}× · 배치·계획·제안 완전 자동"
+                        ? $"다음 날까지 {remaining:0}초 · {simulationSpeed}× · 자동 배치"
                         : skipToNextEvent
                             ? $"수동 진행 · {game.NextEventSummary} D{game.NextEventDay:00}까지"
                             : "수동 진행 · 다음날로 버튼을 누르면 하루가 진행됩니다.";
@@ -618,6 +620,7 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildOverview()
         {
+            if (game.IsCompany) { BuildCompanyOverview(); return; }
             SetPageHeader("LIVE OPERATIONS", "프로젝트 대시보드");
             DashboardProjection dashboard = ProjectWUiProjection.Dashboard(game);
             var grid = Box("metric-grid");
@@ -1050,7 +1053,7 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildCrew()
         {
-            SetPageHeader("STAFFING", "조직과 승무원");
+            SetPageHeader("STAFFING", "조직과 직원");
             EnsureSelectedCrewVisible();
 
             var toolbar = Box("page-toolbar");
@@ -1134,7 +1137,7 @@ namespace ProjectW.MilestonePrototype
             var metrics = Box("metric-grid");
             metrics.Add(Metric("근속", game.CrewTenureDays(crew) + "일",
                 crew.Departed ? $"D{crew.EmploymentEndDay:00} 퇴사" : $"D{crew.EmploymentStartDay:00} 입사"));
-            metrics.Add(Metric("현재 기본급", game.CurrentBaseSalary(crew).ToString(),
+            metrics.Add(Metric("현재 기본급", game.IsCompany ? MilestoneSimulation.Woon(game.CurrentBaseSalary(crew)) : game.CurrentBaseSalary(crew).ToString(),
                 crew.SalaryAdjustment == 0 ? "조정 없음" : $"조정 {crew.SalaryAdjustment:+#;-#;0}"));
             metrics.Add(Metric("운영 모드", policy.Mode.ToString(), crew.RestScheduled ? "휴식 예약됨" : "근무 가능"));
             metrics.Add(Metric("경험", crew.Experience.ToString(), $"일 생산성 {crew.DailyOutput:0.##}"));
@@ -1440,7 +1443,7 @@ namespace ProjectW.MilestonePrototype
             var card = Section(work.Name, WorkHistoryEvaluation(work, endDay));
             card.Add(Badge(WorkStateLabel(work.State), work.State == WorkState.Complete ? "success" :
                 work.State == WorkState.Failed ? "error" : "accent"));
-            if (work.RewardClaimed) card.Add(Badge($"보상 +{work.RewardCredits}", "success"));
+            if (work.RewardClaimed) card.Add(Badge(game.IsCompany ? $"보상 +{MilestoneSimulation.Woon(work.RewardCredits)}" : $"보상 +{work.RewardCredits}", "success"));
             var metrics = Box("metric-grid");
             metrics.Add(Metric("진척", required <= 0f ? "0%" : $"{output / required * 100f:0}%",
                 $"{output:0.#}/{required:0.#}인일 · 작업 {completedTasks}/{tasks.Count}"));
@@ -1612,6 +1615,7 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildProposals()
         {
+            if (game.IsCompany) { BuildCompanyOpportunities(); return; }
             SetPageHeader("PROPOSAL DESK", "업무제안");
             var candidates = Section("자동 생성 제안", "기획 담당자가 탐색하고 작성한 새 일거리 후보입니다.");
             foreach (ReadyMadeProposal proposal in game.ReadyMadeProposals.OrderBy(item => item.ExpiresDay))
@@ -2536,8 +2540,11 @@ namespace ProjectW.MilestonePrototype
             Button confirm = ActionButton("초기화 확인", "danger");
             confirm.clicked += () =>
             {
+                if (game.IsCompany && !game.IsLost) { game.EndCompany("중단"); SaveCompanyRecord(); }
                 ProjectWSaveStore.Delete(CampaignSaveKey);
                 game = new MilestoneSimulation();
+                InitializeCompanyProfile();
+                game.SetAutomaticOperations(automationEnabled);
                 notifications.Clear();
                 ResetNotificationTracking();
                 RefreshNotificationUi(Time.unscaledTime);
@@ -2558,8 +2565,11 @@ namespace ProjectW.MilestonePrototype
             Button confirm = ActionButton("진행상황 리셋 확인", "danger");
             confirm.clicked += () =>
             {
+                if (game.IsCompany && !game.IsLost) { game.EndCompany("중단"); SaveCompanyRecord(); }
                 ProjectWSaveStore.Delete(CampaignSaveKey);
                 game = new MilestoneSimulation();
+                InitializeCompanyProfile();
+                game.SetAutomaticOperations(automationEnabled);
                 activeStakeholderRequestId = null;
                 notifications.Clear();
                 ResetNotificationTracking();
@@ -2587,6 +2597,8 @@ namespace ProjectW.MilestonePrototype
         private void ShowBlockingModalIfNeeded()
         {
             if (desktopScreen == null || desktopScreen.style.display != DisplayStyle.Flex) return;
+            if (game.IsCompany && game.Company.Ended) { ShowCompanyEnd(); return; }
+            if (game.IsCompany && game.Company.Pending != null) { ShowCompanyOpportunity(); return; }
             if (game.IsLost)
             {
                 ShowGameOverModal();
@@ -2824,6 +2836,7 @@ namespace ProjectW.MilestonePrototype
         private void Update()
         {
             float now = Time.unscaledTime;
+            TrackCompanyPlayTime(now);
             UpdateAutomaticSimulation(now);
             if (motionReleaseAt != float.MaxValue && now >= motionReleaseAt)
                 ReleaseEntranceClasses();
@@ -2859,7 +2872,7 @@ namespace ProjectW.MilestonePrototype
                 return;
             }
 
-            game.ResolveAutomaticDecisions();
+            if (!game.IsCompany) game.ResolveAutomaticDecisions();
             if (!game.CanAdvanceDay)
             {
                 RefreshChrome();
@@ -2932,24 +2945,24 @@ namespace ProjectW.MilestonePrototype
 
         private static string CrewStatsText(CrewMember crew)
         {
-            return $"기지 {CrewMember.CompetencyGrade(crew.Competencies[0])} · " +
-                   $"과학 {CrewMember.CompetencyGrade(crew.Competencies[1])} · " +
-                   $"자원 {CrewMember.CompetencyGrade(crew.Competencies[2])} · " +
-                   $"환경 {CrewMember.CompetencyGrade(crew.Competencies[3])} · " +
-                   $"생명 {CrewMember.CompetencyGrade(crew.Competencies[4])} · " +
-                   $"지휘 {CrewMember.CompetencyGrade(crew.Competencies[5])}";
+            return $"개발 {CrewMember.CompetencyGrade(crew.Competencies[0])} · " +
+                   $"연구 {CrewMember.CompetencyGrade(crew.Competencies[1])} · " +
+                   $"운영 {CrewMember.CompetencyGrade(crew.Competencies[2])} · " +
+                   $"디자인 {CrewMember.CompetencyGrade(crew.Competencies[3])} · " +
+                   $"품질 {CrewMember.CompetencyGrade(crew.Competencies[4])} · " +
+                   $"사업 {CrewMember.CompetencyGrade(crew.Competencies[5])}";
         }
 
         private static string CompetencyName(int competency)
         {
             switch (competency)
             {
-                case 0: return "기지 공학";
-                case 1: return "과학 탐사";
-                case 2: return "자원 운영";
-                case 3: return "환경 적응";
-                case 4: return "생명 유지";
-                default: return "지휘·외교";
+                case 0: return "소프트웨어 개발";
+                case 1: return "분석·연구";
+                case 2: return "사업 운영";
+                case 3: return "디자인";
+                case 4: return "품질·검증";
+                default: return "기획·영업";
             }
         }
 

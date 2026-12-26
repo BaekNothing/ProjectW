@@ -59,6 +59,7 @@
 .command-copy { flex-grow: 1; margin-right: 20px; }
 .command-title { margin-bottom: 4px; font-size: 17px; -unity-font-style: bold; color: var(--text-primary); }
 .next-day-button { min-width: 166px; }
+.company-speed-menu { position: absolute; right: 30px; bottom: 80px; width: 166px; padding: 8px; background-color: var(--surface-panel); border-width: 1px; border-color: var(--border-subtle); }
 
 .boiling-line { position: absolute; color: var(--boiling-line); }
 .boiling-line-frame { left: 0; top: 0; right: 0; bottom: 0; }

@@ -1,0 +1,422 @@
+using System;
+
+namespace ProjectW.MilestonePrototype
+{
+    public sealed partial class MilestoneSimulation
+    {
+        public CompanySettings CompanyRules { get; private set; }
+        public CompanyState Company { get; private set; }
+        public bool IsCompany => Company != null;
+        public int ActiveEmployees
+        {
+            get { int count = 0; foreach (CrewMember employee in Crew) if (!employee.Departed) count++; return count; }
+        }
+
+        public static string Woon(int amount) => $"{(long)amount * 100000:N0} 운";
+
+        private string EmployeeId(int index) => index >= 0 && index < Crew.Count ? Crew[index].Id : null;
+
+        private int EmployeeIndex(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return -1;
+            for (int i = 0; i < Crew.Count; i++) if (Crew[i].Id == id) return i;
+            return -1;
+        }
+
+        private void SaveEmployeeReferences()
+        {
+            foreach (WorkTask task in Tasks)
+            {
+                task.AssignedEmployeeId = EmployeeId(task.AssignedCharacter);
+                task.ScheduledEmployeeId = EmployeeId(task.ScheduledWorker);
+                task.PlannedEmployeeId = EmployeeId(task.PlannedCharacter);
+            }
+        }
+
+        private void RestoreEmployeeReferences()
+        {
+            foreach (WorkTask task in Tasks)
+            {
+                task.AssignedCharacter = EmployeeIndex(task.AssignedEmployeeId);
+                task.ScheduledWorker = EmployeeIndex(task.ScheduledEmployeeId);
+                task.PlannedCharacter = EmployeeIndex(task.PlannedEmployeeId);
+            }
+        }
+
+        private void InitializeCompany(CompanySettings settings, int seed)
+        {
+            CompanyRules = settings;
+            if (settings == null) return;
+            Company = new CompanyState { Seed = seed, RandomState = seed,
+                Market = new int[settings.Industries.Length], Experience = new int[settings.Industries.Length],
+                Technology = new int[settings.Industries.Length] };
+            for (int i = 0; i < Company.Market.Length; i++) Company.Market[i] = 100;
+        }
+
+        public int CompanyValue
+        {
+            get
+            {
+                if (!IsCompany) return Resources;
+                int value = Resources - Company.Debt - Company.Payable;
+                foreach (int technology in Company.Technology) value += technology * 8;
+                foreach (CompanyService service in Company.Services)
+                    if (service.Stage != CompanyServiceStage.Closed) value += Math.Max(0, service.Revenue - service.Costs) * 12;
+                return Math.Max(0, value);
+            }
+        }
+
+        public void RecordCompanyEvent(string description)
+        {
+            if (!IsCompany) return;
+            int revenue = 0, costs = 0;
+            for (int i = Company.Ledger.Count - 1; i >= 0; i--)
+            {
+                CompanyLedgerEntry transaction = Company.Ledger[i];
+                if (transaction.Day < Day - 6) break;
+                if (transaction.Category.StartsWith("서비스 매출", StringComparison.Ordinal) ||
+                    transaction.Category.StartsWith("업무 완료 수입", StringComparison.Ordinal)) revenue += transaction.Amount;
+                if (transaction.Amount < 0 && transaction.Category != "대출 상환" && transaction.Category != "미지급액 상환") costs -= transaction.Amount;
+            }
+            Company.History.Add(new CompanyHistoryEntry { Day = Day, Description = description,
+                Cash = Resources, Debt = Company.Debt + Company.Payable, Employees = ActiveEmployees,
+                Value = CompanyValue, Revenue = revenue, Costs = costs });
+        }
+
+        private void ChangeFunds(int delta, string category)
+        {
+            if (!IsCompany) { Resources = Math.Max(0, Resources + delta); return; }
+            if (delta < 0 && Resources + delta < 0)
+            {
+                Company.Payable += -(Resources + delta);
+                Resources = 0;
+            }
+            else Resources += delta;
+            Company.Ledger.Add(new CompanyLedgerEntry { Day = Day, Category = category,
+                Amount = delta, Cash = Resources, Payable = Company.Payable });
+            if (Resources > 0 && Company.Payable > 0)
+            {
+                int paid = Math.Min(Resources, Company.Payable);
+                Resources -= paid;
+                Company.Payable -= paid;
+                Company.Ledger.Add(new CompanyLedgerEntry { Day = Day, Category = "미지급액 상환",
+                    Amount = -paid, Cash = Resources, Payable = Company.Payable });
+            }
+            if (Company.Payable == 0) Company.InsolventSince = 0;
+            else if (Company.InsolventSince == 0) Company.InsolventSince = Day;
+        }
+
+        public int CompanyCapacity => IsCompany ? CompanyRules.Offices[Company.Office].Capacity : int.MaxValue;
+
+        public bool MoveCompanyOffice(int target)
+        {
+            if (!IsCompany || IsLost || target < 0 || target >= CompanyRules.Offices.Length ||
+                target == Company.Office || Company.MovingTo >= 0) return false;
+            CompanyOffice office = CompanyRules.Offices[target];
+            int reserved = ActiveEmployees;
+            foreach (RecruitmentRequest request in Recruitments) if (!request.Completed) reserved++;
+            if (office.Capacity < reserved || Resources < office.MoveCost) return false;
+            ChangeFunds(-office.MoveCost, "사업장 이전");
+            Company.MovingTo = target;
+            Company.MoveCompleteDay = Day + office.MoveDays;
+            RecordCompanyEvent("이전 시작 · " + office.Name);
+            return true;
+        }
+
+        public bool CompanyLoan()
+        {
+            if (!IsCompany || IsLost || Company.Debt >= CompanyRules.LoanAmount * 3) return false;
+            Company.Debt += CompanyRules.LoanAmount;
+            ChangeFunds(CompanyRules.LoanAmount, "대출 조달");
+            RecordCompanyEvent("대출 조달");
+            return true;
+        }
+
+        public bool RepayCompanyLoan()
+        {
+            if (!IsCompany || IsLost || Company.Debt <= 0 || Resources <= 0) return false;
+            int repayment = Math.Min(Company.Debt, Resources);
+            Company.Debt -= repayment;
+            ChangeFunds(-repayment, "대출 상환");
+            RecordCompanyEvent("대출 상환");
+            return true;
+        }
+
+        public bool TrainEmployee(string employeeId)
+        {
+            int index = EmployeeIndex(employeeId);
+            if (!IsCompany || IsLost || index < 0 || Crew[index].Departed || Resources < 2) return false;
+            foreach (WorkGroup existing in Groups)
+                if (existing.TrainingEmployeeId == employeeId && existing.State != WorkState.Complete && existing.State != WorkState.Failed) return false;
+            string id = "training-" + (++Company.OpportunitySequence);
+            var group = new WorkGroup { Id = id, Name = Crew[index].Name + " 직무 교육", CompanyOpportunityId = id,
+                CompanyKind = CompanyOpportunityKind.Training, TrainingEmployeeId = employeeId, CompanyIndustry = -1,
+                PredecessorIds = Array.Empty<string>(), Required = false, SoftDeadline = Day + 15, HardDeadline = Day + 25,
+                State = WorkState.Available, Priority = Groups.Count };
+            Groups.Add(group);
+            Tasks.Add(new WorkTask { Id = id + "-task", Name = "직무 교육 및 실습", GroupId = id, Required = true,
+                RequiredRole = Crew[index].Specialty, RequiredCompetencies = new[] { 0 }, MinimumCompetencies = new[] { 2 },
+                RequiredWork = 3, Deadline = group.HardDeadline, State = TaskState.Available, Difficulty = 1 });
+            ChangeFunds(-2, "직무 교육비");
+            RecordCompanyEvent(group.Name + " 시작");
+            return true;
+        }
+
+        private void GenerateCompanyOpportunity()
+        {
+            if (Company.Pending != null || Day < Company.NextOpportunityDay || IsLost) return;
+            if (Company.OpportunitySequence > 0 && Company.Next(100) >= CompanyRules.OpportunityChancePercent)
+            { Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval; return; }
+            int industry = Company.Next(CompanyRules.Industries.Length);
+            CompanyIndustry definition = CompanyRules.Industries[industry];
+            var kind = CompanyOpportunityKind.Contract;
+            int roll = Company.Next(100);
+            if (Company.OpportunitySequence == 0) kind = CompanyOpportunityKind.Contract;
+            else if (Company.Experience[industry] > 0 && roll < 35) kind = CompanyOpportunityKind.Service;
+            else if (roll < 20) kind = CompanyOpportunityKind.Research;
+            else if (roll > 90) kind = CompanyOpportunityKind.Grant;
+            else if (roll > 82 && Company.FounderShare > 20) kind = CompanyOpportunityKind.Investment;
+            else if (roll > 75) kind = CompanyOpportunityKind.Loan;
+            int reward = kind == CompanyOpportunityKind.Contract
+                ? Math.Max(1, definition.ContractReward * Company.Market[industry] / 100) : 0;
+            if (kind == CompanyOpportunityKind.Grant) reward = definition.ContractReward;
+            if (kind == CompanyOpportunityKind.Investment) reward = Math.Max(10, CompanyValue / 3);
+            if (kind == CompanyOpportunityKind.Loan) reward = CompanyRules.LoanAmount;
+            Company.Pending = new CompanyOpportunity { Id = "company-" + (++Company.OpportunitySequence),
+                Kind = kind, Industry = industry, Expires = Day + 5, Reward = reward,
+                Cost = kind == CompanyOpportunityKind.Service || kind == CompanyOpportunityKind.Research
+                    ? Math.Max(1, definition.DevelopmentCost - Company.Technology[industry]) : 0 };
+            if (kind == CompanyOpportunityKind.Contract && CompanyRules.Collaborations != null)
+                foreach (CompanyCollaboration collaboration in CompanyRules.Collaborations)
+                    if (collaboration != null && collaboration.Approved && collaboration.Active && collaboration.Industry == industry &&
+                        !string.IsNullOrEmpty(collaboration.ApprovedContractName) && !string.IsNullOrEmpty(collaboration.Attribution))
+                    {
+                        Company.Pending.SponsoredName = collaboration.ApprovedContractName;
+                        Company.Pending.SponsorAttribution = collaboration.Attribution;
+                        break;
+                    }
+            Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval + Company.Next(4);
+        }
+
+        public void GrantFirstClientOpportunity()
+        {
+            if (!IsCompany || Company.Pending != null || IsLost) return;
+            Company.Pending = new CompanyOpportunity { Id = "company-" + (++Company.OpportunitySequence),
+                Kind = CompanyOpportunityKind.Contract, Industry = 0, Expires = Day + 5,
+                Reward = CompanyRules.Industries[0].ContractReward };
+            Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval;
+        }
+
+        public string CompanyOpportunityName(CompanyOpportunity opportunity)
+        {
+            if (!string.IsNullOrEmpty(opportunity.SponsoredName)) return opportunity.SponsoredName;
+            CompanyIndustry industry = CompanyRules.Industries[opportunity.Industry];
+            switch (opportunity.Kind)
+            {
+                case CompanyOpportunityKind.Service: return industry.Service + " 개발";
+                case CompanyOpportunityKind.Research: return industry.Technology + " 연구";
+                case CompanyOpportunityKind.Grant: return industry.Name + " 지원사업";
+                case CompanyOpportunityKind.Investment: return "외부 투자 제안";
+                case CompanyOpportunityKind.Loan: return "금융 조달 제안";
+                default: return industry.Contract;
+            }
+        }
+
+        public bool DecideCompanyOpportunity(bool accept)
+        {
+            if (!IsCompany || IsLost || Company.Pending == null) return false;
+            CompanyOpportunity opportunity = Company.Pending;
+            string name = CompanyOpportunityName(opportunity);
+            if (!accept || Day > opportunity.Expires)
+            {
+                Company.Pending = null;
+                RecordCompanyEvent(name + " 거절");
+                return true;
+            }
+            if (Resources < opportunity.Cost) return false;
+            if (opportunity.Kind == CompanyOpportunityKind.Loan)
+            {
+                if (!CompanyLoan()) return false;
+            }
+            else if (opportunity.Kind == CompanyOpportunityKind.Investment)
+            {
+                Company.FounderShare = Company.FounderShare * 80 / 100;
+                ChangeFunds(opportunity.Reward, "투자금");
+            }
+            else
+            {
+                ChangeFunds(-opportunity.Cost, "사업 착수비");
+                CreateCompanyWork(opportunity, name);
+            }
+            Company.Pending = null;
+            RecordCompanyEvent(name + " 수락");
+            return true;
+        }
+
+        private void CreateCompanyWork(CompanyOpportunity opportunity, string name)
+        {
+            CompanyIndustry industry = CompanyRules.Industries[opportunity.Industry];
+            string id = opportunity.Id;
+            int duration = Math.Max(3, industry.WorkDays);
+            var group = new WorkGroup { Id = id, Name = name, CompanyOpportunityId = id,
+                CompanyKind = opportunity.Kind, CompanyIndustry = opportunity.Industry,
+                SoftDeadline = Day + duration * 3, HardDeadline = Day + duration * 5,
+                RewardCredits = opportunity.Reward, SoftPenaltyCredits = opportunity.Reward / 10,
+                HardPenaltyCredits = opportunity.Reward / 4, Required = false,
+                PredecessorIds = Array.Empty<string>(), State = WorkState.Available, Priority = Groups.Count };
+            Groups.Add(group);
+            string[] stages = { "요구 분석", opportunity.Kind == CompanyOpportunityKind.Research ? "실험·검증" : "개발·제작", "품질 검수" };
+            for (int i = 0; i < stages.Length; i++)
+            {
+                Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i], GroupId = id,
+                    Required = true, RequiredRole = i == 0 ? WorkRole.Management : i == 1 ? WorkRole.Tech : WorkRole.Analysis,
+                    RequiredCompetencies = new[] { i == 0 ? 5 : i == 1 ? 0 : 1 }, MinimumCompetencies = new[] { 3 },
+                    RequiredWork = Math.Max(1, duration / 3 - Company.Technology[opportunity.Industry] / 3),
+                    Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (i - 1),
+                    Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
+            }
+            RefreshStates();
+        }
+
+        private void CompleteCompanyWork(WorkGroup group)
+        {
+            if (!IsCompany || string.IsNullOrEmpty(group.CompanyOpportunityId)) return;
+            if (group.CompanyKind == CompanyOpportunityKind.Training)
+            {
+                int employee = EmployeeIndex(group.TrainingEmployeeId);
+                if (employee >= 0 && !Crew[employee].Departed)
+                {
+                    Crew[employee].Experience += 5;
+                    int competency = (int)Crew[employee].Specialty;
+                    Crew[employee].Competencies[competency] = Math.Min(CrewMember.MaximumCompetency, Crew[employee].Competencies[competency] + 1);
+                    RecordCompanyEvent(group.Name + " 완료");
+                }
+                return;
+            }
+            if (group.CompanyKind == CompanyOpportunityKind.Maintenance)
+            {
+                foreach (CompanyService service in Company.Services)
+                    if (service.Id == group.MaintenanceServiceId && service.Stage != CompanyServiceStage.Closed)
+                    { service.Quality = Math.Min(100, service.Quality + 20); RecordCompanyEvent("서비스 품질 개선"); break; }
+                return;
+            }
+            int industry = group.CompanyIndustry;
+            if (group.CompanyKind == CompanyOpportunityKind.Contract) Company.Experience[industry]++;
+            if (group.CompanyKind == CompanyOpportunityKind.Research)
+            {
+                if (Company.Next(100) < 80) { Company.Technology[industry]++; RecordCompanyEvent(group.Name + " 성공"); }
+                else RecordCompanyEvent(group.Name + " 실패");
+            }
+            if (group.CompanyKind == CompanyOpportunityKind.Service)
+            {
+                int quality = 65;
+                foreach (WorkTask task in Tasks)
+                    if (task.GroupId == group.Id) quality -= (int)(task.ForcedCompletionPenalty * 20);
+                Company.Services.Add(new CompanyService { Id = group.Id, Industry = industry,
+                    LaunchDay = Day, Customers = 10, Quality = Math.Max(20, quality), Stage = CompanyServiceStage.Growth });
+            }
+            RecordCompanyEvent(group.Name + " 완료");
+        }
+
+        public bool CloseCompanyService(string id)
+        {
+            if (!IsCompany || IsLost) return false;
+            foreach (CompanyService service in Company.Services)
+                if (service.Id == id && service.Stage != CompanyServiceStage.Closed)
+                { service.Stage = CompanyServiceStage.Closed; RecordCompanyEvent("서비스 종료 · " + CompanyRules.Industries[service.Industry].Service); return true; }
+            return false;
+        }
+
+        public bool MaintainCompanyService(string id)
+        {
+            if (!IsCompany || IsLost || Resources < 3) return false;
+            foreach (WorkGroup existing in Groups)
+                if (existing.MaintenanceServiceId == id && existing.State != WorkState.Complete && existing.State != WorkState.Failed) return false;
+            foreach (CompanyService service in Company.Services)
+            {
+                if (service.Id != id || service.Stage == CompanyServiceStage.Closed) continue;
+                string workId = "maintenance-" + (++Company.OpportunitySequence);
+                CreateCompanyWork(new CompanyOpportunity { Id = workId, Kind = CompanyOpportunityKind.Maintenance,
+                    Industry = service.Industry }, CompanyRules.Industries[service.Industry].Service + " 품질 개선");
+                Groups[Groups.Count - 1].MaintenanceServiceId = id;
+                ChangeFunds(-3, "서비스 개선비");
+                return true;
+            }
+            return false;
+        }
+
+        public bool MarketCompanyService(string id)
+        {
+            if (!IsCompany || IsLost || Resources < 5) return false;
+            foreach (CompanyService service in Company.Services)
+            {
+                if (service.Id != id || service.Stage == CompanyServiceStage.Closed || service.Brand >= 50) continue;
+                ChangeFunds(-5, "마케팅 비용");
+                service.Brand = Math.Min(50, service.Brand + 10);
+                RecordCompanyEvent("서비스 마케팅 · " + CompanyRules.Industries[service.Industry].Service);
+                return true;
+            }
+            return false;
+        }
+
+        private void AdvanceCompanyDay()
+        {
+            if (!IsCompany) return;
+            Company.PeakEmployees = Math.Max(Company.PeakEmployees, ActiveEmployees);
+            if (Company.MovingTo >= 0 && Day >= Company.MoveCompleteDay)
+            {
+                Company.Office = Company.MovingTo;
+                Company.MovingTo = -1;
+                RecordCompanyEvent("이전 완료 · " + CompanyRules.Offices[Company.Office].Name);
+            }
+            if (Day % 7 == 0)
+            {
+                for (int i = 0; i < Company.Market.Length; i++)
+                {
+                    int cycle = ((Day / 35 + i) % 4 < 2) ? 4 : -4;
+                    int shock = Company.Next(100) < 8 ? Company.Next(41) - 20 : 0;
+                    Company.Market[i] = Math.Max(45, Math.Min(180, Company.Market[i] + cycle + shock + Company.Next(17) - 7));
+                }
+                foreach (CompanyService service in Company.Services)
+                {
+                    if (service.Stage == CompanyServiceStage.Closed) continue;
+                    int age = Day - service.LaunchDay;
+                    service.Stage = age < 60 ? CompanyServiceStage.Growth : age < 180 ? CompanyServiceStage.Mature : CompanyServiceStage.Decline;
+                    int growth = (Company.Market[service.Industry] - 85) / 10 + Company.Technology[service.Industry] + Company.Next(5) - 2 + service.Brand / 10;
+                    service.Quality = Math.Max(5, service.Quality - (service.Stage == CompanyServiceStage.Decline ? 3 : 1));
+                    service.Churn = Math.Max(0, service.Customers * (100 - service.Quality) / 1000);
+                    growth -= service.Churn;
+                    if (service.Stage == CompanyServiceStage.Decline) growth -= 6;
+                    service.Customers = Math.Max(0, service.Customers + growth);
+                    CompanyIndustry industry = CompanyRules.Industries[service.Industry];
+                    service.Revenue = service.Customers * industry.ServicePrice / 10;
+                    service.Costs = Math.Max(1, industry.ServiceCost + service.Customers / 20 - Company.Technology[service.Industry]);
+                    ChangeFunds(service.Revenue, "서비스 매출 · " + industry.Service);
+                    ChangeFunds(-service.Costs, "서비스 운영비 · " + industry.Service);
+                    if (service.Customers == 0) { service.Stage = CompanyServiceStage.Closed; RecordCompanyEvent(industry.Service + " 실패"); }
+                }
+                RecordCompanyEvent("주간 경영 현황");
+            }
+            if (Day % 30 == 0)
+            {
+                ChangeFunds(-CompanyRules.Offices[Company.Office].Rent, "임대료");
+                if (Company.Debt > 0) ChangeFunds(-Math.Max(1, Company.Debt / 20), "대출 이자");
+                if (Day % 180 == 0)
+                    for (int i = 0; i < Company.Technology.Length; i++) Company.Technology[i] = Math.Max(0, Company.Technology[i] - 1);
+            }
+            if (Company.InsolventSince > 0 && Day - Company.InsolventSince >= CompanyRules.InsolvencyGraceDays)
+                EndCompany("부도");
+            GenerateCompanyOpportunity();
+        }
+
+        public bool EndCompany(string reason)
+        {
+            if (!IsCompany || Company.Ended) return false;
+            Company.EndReason = reason;
+            if (reason == "엑싯") Company.ExitProceeds = CompanyValue * Company.FounderShare / 100;
+            Company.Pending = null;
+            RecordCompanyEvent(reason);
+            return true;
+        }
+    }
+}

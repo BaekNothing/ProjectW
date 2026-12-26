@@ -3,6 +3,7 @@ param(
     [ValidateSet('Auto','Patch','Apk','None')][string]$Mode = 'Auto',
     [ValidateSet('Quick','Full')][string]$Verification = 'Quick',
     [string]$UnityPath = 'D:\UnityEditors\6000.3.8f1\Editor\Unity.exe',
+    [string]$TestFilter,
     [switch]$AotReviewed,
     [switch]$PlanOnly,
     [switch]$Run,
@@ -60,6 +61,7 @@ if (!$Run) {
     $log = Join-Path $root "Logs/Deploy-$stamp.log"
     $arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'),'-Run','-Mode',$selected,'-Verification',$Verification,'-UnityPath',('"' + $UnityPath + '"'),'-ExpectedSource',$source)
     if ($AotReviewed) { $arguments += '-AotReviewed' }
+    if ($TestFilter) { $arguments += @('-TestFilter', ('"' + $TestFilter + '"')) }
     $process = Start-Process -FilePath powershell.exe -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.error" -PassThru
     Write-Host "Deployment launched. PID: $($process.Id). Log: $log"
     return
@@ -73,15 +75,19 @@ try {
     }
     function Assert-Source {
         if ((Invoke-Git rev-parse HEAD) -ne $source) { throw 'Source HEAD changed during deployment.' }
-        $unexpected = @(Invoke-Git status --porcelain --untracked-files=no | Where-Object { $_ -notmatch '^.. (APK/ProjectW-HybridCLR\.apk|PatchChannels/dev\.json)$' })
+        $allowed = '^.. (APK/ProjectW-HybridCLR\.apk|PatchChannels/dev\.json)$'
+        if ($selected -eq 'Apk') { $allowed = '^.. (APK/ProjectW-HybridCLR\.apk|PatchChannels/dev\.json|Assets/HybridCLRGenerate/(AOTGenericReferences\.cs|link\.xml))$' }
+        $unexpected = @(Invoke-Git status --porcelain --untracked-files=no | Where-Object { $_ -notmatch $allowed })
         if ($unexpected.Count) { throw "Tracked changes during deployment: $($unexpected -join ', ')" }
     }
     Invoke-Git push origin ai-integration
     if ($selected -eq 'None') { Write-Host 'Source pushed. No build required.'; return }
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
-    if ($Verification -eq 'Full') {
+    if ($Verification -eq 'Full' -or $TestFilter) {
         $results = Join-Path $root "Logs/Deploy-Tests-$stamp.xml"
-        Invoke-Unity @('-runTests','-testPlatform','EditMode','-testResults',('"' + $results + '"')) (Join-Path $root "Logs/Deploy-Tests-$stamp.log")
+        $testArguments = @('-runTests','-testPlatform','EditMode','-testResults',('"' + $results + '"'))
+        if ($TestFilter) { $testArguments += @('-testFilter', ('"' + $TestFilter + '"')) }
+        Invoke-Unity $testArguments (Join-Path $root "Logs/Deploy-Tests-$stamp.log")
         if (!(Test-Path $results) -or ([xml](Get-Content -Raw $results)).'test-run'.result -ne 'Passed') { throw 'EditMode tests failed.' }
     }
     if ($selected -eq 'Apk') {
@@ -95,7 +101,7 @@ try {
         } finally { $zip.Dispose() }
         Assert-Source
         Get-FileHash APK/ProjectW-HybridCLR.apk
-        Invoke-Git add -- APK/ProjectW-HybridCLR.apk
+        Invoke-Git add -- APK/ProjectW-HybridCLR.apk Assets/HybridCLRGenerate/AOTGenericReferences.cs Assets/HybridCLRGenerate/link.xml
         if (Invoke-Git diff --cached --name-only) { Invoke-Git commit -m 'Build development base APK' }
         Invoke-Git push origin ai-integration
         $source = Invoke-Git rev-parse HEAD

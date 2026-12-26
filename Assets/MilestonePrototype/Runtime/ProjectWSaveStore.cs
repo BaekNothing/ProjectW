@@ -6,13 +6,20 @@ namespace ProjectW.MilestonePrototype
 {
     public static class ProjectWSaveStore
     {
-        public const int CampaignSchema = 2;
+        public const int CampaignSchema = 3;
+        private const string CompanyMetaKey = "projectw.company.meta.v1";
         private static IStringStorage storage;
 
         public static void Configure(IStringStorage value) => storage = value;
 
         public static bool SaveCampaign(string key, CampaignSnapshot snapshot) =>
             Save(key, JsonUtility.ToJson(snapshot, true));
+
+        public static CompanyMetaProfile LoadCompanyMeta() =>
+            Load<CompanyMetaProfile>(CompanyMetaKey) ?? new CompanyMetaProfile();
+
+        public static bool SaveCompanyMeta(CompanyMetaProfile profile) =>
+            Save(CompanyMetaKey, JsonUtility.ToJson(profile, true));
 
         public static bool TryLoadCampaign(string key, out CampaignSnapshot snapshot)
         {

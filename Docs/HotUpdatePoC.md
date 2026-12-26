@@ -82,6 +82,7 @@ patch. Increment `PatchBootstrapper.BaseVersion` for fixed-layer source changes 
 - `-Verification Quick` (default) checks build success, local artifact integrity, and the public
   patch manifest. `Full` additionally runs EditMode tests and downloads each public patch file
   to verify size and SHA-256.
+- `-TestFilter` runs a selected EditMode test fixture before the build, including in Quick mode.
 - `-AotReviewed` confirms the code/content AOT audit for patch-only deployment. It is required
   for patches and does not substitute for the actual audit.
 - `-PlanOnly` reports the deployment classification without starting a build or pushing.
