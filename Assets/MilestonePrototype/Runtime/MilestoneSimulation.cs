@@ -4137,6 +4137,10 @@ namespace ProjectW.MilestonePrototype
             if (IsCompany)
             {
                 Company = snapshot.Company;
+                // JsonUtility can deserialize a null inline DTO as an empty instance.
+                // Only an authored opportunity ID represents an unresolved decision.
+                if (Company.Pending != null && string.IsNullOrEmpty(Company.Pending.Id))
+                    Company.Pending = null;
                 ((CompanyRandom)random).State = Company.TaskRandomState;
                 ((CompanyRandom)proposalRandom).State = Company.ProposalRandomState;
             }
