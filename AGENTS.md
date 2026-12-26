@@ -64,6 +64,11 @@ Before changing code, data, Unity settings, builds, patch tooling, or GitHub rel
 
 ## Completion policy
 
+- For development delivery, commit the intended source files and invoke `tools/Deploy-Dev.ps1`
+  once. Use `-AotReviewed` only after the mandatory gate, `-PlanOnly` for classification, and
+  `-Verification Full` when wider validation is needed (default `Quick`). Report the detached
+  process PID/log and end the session. The local runner owns build-generated commits, pushes,
+  and patch activation after successful checks. Do not poll the background deployment unless asked.
 - Inspect the worktree and stage only task-related files.
 - Commit and push completed work to `origin/ai-integration` unless the user explicitly says not to.
 - Do not silently include generated caches, local credentials, or unrelated user changes.

@@ -63,6 +63,39 @@ changes are delivered through patches instead of APK rebuilds.
 
 ## Routine code patch workflow
 
+### Local automatic development deployment
+
+Commit the intended source files on `ai-integration` and trigger the local PowerShell runner:
+
+```powershell
+.\tools\Deploy-Dev.ps1 -PlanOnly
+.\tools\Deploy-Dev.ps1 -AotReviewed
+```
+
+The second command starts a detached process and returns its PID and log path immediately.
+The process pushes the committed source, chooses the build from changes since the deployed
+APK/patch, builds and publishes the required artifacts, and commits/pushes the channel or APK.
+Documentation-only changes are pushed without a Unity build. APK builds also publish a matching
+patch. Increment `PatchBootstrapper.BaseVersion` for fixed-layer source changes before triggering.
+
+- `-Mode Auto` (default), `Patch`, `Apk`, or `None` selects automatic or explicit deployment.
+- `-Verification Quick` (default) checks build success, local artifact integrity, and the public
+  patch manifest. `Full` additionally runs EditMode tests and downloads each public patch file
+  to verify size and SHA-256.
+- `-AotReviewed` confirms the code/content AOT audit for patch-only deployment. It is required
+  for patches and does not substitute for the actual audit.
+- `-PlanOnly` reports the deployment classification without starting a build or pushing.
+- Logs are in `Logs/Deploy-*.log`. A failed stage stops the remaining deployment. Retry with
+  a new trigger after inspecting the logs. The runner allocates a fresh immutable patch version.
+
+Keep the Unity project and committed source stable while the background runner is active.
+The runner serializes deployments within the checkout and rejects tracked source changes.
+Development sessions can end immediately after triggering it. The runner owns the subsequent
+build-generated APK and channel commits and pushes, so no CI minutes or ongoing LLM session are
+required. The device receives a patch on next launch; an APK update requires installing the new APK.
+
+### Manual patch workflow
+
 Keep gameplay changes inside the `ProjectW.HotUpdate` assembly. The local credential wrapper
 `tools/Publish-DevPatch.local.ps1` is ignored by Git. Put the fine-grained token in its
 `$githubToken` value once, then the LLM can build and publish the next patch with:
