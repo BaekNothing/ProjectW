@@ -195,7 +195,11 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void PersonnelChallengePausesTimeUntilInterviewDecision()
         {
-            var game = new MilestoneSimulation(TaskSystemDataLoader.Load(), 67);
+            TaskSystemData data = TaskSystemDataLoader.Parse(
+                Resources.Load<TextAsset>("task-system").text);
+            data.Balance.PersonnelDailyTriggerChancePercent = 100;
+            var game = new MilestoneSimulation(data, 67);
+            game.Crew[0].Dissatisfaction = 100;
             CampaignSnapshot snapshot = game.CreateSnapshot();
             snapshot.NextPersonnelChallengeDay = 2;
             Assert.That(game.Restore(snapshot), Is.True);
@@ -211,7 +215,68 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.OpenPersonnelInterview(request.Id), Is.True);
             Assert.That(request.PersonnelInterviewOpened, Is.True);
             Assert.That(game.ResolvePersonnelRequest(request.Id, false), Is.True);
-            Assert.That(game.CanAdvanceDay, Is.True);
+            Assert.That(game.HasPendingPersonnelDecision, Is.False);
+        }
+
+        [Test]
+        public void PersonnelTriggersRequireVisibleWorkerConditions()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.Parse(
+                Resources.Load<TextAsset>("task-system").text), 68);
+            CrewMember member = game.Crew[0];
+            member.Dissatisfaction = 0;
+            member.Trust = 100;
+            member.Fatigue = 0;
+            member.Mental = 100;
+            member.Experience = 0;
+            Assert.That(game.PersonnelTriggerFor(member, out int stableSeverity),
+                Is.EqualTo(PersonnelRequestKind.None));
+            Assert.That(stableSeverity, Is.Zero);
+
+            member.Dissatisfaction = 60;
+            Assert.That(game.PersonnelTriggerFor(member, out int jobSeverity),
+                Is.EqualTo(PersonnelRequestKind.JobChange));
+            Assert.That(jobSeverity, Is.GreaterThan(0));
+
+            member.Dissatisfaction = 0;
+            member.Fatigue = 75;
+            Assert.That(game.PersonnelTriggerFor(member, out _),
+                Is.EqualTo(PersonnelRequestKind.Illness));
+
+            member.Fatigue = 55;
+            Assert.That(game.PersonnelTriggerFor(member, out _),
+                Is.EqualTo(PersonnelRequestKind.Vacation));
+
+            member.Fatigue = 0;
+            member.Experience = 30;
+            Assert.That(game.PersonnelTriggerFor(member, out _),
+                Is.EqualTo(PersonnelRequestKind.SalaryIncrease));
+        }
+
+        [Test]
+        public void PersonnelTriggerUsesLongGlobalAndWorkerCooldowns()
+        {
+            TaskSystemData data = TaskSystemDataLoader.Parse(
+                Resources.Load<TextAsset>("task-system").text);
+            Assert.That(data.Balance.PersonnelFirstDay, Is.EqualTo(15));
+            Assert.That(data.Balance.PersonnelGlobalCooldownDays, Is.EqualTo(21));
+            Assert.That(data.Balance.PersonnelWorkerCooldownDays, Is.EqualTo(45));
+            data.Balance.PersonnelDailyTriggerChancePercent = 100;
+            var game = new MilestoneSimulation(data, 69);
+            game.Crew[0].Trust = 0;
+            CampaignSnapshot snapshot = game.CreateSnapshot();
+            snapshot.NextPersonnelChallengeDay = 2;
+            Assert.That(game.Restore(snapshot), Is.True);
+
+            game.AdvanceDay();
+
+            Assert.That(game.PendingPersonnelRequest, Is.Not.Null);
+            Assert.That(game.PendingPersonnelRequest.PersonnelKind,
+                Is.EqualTo(PersonnelRequestKind.JobChange));
+            CampaignSnapshot after = game.CreateSnapshot();
+            Assert.That(after.NextPersonnelChallengeDay,
+                Is.EqualTo(game.Day + data.Balance.PersonnelGlobalCooldownDays));
+            Assert.That(game.Crew[0].LastPersonnelEventDay, Is.EqualTo(game.Day));
         }
 
         [Test]

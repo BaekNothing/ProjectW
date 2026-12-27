@@ -163,8 +163,23 @@ namespace ProjectW.MilestonePrototype
                 }
             }
             if (data.Balance.PersonnelFirstDay < 2 ||
-                data.Balance.PersonnelMinimumIntervalDays < 1 ||
-                data.Balance.PersonnelMaximumIntervalDays < data.Balance.PersonnelMinimumIntervalDays ||
+                data.Balance.PersonnelGlobalCooldownDays < 1 ||
+                data.Balance.PersonnelWorkerCooldownDays < data.Balance.PersonnelGlobalCooldownDays ||
+                data.Balance.PersonnelDailyTriggerChancePercent < 0 ||
+                data.Balance.PersonnelDailyTriggerChancePercent > 100 ||
+                data.Balance.PersonnelJobChangeDissatisfaction < 0 ||
+                data.Balance.PersonnelJobChangeDissatisfaction > 100 ||
+                data.Balance.PersonnelJobChangeTrust < 0 ||
+                data.Balance.PersonnelJobChangeTrust > 100 ||
+                data.Balance.PersonnelIllnessFatigue < 0 ||
+                data.Balance.PersonnelIllnessFatigue > 100 ||
+                data.Balance.PersonnelIllnessMental < 0 ||
+                data.Balance.PersonnelIllnessMental > 100 ||
+                data.Balance.PersonnelVacationFatigue < 0 ||
+                data.Balance.PersonnelVacationFatigue > 100 ||
+                data.Balance.PersonnelVacationMental < 0 ||
+                data.Balance.PersonnelVacationMental > 100 ||
+                data.Balance.PersonnelSalaryExperienceStep < 1 ||
                 data.Balance.PersonnelVacationLeadDays < 0 ||
                 data.Balance.PersonnelVacationDays < 1 ||
                 data.Balance.PersonnelSickLeaveDays < 1 ||

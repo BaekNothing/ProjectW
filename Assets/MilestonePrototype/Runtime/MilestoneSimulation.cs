@@ -206,7 +206,6 @@ namespace ProjectW.MilestonePrototype
                 }
                 if (!MidpointReviewIssued)
                     next = EarlierFutureDay(next, MidpointReviewDay, Day);
-                next = EarlierFutureDay(next, nextPersonnelChallengeDay, Day);
                 foreach (WorkGroup group in Groups)
                 {
                     if (group == null) continue;
@@ -243,7 +242,6 @@ namespace ProjectW.MilestonePrototype
                 foreach (RecruitmentRequest recruitment in Recruitments)
                     if (recruitment != null && !recruitment.Completed &&
                         recruitment.CompletionDay == eventDay) return "채용 완료";
-                if (nextPersonnelChallengeDay == eventDay) return "인사 면담";
                 if (!MidpointReviewIssued && MidpointReviewDay == eventDay) return "중간평가";
                 foreach (WorkGroup group in Groups)
                     if (group != null && group.RevealDay == eventDay) return "작업 공개";
@@ -3040,31 +3038,39 @@ namespace ProjectW.MilestonePrototype
         private void GeneratePersonnelChallenge(DayReport report)
         {
             if (Day < nextPersonnelChallengeDay || HasPendingPersonnelDecision) return;
-            int candidates = 0;
-            foreach (CrewMember candidateMember in Crew)
-                if (!candidateMember.Departed && (candidateMember.LastPersonnelEventDay <= 0 ||
-                    Day - candidateMember.LastPersonnelEventDay >=
-                    balance.PersonnelMinimumIntervalDays)) candidates++;
-            if (candidates == 0)
-            {
-                ScheduleNextPersonnelChallenge();
-                return;
-            }
-            int selected = random.Next(candidates);
             int crewIndex = -1;
+            PersonnelRequestKind kind = PersonnelRequestKind.None;
+            int selectedSeverity = 0;
+            int ties = 0;
             for (int index = 0; index < Crew.Count; index++)
             {
                 CrewMember candidate = Crew[index];
                 if (candidate.Departed || candidate.LastPersonnelEventDay > 0 &&
                     Day - candidate.LastPersonnelEventDay <
-                    balance.PersonnelMinimumIntervalDays) continue;
-                if (selected-- > 0) continue;
-                crewIndex = index;
-                break;
+                    balance.PersonnelWorkerCooldownDays) continue;
+                PersonnelRequestKind candidateKind = PersonnelTriggerFor(candidate, out int severity);
+                if (candidateKind == PersonnelRequestKind.None || severity < selectedSeverity) continue;
+                if (severity > selectedSeverity)
+                {
+                    selectedSeverity = severity;
+                    ties = 1;
+                    crewIndex = index;
+                    kind = candidateKind;
+                }
+                else
+                {
+                    ties++;
+                    if (random.Next(ties) != 0) continue;
+                    crewIndex = index;
+                    kind = candidateKind;
+                }
             }
             if (crewIndex < 0) return;
+            int chance = balance.PersonnelDailyTriggerChancePercent >= 100
+                ? 100
+                : Math.Min(60, balance.PersonnelDailyTriggerChancePercent + selectedSeverity);
+            if (random.Next(100) >= chance) return;
             CrewMember member = Crew[crewIndex];
-            PersonnelRequestKind kind = SelectPersonnelRequest(member);
             member.LastPersonnelEventDay = Day;
             string requestName = PersonnelRequestName(kind);
             Mail.Add(new MailEvent
@@ -3082,27 +3088,66 @@ namespace ProjectW.MilestonePrototype
             });
             member.History.Add($"DAY {Day}: {requestName} 면담 요청");
             report?.Lines.Add($"면담 요청: {member.Name} · {requestName}");
-            ScheduleNextPersonnelChallenge();
+            nextPersonnelChallengeDay = Day + balance.PersonnelGlobalCooldownDays;
         }
 
-        private void ScheduleNextPersonnelChallenge()
+        public PersonnelRequestKind PersonnelTriggerFor(CrewMember member, out int severity)
         {
-            int minimum = Math.Max(1, balance.PersonnelMinimumIntervalDays);
-            int maximum = Math.Max(minimum, balance.PersonnelMaximumIntervalDays);
-            nextPersonnelChallengeDay = Day + random.Next(minimum, maximum + 1);
-        }
+            severity = 0;
+            if (member == null || member.Departed) return PersonnelRequestKind.None;
+            PersonnelRequestKind kind = PersonnelRequestKind.None;
 
-        private PersonnelRequestKind SelectPersonnelRequest(CrewMember member)
-        {
-            if (member.Dissatisfaction >= 65 || member.Trust <= 25)
-                return PersonnelRequestKind.JobChange;
-            if (member.Fatigue >= 70 || member.Mental <= 35)
-                return PersonnelRequestKind.Illness;
-            int roll = random.Next(100);
-            if (roll < 25) return PersonnelRequestKind.JobChange;
-            if (roll < 50) return PersonnelRequestKind.Illness;
-            if (roll < 75) return PersonnelRequestKind.Vacation;
-            return PersonnelRequestKind.SalaryIncrease;
+            if (member.Dissatisfaction >= balance.PersonnelJobChangeDissatisfaction ||
+                member.Trust <= balance.PersonnelJobChangeTrust)
+            {
+                severity = 10 + Math.Max(
+                    member.Dissatisfaction - balance.PersonnelJobChangeDissatisfaction,
+                    balance.PersonnelJobChangeTrust - member.Trust);
+                kind = PersonnelRequestKind.JobChange;
+            }
+
+            if (member.Fatigue >= balance.PersonnelIllnessFatigue ||
+                member.Mental <= balance.PersonnelIllnessMental)
+            {
+                int illnessSeverity = 10 + Math.Max(
+                    member.Fatigue - balance.PersonnelIllnessFatigue,
+                    balance.PersonnelIllnessMental - member.Mental);
+                if (illnessSeverity > severity)
+                {
+                    severity = illnessSeverity;
+                    kind = PersonnelRequestKind.Illness;
+                }
+            }
+
+            bool leaveFree = member.PersonalLeaveDays <= 0 && member.InjuryDays <= 0 &&
+                member.PlannedLeaveStartDay <= 0;
+            if (kind == PersonnelRequestKind.None && leaveFree &&
+                (member.Fatigue >= balance.PersonnelVacationFatigue ||
+                member.Mental <= balance.PersonnelVacationMental))
+            {
+                int vacationSeverity = 5 + Math.Max(
+                    member.Fatigue - balance.PersonnelVacationFatigue,
+                    balance.PersonnelVacationMental - member.Mental);
+                if (vacationSeverity > severity)
+                {
+                    severity = vacationSeverity;
+                    kind = PersonnelRequestKind.Vacation;
+                }
+            }
+
+            int salaryIncrease = Math.Max(1, balance.PersonnelSalaryIncrease);
+            int salaryMilestone = balance.PersonnelSalaryExperienceStep *
+                (1 + Math.Max(0, member.SalaryAdjustment) / salaryIncrease);
+            if (kind == PersonnelRequestKind.None && member.Experience >= salaryMilestone)
+            {
+                int salarySeverity = 5 + (member.Experience - salaryMilestone) / 2;
+                if (salarySeverity > severity)
+                {
+                    severity = salarySeverity;
+                    kind = PersonnelRequestKind.SalaryIncrease;
+                }
+            }
+            return kind;
         }
 
         private static string PersonnelRequestBody(CrewMember member, PersonnelRequestKind kind)
@@ -4192,7 +4237,7 @@ namespace ProjectW.MilestonePrototype
             nextReadyProposalId = snapshot.NextReadyProposalId;
             nextPersonnelChallengeDay = snapshot.NextPersonnelChallengeDay > Day
                 ? snapshot.NextPersonnelChallengeDay
-                : Day + Math.Max(1, balance.PersonnelMinimumIntervalDays);
+                : Day + 1;
             if (!IsCompany) EnsurePlanningPipeline();
             PendingMedicalResults = snapshot.PendingMedicalResults ?? new MedicalResult[0];
             ActiveCriticalEventId = snapshot.ActiveCriticalEventId;

@@ -315,12 +315,20 @@ condition is reached.
 
 ## Personnel Challenges and Interviews
 
-- Starting at `PersonnelFirstDay`, one active worker may request an interview every authored
-  `PersonnelMinimumIntervalDays..PersonnelMaximumIntervalDays`. A worker has the same minimum
-  cooldown between personal events.
-- Requests cover job-change/retention, illness and sick leave, planned vacation, and salary increase.
-  High dissatisfaction or low trust prioritizes job-change risk; high fatigue or low mental state
-  prioritizes illness.
+- `PersonnelFirstDay` is only an opening grace period. Passing that day never guarantees an
+  interview. After the grace period the simulation evaluates visible worker conditions each day,
+  subject to `PersonnelGlobalCooldownDays` between company-wide interviews and
+  `PersonnelWorkerCooldownDays` between events for the same worker.
+- A stable worker with no qualifying condition cannot generate a personnel interview. Job-change
+  requires dissatisfaction at or above `PersonnelJobChangeDissatisfaction` or trust at or below
+  `PersonnelJobChangeTrust`. Illness requires fatigue at or above `PersonnelIllnessFatigue` or
+  mental state at or below `PersonnelIllnessMental`. Vacation requires no current/planned absence
+  and fatigue or mental-state pressure beyond its authored threshold. Salary review requires the
+  next authored experience milestone, which advances after an approved salary adjustment.
+- A qualifying condition creates a daily chance, not a scheduled event. The chance starts at
+  `PersonnelDailyTriggerChancePercent` plus condition severity and is capped at 60%. The most
+  severe eligible worker condition is considered; ties are seeded. Healthy, trusted, satisfied,
+  inexperienced workers therefore do not make context-free requests.
 - An arrived request blocks day advancement and pauses AUTO. The player must open the interview,
   review both consequences, then approve or reject it. FULL AUTO never decides personnel meetings.
 - Approved retention spends `PersonnelRetentionCost`, adds the authored salary increase, and repairs
