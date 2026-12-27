@@ -352,6 +352,20 @@ namespace ProjectW.MilestonePrototype
             historyNavigationButton = new Button { text = "작업 기록" };
             historyNavigationButton.AddToClassList("nav-button");
 
+            if (game.IsCompany)
+            {
+                overview.text = "경영관리";
+                schedule.text = "업무 일정";
+                crew.text = "인사 · 조직";
+                historyNavigationButton.text = "업무 기록";
+                codex.text = "시장 · 기회";
+                if (label != null) label.text = "MANAGEMENT";
+                Label noteTitle = note?.Q<Label>(className: "eyebrow");
+                Label noteBody = note?.Q<Label>(className: "sidebar-note-text");
+                if (noteTitle != null) noteTitle.text = "OPERATING MODEL";
+                if (noteBody != null) noteBody.text = "경영 현황을 확인하고 업무 일정에서 실행을 관리합니다.";
+            }
+
             sidebar.Clear();
             if (label != null) sidebar.Add(label);
             sidebar.Add(overview);

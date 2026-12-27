@@ -63,6 +63,33 @@
 .next-day-button { min-width: 166px; }
 .company-speed-menu { position: absolute; right: 30px; bottom: 80px; width: 166px; padding: 8px; background-color: var(--surface-panel); border-width: 1px; border-color: var(--border-subtle); }
 .finance-trend-row { margin-top: 12px; padding-top: 10px; border-top-width: 1px; border-top-color: var(--border-subtle); }
+.company-section-tabs { flex-direction: row; flex-wrap: wrap; margin-bottom: 18px; padding: 6px; border-radius: 12px; background-color: var(--surface-raised); }
+.company-section-tabs > .ds-button { flex-grow: 1; min-width: 170px; min-height: 46px; height: 46px; margin: 3px; font-size: 16px; }
+.management-alert { min-height: 62px; margin-bottom: 18px; padding: 14px 18px; flex-direction: row; align-items: center; border-left-width: 4px; border-left-color: var(--error); border-radius: 12px; background-color: var(--error-soft); }
+.management-alert > .badge { margin-right: 14px; }
+.management-actions { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.management-actions > .ds-button, .management-actions > .badge { margin-right: 8px; margin-bottom: 8px; }
+.finance-chart-legend { flex-direction: row; margin-top: 12px; }
+.finance-chart-legend > .badge { margin-right: 8px; }
+.finance-column-chart, .finance-cash-chart { height: 188px; margin-top: 12px; margin-bottom: 20px; padding: 12px 8px 0 8px; flex-direction: row; align-items: flex-end; border-left-width: 1px; border-bottom-width: 1px; border-color: var(--border-subtle); background-color: var(--surface-raised); }
+.finance-cash-chart { height: 128px; margin-top: 8px; }
+.finance-week-column, .finance-cash-column { min-width: 0; flex-grow: 1; flex-basis: 0; align-items: stretch; justify-content: flex-end; }
+.finance-week-values { min-height: 38px; flex-direction: row; align-items: flex-end; }
+.finance-week-values > * { width: 50%; min-width: 0; padding-left: 2px; padding-right: 2px; font-size: 12px; -unity-text-align: lower-center; white-space: normal; }
+.finance-value-success { color: var(--success); }
+.finance-value-warning { color: var(--warning); }
+.finance-column-bars { height: 116px; flex-direction: row; align-items: flex-end; justify-content: center; }
+.finance-column-bar { width: 22%; min-width: 7px; max-width: 24px; margin-left: 2px; margin-right: 2px; border-radius: 5px 5px 0 0; }
+.finance-column-bar.is-revenue { background-color: var(--success); }
+.finance-column-bar.is-cost { background-color: var(--warning); }
+.finance-axis-label { min-height: 24px; padding-top: 5px; font-size: 12px; color: var(--text-secondary); -unity-text-align: upper-center; white-space: normal; }
+.finance-cash-value { min-height: 30px; padding-left: 2px; padding-right: 2px; font-size: 12px; color: var(--text-primary); -unity-text-align: lower-center; white-space: normal; }
+.finance-cash-bar { width: 42%; min-width: 10px; max-width: 42px; align-self: center; border-radius: 5px 5px 0 0; background-color: var(--accent); }
+.ledger-row { min-height: 54px; flex-direction: row; align-items: center; border-bottom-width: 1px; border-bottom-color: var(--border-subtle); }
+.ledger-row > * { padding-left: 8px; padding-right: 8px; white-space: normal; }
+.ledger-description { min-width: 0; flex-grow: 1; }
+.ledger-amount, .ledger-balance { width: 190px; min-width: 150px; -unity-text-align: middle-right; }
+.success-text { color: var(--success); -unity-font-style: bold; }
 
 .boiling-line { position: absolute; color: var(--boiling-line); }
 .boiling-line-frame { left: 0; top: 0; right: 0; bottom: 0; }
