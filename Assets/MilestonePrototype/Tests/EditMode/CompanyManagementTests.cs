@@ -18,6 +18,36 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void ProductionEconomyUses2026NominalScaleAndShowsMeaningfulRunway()
+        {
+            TaskSystemData data = TaskSystemDataLoader.LoadProduction();
+            Assert.That(data.StartingResources, Is.EqualTo(1500));
+            Assert.That(data.Balance.BaseSalary, Is.EqualTo(50));
+            Assert.That(data.Company.Offices[1].Rent, Is.EqualTo(50));
+            Assert.That(data.Company.Offices[2].Rent, Is.EqualTo(160));
+            Assert.That(data.Company.LoanAmount, Is.EqualTo(500));
+            Assert.That(data.Company.TrainingCost, Is.EqualTo(20));
+            Assert.That(data.Company.MarketingCost, Is.EqualTo(50));
+            Assert.That(data.Company.MaintenanceCost, Is.EqualTo(30));
+            Assert.That(data.Company.Industries, Has.All.Matches<CompanyIndustry>(industry =>
+                industry.ContractReward >= 160 && industry.DevelopmentCost >= 90));
+
+            data.Balance.PersonnelFirstDay = 1000;
+            data.Balance.FirstRegularCheckupDay = 1000;
+            var game = new MilestoneSimulation(data);
+            game.Company.NextOpportunityDay = 1000;
+            game.SetAutomaticOperations(true);
+            for (int elapsed = 0; elapsed < 30; elapsed++)
+            {
+                game.ResolveAutomaticDecisions();
+                if (game.Company.Pending != null) game.DecideCompanyOpportunity(false);
+                Assert.That(game.CanAdvanceDay, Is.True, $"D{game.Day} should advance during the runway check.");
+                game.AdvanceDay();
+            }
+            Assert.That(game.Resources, Is.EqualTo(1295));
+        }
+
+        [Test]
         public void CompanyDataContainsNoLegacyRequestOrProposalPipeline()
         {
             TaskSystemData data = TaskSystemDataLoader.Load();

@@ -53,7 +53,10 @@ namespace ProjectW.MilestonePrototype
         public int OpportunityInterval = 7;
         public int OpportunityChancePercent = 80;
         public int InsolvencyGraceDays = 14;
-        public int LoanAmount = 20;
+        public int LoanAmount = 500;
+        public int TrainingCost = 20;
+        public int MarketingCost = 50;
+        public int MaintenanceCost = 30;
         public CompanyIndustry[] Industries;
         public CompanyOffice[] Offices;
         public CompanyCollaboration[] Collaborations;

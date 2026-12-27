@@ -173,7 +173,7 @@ namespace ProjectW.MilestonePrototype
         public bool TrainEmployee(string employeeId)
         {
             int index = EmployeeIndex(employeeId);
-            if (!IsCompany || IsLost || index < 0 || Crew[index].Departed || Resources < 2) return false;
+            if (!IsCompany || IsLost || index < 0 || Crew[index].Departed || Resources < CompanyRules.TrainingCost) return false;
             foreach (WorkGroup existing in Groups)
                 if (existing.TrainingEmployeeId == employeeId && existing.State != WorkState.Complete && existing.State != WorkState.Failed) return false;
             string id = "training-" + (++Company.OpportunitySequence);
@@ -185,7 +185,7 @@ namespace ProjectW.MilestonePrototype
             Tasks.Add(new WorkTask { Id = id + "-task", Name = "직무 교육 및 실습", GroupId = id, Required = true,
                 RequiredRole = Crew[index].Specialty, RequiredCompetencies = new[] { 0 }, MinimumCompetencies = new[] { 2 },
                 RequiredWork = 3, Deadline = group.HardDeadline, State = TaskState.Available, Difficulty = 1 });
-            ChangeFunds(-2, "직무 교육비");
+            ChangeFunds(-CompanyRules.TrainingCost, "직무 교육비");
             RecordCompanyEvent(group.Name + " 시작");
             return true;
         }
@@ -381,7 +381,7 @@ namespace ProjectW.MilestonePrototype
 
         public bool MaintainCompanyService(string id)
         {
-            if (!IsCompany || IsLost || Resources < 3) return false;
+            if (!IsCompany || IsLost || Resources < CompanyRules.MaintenanceCost) return false;
             foreach (WorkGroup existing in Groups)
                 if (existing.MaintenanceServiceId == id && existing.State != WorkState.Complete && existing.State != WorkState.Failed) return false;
             foreach (CompanyService service in Company.Services)
@@ -391,7 +391,7 @@ namespace ProjectW.MilestonePrototype
                 CreateCompanyWork(new CompanyOpportunity { Id = workId, Kind = CompanyOpportunityKind.Maintenance,
                     Industry = service.Industry }, CompanyRules.Industries[service.Industry].Service + " 품질 개선");
                 Groups[Groups.Count - 1].MaintenanceServiceId = id;
-                ChangeFunds(-3, "서비스 개선비");
+                ChangeFunds(-CompanyRules.MaintenanceCost, "서비스 개선비");
                 return true;
             }
             return false;
@@ -399,11 +399,11 @@ namespace ProjectW.MilestonePrototype
 
         public bool MarketCompanyService(string id)
         {
-            if (!IsCompany || IsLost || Resources < 5) return false;
+            if (!IsCompany || IsLost || Resources < CompanyRules.MarketingCost) return false;
             foreach (CompanyService service in Company.Services)
             {
                 if (service.Id != id || service.Stage == CompanyServiceStage.Closed || service.Brand >= 50) continue;
-                ChangeFunds(-5, "마케팅 비용");
+                ChangeFunds(-CompanyRules.MarketingCost, "마케팅 비용");
                 service.Brand = Math.Min(50, service.Brand + 10);
                 RecordCompanyEvent("서비스 마케팅 · " + CompanyRules.Industries[service.Industry].Service);
                 return true;
