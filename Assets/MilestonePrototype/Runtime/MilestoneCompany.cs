@@ -49,7 +49,7 @@ namespace ProjectW.MilestonePrototype
             if (settings == null) return;
             Company = new CompanyState { Seed = seed, RandomState = seed,
                 Market = new int[settings.Industries.Length], Experience = new int[settings.Industries.Length],
-                Technology = new int[settings.Industries.Length] };
+                Portfolio = new int[settings.Industries.Length], Technology = new int[settings.Industries.Length] };
             EnsureCompanyMarketState();
         }
 
@@ -63,6 +63,9 @@ namespace ProjectW.MilestonePrototype
             if (Company.Competition == null || Company.Competition.Length != count) Company.Competition = new int[count];
             if (Company.EconomyDirection == null || Company.EconomyDirection.Length != count) Company.EconomyDirection = new int[count];
             if (Company.EconomyPhaseUntil == null || Company.EconomyPhaseUntil.Length != count) Company.EconomyPhaseUntil = new int[count];
+            if (Company.Portfolio == null || Company.Portfolio.Length != count) Company.Portfolio = new int[count];
+            if (Company.Experience == null || Company.Experience.Length != count) Company.Experience = new int[count];
+            if (Company.Technology == null || Company.Technology.Length != count) Company.Technology = new int[count];
             for (int i = 0; i < count; i++)
             {
                 CompanyIndustry industry = CompanyRules.Industries[i];
@@ -193,36 +196,60 @@ namespace ProjectW.MilestonePrototype
         private void GenerateCompanyOpportunity()
         {
             if (Company.Pending != null || Day < Company.NextOpportunityDay || IsLost) return;
-            if (Company.OpportunitySequence > 0 && Company.Next(100) >= CompanyRules.OpportunityChancePercent)
+            long marketTotal = 0;
+            for (int i = 0; i < Company.Market.Length; i++) marketTotal += Company.Market[i];
+            int averageMarket = (int)Math.Min(int.MaxValue,
+                marketTotal / Math.Max(1, Company.Market.Length));
+            int marketChance = Math.Max(10, Math.Min(95,
+                CompanyRules.OpportunityChancePercent * averageMarket / 100));
+            if (Company.OpportunitySequence > 0 && Company.Next(100) >= marketChance)
             { Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval; return; }
-            int industry = Company.Next(CompanyRules.Industries.Length);
+
+            CompanyOpportunitySource source = CompanyOpportunitySource.ExternalOffer;
+            int externalTotal = 0, internalTotal = 0;
+            for (int i = 0; i < CompanyRules.Industries.Length; i++)
+            {
+                externalTotal += CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.ExternalOffer);
+                internalTotal += CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.InternalPlan);
+            }
+            if (Company.OpportunitySequence > 0 && Company.Next(Math.Max(1, externalTotal + internalTotal)) >= externalTotal)
+                source = CompanyOpportunitySource.InternalPlan;
+            int industry = ChooseOpportunityIndustry(source);
             CompanyIndustry definition = CompanyRules.Industries[industry];
             var kind = CompanyOpportunityKind.Contract;
             int roll = Company.Next(100);
             if (Company.OpportunitySequence == 0) kind = CompanyOpportunityKind.Contract;
-            else if (Company.Experience[industry] >= definition.ServiceExperienceRequired &&
-                Company.Technology[industry] >= definition.ServiceTechnologyRequired && roll < 35)
-                kind = CompanyOpportunityKind.Service;
-            else if (roll < 20) kind = CompanyOpportunityKind.Research;
+            else if (source == CompanyOpportunitySource.InternalPlan)
+            {
+                bool serviceReady = Company.Experience[industry] >= definition.ServiceExperienceRequired &&
+                    Company.Technology[industry] >= definition.ServiceTechnologyRequired;
+                kind = serviceReady && roll < 65 ? CompanyOpportunityKind.Service : CompanyOpportunityKind.Research;
+            }
             else if (roll > 90) kind = CompanyOpportunityKind.Grant;
             else if (roll > 82 && Company.FounderShare > 20) kind = CompanyOpportunityKind.Investment;
             else if (roll > 75) kind = CompanyOpportunityKind.Loan;
             int availableCapacity = ActiveEmployees + Company.Experience[industry] + Company.Technology[industry] * 2;
             int marketScale = Math.Max(1, Math.Min(3, (Company.Market[industry] + 49) / 100));
-            int accessibleScale = Math.Max(1, Math.Min(marketScale,
+            int maximumScale = Math.Max(1, Math.Min(marketScale,
                 availableCapacity / Math.Max(1, definition.ContractCapacity)));
+            int accessibleScale = ProjectScaleFromRoll(Company.Next(100), maximumScale);
+            int plannedDuration = ProjectDurationDays(accessibleScale, definition.WorkDays, Company.Next(100));
+            bool createsWork = kind == CompanyOpportunityKind.Contract || kind == CompanyOpportunityKind.Service ||
+                kind == CompanyOpportunityKind.Research || kind == CompanyOpportunityKind.Grant;
+            if (!createsWork) { accessibleScale = 1; plannedDuration = 0; }
+            int rewardMultiplier = accessibleScale == 3 ? 10 : accessibleScale == 2 ? 4 : 1;
             int reward = kind == CompanyOpportunityKind.Contract
-                ? Math.Max(1, definition.ContractReward * accessibleScale * Company.Market[industry] / 100) : 0;
-            if (kind == CompanyOpportunityKind.Grant) reward = definition.ContractReward;
+                ? Math.Max(1, definition.ContractReward * rewardMultiplier * Company.Market[industry] / 100) : 0;
+            if (kind == CompanyOpportunityKind.Grant) reward = definition.ContractReward * rewardMultiplier;
             if (kind == CompanyOpportunityKind.Investment) reward = Math.Max(10, CompanyValue / 3);
             if (kind == CompanyOpportunityKind.Loan) reward = CompanyRules.LoanAmount;
             Company.Pending = new CompanyOpportunity { Id = "company-" + (++Company.OpportunitySequence),
-                Kind = kind, Industry = industry, Expires = Day + 5, Reward = reward,
-                Scale = kind == CompanyOpportunityKind.Contract ? accessibleScale : 1,
-                RequiredCapacity = definition.ContractCapacity * accessibleScale,
+                Kind = kind, Source = source, Industry = industry, Expires = Day + 5, Reward = reward,
+                Scale = accessibleScale, PlannedDurationDays = plannedDuration,
+                RequiredCapacity = createsWork ? definition.ContractCapacity * accessibleScale : 0,
                 MarketDemand = Company.Market[industry],
                 Cost = kind == CompanyOpportunityKind.Service || kind == CompanyOpportunityKind.Research
-                    ? Math.Max(1, definition.DevelopmentCost - Company.Technology[industry]) : 0 };
+                    ? Math.Max(1, definition.DevelopmentCost * rewardMultiplier - Company.Technology[industry]) : 0 };
             if (kind == CompanyOpportunityKind.Contract && CompanyRules.Collaborations != null)
                 foreach (CompanyCollaboration collaboration in CompanyRules.Collaborations)
                     if (collaboration != null && collaboration.Approved && collaboration.Active && collaboration.Industry == industry &&
@@ -235,12 +262,54 @@ namespace ProjectW.MilestonePrototype
             Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval + Company.Next(4);
         }
 
+        public int CompanyOpportunityFieldWeight(int industry, CompanyOpportunitySource source)
+        {
+            if (!IsCompany || industry < 0 || industry >= CompanyRules.Industries.Length) return 0;
+            int market = Math.Max(10, Math.Min(300, Company.Market[industry]));
+            int portfolioBonus = Math.Min(300, Company.Portfolio[industry] * 35);
+            if (source == CompanyOpportunitySource.ExternalOffer)
+                return Math.Max(1, market * (100 + portfolioBonus) / 100);
+            int capability = 45 + Company.Experience[industry] * 12 + Company.Technology[industry] * 18;
+            return Math.Max(1, market * (capability + portfolioBonus / 2) / 100);
+        }
+
+        private int ChooseOpportunityIndustry(CompanyOpportunitySource source)
+        {
+            int total = 0;
+            for (int i = 0; i < CompanyRules.Industries.Length; i++)
+                total += CompanyOpportunityFieldWeight(i, source);
+            int roll = Company.Next(Math.Max(1, total));
+            for (int i = 0; i < CompanyRules.Industries.Length; i++)
+            {
+                roll -= CompanyOpportunityFieldWeight(i, source);
+                if (roll < 0) return i;
+            }
+            return CompanyRules.Industries.Length - 1;
+        }
+
+        public static int ProjectScaleFromRoll(int roll, int maximumScale)
+        {
+            int scale = roll < 74 ? 1 : roll < 95 ? 2 : 3;
+            return Math.Max(1, Math.Min(Math.Max(1, maximumScale), scale));
+        }
+
+        public static int ProjectDurationDays(int scale, int baseWorkDays, int roll)
+        {
+            int clampedRoll = Math.Max(0, Math.Min(99, roll));
+            int days = Math.Max(1, baseWorkDays);
+            if (scale >= 3) return Math.Max(91, days * 12) + Math.Max(90, days * 10) * clampedRoll / 100;
+            if (scale == 2) return Math.Max(42, days * 6) + Math.Max(28, days * 4) * clampedRoll / 100;
+            return Math.Max(14, days * 2) + Math.Max(7, days) * clampedRoll / 100;
+        }
+
         public void GrantFirstClientOpportunity()
         {
             if (!IsCompany || Company.Pending != null || IsLost) return;
             Company.Pending = new CompanyOpportunity { Id = "company-" + (++Company.OpportunitySequence),
-                Kind = CompanyOpportunityKind.Contract, Industry = 0, Expires = Day + 5,
+                Kind = CompanyOpportunityKind.Contract, Source = CompanyOpportunitySource.ExternalOffer,
+                Industry = 0, Expires = Day + 5,
                 Reward = CompanyRules.Industries[0].ContractReward, Scale = 1,
+                PlannedDurationDays = ProjectDurationDays(1, CompanyRules.Industries[0].WorkDays, 0),
                 RequiredCapacity = CompanyRules.Industries[0].ContractCapacity,
                 MarketDemand = Company.Market[0] };
             Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval;
@@ -296,10 +365,13 @@ namespace ProjectW.MilestonePrototype
         {
             CompanyIndustry industry = CompanyRules.Industries[opportunity.Industry];
             string id = opportunity.Id;
-            int duration = Math.Max(3, industry.WorkDays);
+            int duration = opportunity.PlannedDurationDays > 0
+                ? opportunity.PlannedDurationDays
+                : Math.Max(3, industry.WorkDays * Math.Max(1, opportunity.Scale));
             var group = new WorkGroup { Id = id, Name = name, CompanyOpportunityId = id,
                 CompanyKind = opportunity.Kind, CompanyIndustry = opportunity.Industry,
-                SoftDeadline = Day + duration * 3, HardDeadline = Day + duration * 5,
+                CompanyScale = Math.Max(1, opportunity.Scale), CompanyPlannedDurationDays = duration,
+                SoftDeadline = Day + duration, HardDeadline = Day + duration + Math.Max(7, duration / 2),
                 RewardCredits = opportunity.Reward, SoftPenaltyCredits = opportunity.Reward / 10,
                 HardPenaltyCredits = opportunity.Reward / 4, Required = false,
                 PredecessorIds = Array.Empty<string>(), State = WorkState.Available, Priority = Groups.Count };
@@ -323,7 +395,7 @@ namespace ProjectW.MilestonePrototype
                 Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i], GroupId = id,
                     Required = true, RequiredRole = (WorkRole)role,
                     RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
-                    RequiredWork = Math.Max(1, duration * Math.Max(1, opportunity.Scale) / stages.Length - Company.Technology[opportunity.Industry] / 3),
+                    RequiredWork = Math.Max(1, duration / stages.Length - Company.Technology[opportunity.Industry] / 3),
                     Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (i - 1),
                     Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
             }
@@ -353,10 +425,15 @@ namespace ProjectW.MilestonePrototype
                 return;
             }
             int industry = group.CompanyIndustry;
-            if (group.CompanyKind == CompanyOpportunityKind.Contract) Company.Experience[industry]++;
+            int portfolioGain = Math.Max(1, group.CompanyScale);
+            if (group.CompanyKind == CompanyOpportunityKind.Contract)
+            {
+                Company.Experience[industry] += portfolioGain;
+                Company.Portfolio[industry] += portfolioGain;
+            }
             if (group.CompanyKind == CompanyOpportunityKind.Research)
             {
-                if (Company.Next(100) < 80) { Company.Technology[industry]++; RecordCompanyEvent(group.Name + " 성공"); }
+                if (Company.Next(100) < 80) { Company.Technology[industry]++; Company.Portfolio[industry] += portfolioGain; RecordCompanyEvent(group.Name + " 성공"); }
                 else RecordCompanyEvent(group.Name + " 실패");
             }
             if (group.CompanyKind == CompanyOpportunityKind.Service)
@@ -366,6 +443,7 @@ namespace ProjectW.MilestonePrototype
                     if (task.GroupId == group.Id) quality -= (int)(task.ForcedCompletionPenalty * 20);
                 Company.Services.Add(new CompanyService { Id = group.Id, Industry = industry,
                     LaunchDay = Day, Customers = 10, Quality = Math.Max(20, quality), Stage = CompanyServiceStage.Growth });
+                Company.Portfolio[industry] += portfolioGain;
             }
             RecordCompanyEvent(group.Name + " 완료");
         }

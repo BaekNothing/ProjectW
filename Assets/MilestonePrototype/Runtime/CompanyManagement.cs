@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace ProjectW.MilestonePrototype
 {
     public enum CompanyOpportunityKind { Contract, Service, Research, Grant, Loan, Investment, Training, Maintenance }
+    public enum CompanyOpportunitySource { ExternalOffer, InternalPlan }
     public enum CompanyServiceStage { Growth, Mature, Decline, Closed }
 
     [Serializable]
@@ -90,11 +91,13 @@ namespace ProjectW.MilestonePrototype
         public string SponsoredName;
         public string SponsorAttribution;
         public CompanyOpportunityKind Kind;
+        public CompanyOpportunitySource Source;
         public int Industry;
         public int Expires;
         public int Cost;
         public int Reward;
         public int Scale = 1;
+        public int PlannedDurationDays;
         public int RequiredCapacity;
         public int MarketDemand;
     }
@@ -157,6 +160,7 @@ namespace ProjectW.MilestonePrototype
         public int[] EconomyDirection;
         public int[] EconomyPhaseUntil;
         public int[] Experience;
+        public int[] Portfolio;
         public int[] Technology;
         public CompanyOpportunity Pending;
         public List<CompanyService> Services = new List<CompanyService>();

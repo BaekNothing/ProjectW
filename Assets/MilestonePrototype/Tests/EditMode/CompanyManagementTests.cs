@@ -196,5 +196,47 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(research.Tasks[0].Name, Is.EqualTo("기술 가설"));
             Assert.That(research.Tasks[3].Name, Is.EqualTo("기술 자산 등록"));
         }
+
+        [Test]
+        public void ProjectScaleAndDurationFavorSmallShortWork()
+        {
+            int small = 0, medium = 0, large = 0;
+            for (int roll = 0; roll < 100; roll++)
+            {
+                int scale = MilestoneSimulation.ProjectScaleFromRoll(roll, 3);
+                if (scale == 1) small++;
+                else if (scale == 2) medium++;
+                else large++;
+            }
+            Assert.That(small, Is.EqualTo(74));
+            Assert.That(medium, Is.EqualTo(21));
+            Assert.That(large, Is.EqualTo(5));
+            Assert.That(MilestoneSimulation.ProjectDurationDays(1, 6, 0), Is.InRange(14, 28));
+            Assert.That(MilestoneSimulation.ProjectDurationDays(2, 6, 0), Is.InRange(42, 90));
+            Assert.That(MilestoneSimulation.ProjectDurationDays(3, 6, 0), Is.GreaterThanOrEqualTo(91));
+            Assert.That(MilestoneSimulation.ProjectScaleFromRoll(99, 1), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void PortfolioConvergesFutureOpportunityWeightOnCompletedField()
+        {
+            var game = new MilestoneSimulation(73);
+            int originalExternal = game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer);
+            int originalInternal = game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.InternalPlan);
+            int otherExternal = game.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer);
+            game.Company.Portfolio[0] = 5;
+            int focusedExternal = game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer);
+            int focusedInternal = game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.InternalPlan);
+            Assert.That(focusedExternal, Is.GreaterThan(originalExternal * 2));
+            Assert.That(focusedInternal, Is.GreaterThan(originalInternal));
+            Assert.That(game.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer),
+                Is.EqualTo(otherExternal));
+            string json = JsonUtility.ToJson(game.CreateSnapshot());
+            var restored = new MilestoneSimulation(1);
+            Assert.That(restored.Restore(JsonUtility.FromJson<CampaignSnapshot>(json)), Is.True);
+            Assert.That(restored.Company.Portfolio[0], Is.EqualTo(5));
+            Assert.That(restored.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer),
+                Is.EqualTo(focusedExternal));
+        }
     }
 }

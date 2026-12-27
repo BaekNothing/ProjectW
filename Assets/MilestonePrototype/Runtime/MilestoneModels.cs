@@ -188,6 +188,8 @@ namespace ProjectW.MilestonePrototype
         public string CompanyOpportunityId;
         public CompanyOpportunityKind CompanyKind;
         public int CompanyIndustry = -1;
+        public int CompanyScale = 1;
+        public int CompanyPlannedDurationDays;
         public string TrainingEmployeeId;
         public string MaintenanceServiceId;
         public string Id;

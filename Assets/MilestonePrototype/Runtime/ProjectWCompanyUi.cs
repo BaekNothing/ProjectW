@@ -497,7 +497,11 @@ namespace ProjectW.MilestonePrototype
             var overlay = Box("modal-overlay");
             overlay.name = popupName;
             var dialog = Section("사업 기회", game.CompanyOpportunityName(opportunity));
-            dialog.Add(Text($"{game.CompanyRules.Industries[opportunity.Industry].Name} · 시장 수요 {opportunity.MarketDemand} · 규모 {opportunity.Scale}단계 · 요구 생산력 {opportunity.RequiredCapacity} · 비용 {MilestoneSimulation.Woon(opportunity.Cost)} · 보상/조달 {MilestoneSimulation.Woon(opportunity.Reward)}", "body"));
+            string source = opportunity.Source == CompanyOpportunitySource.InternalPlan ? "내부 기획" : "외부 제안";
+            string projectTerms = opportunity.PlannedDurationDays > 0
+                ? $" · 규모 {opportunity.Scale}단계 · 예상 {opportunity.PlannedDurationDays}일 · 요구 생산력 {opportunity.RequiredCapacity}"
+                : string.Empty;
+            dialog.Add(Text($"{source} · {game.CompanyRules.Industries[opportunity.Industry].Name} · 시장 수요 {opportunity.MarketDemand}{projectTerms} · 비용 {MilestoneSimulation.Woon(opportunity.Cost)} · 보상/조달 {MilestoneSimulation.Woon(opportunity.Reward)}", "body"));
             if (!string.IsNullOrEmpty(opportunity.SponsorAttribution)) dialog.Add(Text("협업 콘텐츠 · " + opportunity.SponsorAttribution, "caption"));
             if (opportunity.Kind == CompanyOpportunityKind.Investment) dialog.Add(Text("투자 수락 시 창업자 지분 20% 상대 희석", "body"));
             CompanyAction(dialog, "수락", () => { if (game.DecideCompanyOpportunity(true)) { ClosePopup(overlay); SaveAndRefresh(activePage); } },
@@ -527,7 +531,9 @@ namespace ProjectW.MilestonePrototype
                 market.Add(Text($"수요 {company.Market[i]} · 장기시장 {company.MarketSize[i]} · 다음 주 기준 {nextMarketSize} (+{nextMarketSize - company.MarketSize[i]})", "summary-title"));
                 market.Add(Text("경기 충격과 경쟁 변화는 전망에서 제외", "caption"));
                 market.Add(DashboardBar("산업 경험", Math.Min(100, company.Experience[i] * 10), company.Experience[i].ToString(), "success"));
+                market.Add(DashboardBar("완료 포트폴리오", Math.Min(100, company.Portfolio[i] * 10), company.Portfolio[i].ToString(), "success"));
                 market.Add(DashboardBar(industry.Technology, Math.Min(100, company.Technology[i] * 10), company.Technology[i].ToString(), "accent"));
+                market.Add(Text($"기회 상대지수  외부 {game.CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.ExternalOffer)} · 내부 기획 {game.CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.InternalPlan)}", "caption"));
                 market.Add(Text($"외주  {industry.Contract}", "body"));
                 market.Add(Text($"서비스  {industry.Service} · {industry.BusinessModel}", "body"));
                 market.Add(Text($"연구  {industry.Technology}", "body"));
