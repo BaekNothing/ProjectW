@@ -152,6 +152,8 @@ namespace ProjectW.MilestonePrototype
         public string EndReason;
         public int ExitProceeds;
         public string UsedCard;
+        public int FirstClientFateUses;
+        public int ResearchFateUses;
         public float PlaySeconds;
         public int[] Market;
         public int[] MarketSize;

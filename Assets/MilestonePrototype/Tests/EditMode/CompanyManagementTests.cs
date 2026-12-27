@@ -238,5 +238,40 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(restored.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer),
                 Is.EqualTo(focusedExternal));
         }
+
+        [Test]
+        public void FatesAreRuntimeTriggersWithPerRunLimitsAndSavedUsage()
+        {
+            var game = new MilestoneSimulation(314);
+            Assert.That(game.CanTriggerFate("연구실의 인연"), Is.True);
+            Assert.That(game.TriggerFate("연구실의 인연"), Is.True);
+            Assert.That(game.Company.Technology[0], Is.EqualTo(1));
+            Assert.That(game.Company.ResearchFateUses, Is.EqualTo(1));
+            Assert.That(game.TriggerFate("연구실의 인연"), Is.False);
+
+            game.Company.Pending = null;
+            Assert.That(game.TriggerFate("첫 거래처"), Is.True);
+            Assert.That(game.Company.Pending, Is.Not.Null);
+            Assert.That(game.Company.FirstClientFateUses, Is.EqualTo(1));
+            Assert.That(game.TriggerFate("첫 거래처"), Is.False);
+
+            string json = JsonUtility.ToJson(game.CreateSnapshot());
+            var restored = new MilestoneSimulation(1);
+            Assert.That(restored.Restore(JsonUtility.FromJson<CampaignSnapshot>(json)), Is.True);
+            Assert.That(restored.Company.ResearchFateUses, Is.EqualTo(1));
+            Assert.That(restored.Company.FirstClientFateUses, Is.EqualTo(1));
+            Assert.That(restored.CanTriggerFate("연구실의 인연"), Is.False);
+            Assert.That(restored.CanTriggerFate("첫 거래처"), Is.False);
+        }
+
+        [Test]
+        public void FailedFateTriggerDoesNotConsumeItsRunLimit()
+        {
+            var game = new MilestoneSimulation(271);
+            game.GrantFirstClientOpportunity();
+            Assert.That(game.CanTriggerFate("첫 거래처"), Is.False);
+            Assert.That(game.TriggerFate("첫 거래처"), Is.False);
+            Assert.That(game.Company.FirstClientFateUses, Is.Zero);
+        }
     }
 }

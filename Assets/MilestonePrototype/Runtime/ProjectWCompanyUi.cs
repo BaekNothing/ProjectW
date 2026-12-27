@@ -566,8 +566,9 @@ namespace ProjectW.MilestonePrototype
             if (company.EndReason != "중단")
             {
                 companyProfile.Currency++;
-                companyProfile.FirstClientCards++;
-                foreach (int technology in company.Technology) if (technology > 0) { companyProfile.ResearchCards++; break; }
+                companyProfile.FirstClientCards = Math.Max(1, companyProfile.FirstClientCards);
+                foreach (int technology in company.Technology)
+                    if (technology > 0) { companyProfile.ResearchCards = Math.Max(1, companyProfile.ResearchCards); break; }
             }
             ProjectWSaveStore.SaveCompanyMeta(companyProfile);
             return record;
@@ -583,21 +584,15 @@ namespace ProjectW.MilestonePrototype
             var dialog = Section("기업 운영 종료 · " + record.EndReason, $"{record.Days}일 · 기업가치 {MilestoneSimulation.Woon(record.Value)} · 창업자 수령액 {MilestoneSimulation.Woon(record.ExitProceeds)}");
             CompanyAction(dialog, record.Displayed ? "전시 해제" : "명예의 전당에 전시", () =>
             { record.Displayed = !record.Displayed; ProjectWSaveStore.SaveCompanyMeta(companyProfile); ClosePopup(overlay); ShowCompanyEnd(); });
-            CompanyAction(dialog, "새 기업 창업", () => StartNextCompany(null));
-            CompanyAction(dialog, "첫 거래처 운명으로 창업", () => StartNextCompany("첫 거래처"), companyProfile.FirstClientCards > 0 && companyProfile.Currency > 0);
-            CompanyAction(dialog, "연구실의 운명으로 창업", () => StartNextCompany("연구실의 인연"), companyProfile.ResearchCards > 0 && companyProfile.Currency > 0);
+            CompanyAction(dialog, "새 기업 창업", StartNextCompany);
             ShowModal(overlay, dialog);
         }
 
-        private void StartNextCompany(string card)
+        private void StartNextCompany()
         {
             if (companyProfile.PendingRunId > 0) return;
-            if (card == "첫 거래처" && (companyProfile.FirstClientCards <= 0 || companyProfile.Currency <= 0)) return;
-            if (card == "연구실의 인연" && (companyProfile.ResearchCards <= 0 || companyProfile.Currency <= 0)) return;
             companyProfile.PendingRunId = companyProfile.NextRunId++;
-            companyProfile.PendingCard = card;
-            if (card == "첫 거래처") { companyProfile.FirstClientCards--; companyProfile.Currency--; }
-            if (card == "연구실의 인연") { companyProfile.ResearchCards--; companyProfile.Currency--; }
+            companyProfile.PendingCard = null;
             if (!ProjectWSaveStore.SaveCompanyMeta(companyProfile)) { companyProfile = ProjectWSaveStore.LoadCompanyMeta(); return; }
             RestorePendingCompanyStart();
             simulationPaused = false;
@@ -614,13 +609,9 @@ namespace ProjectW.MilestonePrototype
         private void RestorePendingCompanyStart()
         {
             int runId = companyProfile.PendingRunId;
-            string card = companyProfile.PendingCard;
             game = new MilestoneSimulation(runId * 731);
             game.Company.RunId = runId;
             game.Company.Name = "W Studio " + game.Company.RunId;
-            game.Company.UsedCard = card;
-            if (card == "첫 거래처") game.GrantFirstClientOpportunity();
-            if (card == "연구실의 인연") game.Company.Technology[0] = 1;
             if (ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot())) ClearPendingCompanyStart();
         }
 
@@ -634,7 +625,7 @@ namespace ProjectW.MilestonePrototype
         private void ShowCompanyHall()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("명예의 전당", $"회차 {companyProfile.Records.Count} · 누적 {companyProfile.LifetimePlaySeconds / 60:0}분 · 메타 재화 {companyProfile.Currency} · 첫 거래처 {companyProfile.FirstClientCards} · 연구실 {companyProfile.ResearchCards}");
+            var dialog = Section("명예의 전당", $"회차 {companyProfile.Records.Count} · 누적 {companyProfile.LifetimePlaySeconds / 60:0}분 · 메타 재화 {companyProfile.Currency} · 첫 거래처 {(companyProfile.FirstClientCards > 0 ? "해금" : "미해금")} · 연구실 {(companyProfile.ResearchCards > 0 ? "해금" : "미해금")}");
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             foreach (CompanyRunRecord record in companyProfile.Records)
             {
@@ -670,35 +661,40 @@ namespace ProjectW.MilestonePrototype
         private void ShowFateCollection()
         {
             var overlay = Box("modal-overlay");
-            string current = string.IsNullOrEmpty(game.Company.UsedCard) ? "없음" :
-                game.Company.UsedCard == "첫 거래처" ? "첫 거래처 운명" :
-                game.Company.UsedCard == "연구실의 인연" ? "연구실의 운명" : game.Company.UsedCard;
-            var dialog = Section("운명", $"이번 창업에 적용된 운명: {current} · 운명 재화 {companyProfile.Currency}");
+            string current = string.IsNullOrEmpty(game.Company.UsedCard) ? "없음" : game.Company.UsedCard;
+            var dialog = Section("운명", $"이번 회차 발동: {current} · 각 운명 회차당 {MilestoneSimulation.FateUsesPerRun}회");
             var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.Add(Text("운명은 회차를 마치며 발견하고, 다음 기업을 창업할 때 한 번 소비하는 시작 조건입니다.", "body"));
+            scroll.Add(Text("발견한 운명은 영구 해금됩니다. 기업 운영 중 원하는 시점에 직접 발동하며 새 회차에서 사용 횟수가 충전됩니다.", "body"));
 
             var firstClient = Box("summary-row");
             firstClient.Add(Text("첫 거래처", "summary-title"));
-            firstClient.Add(Badge(companyProfile.FirstClientCards > 0 ? $"{companyProfile.FirstClientCards}장" : "미보유", companyProfile.FirstClientCards > 0 ? "success" : "neutral"));
-            firstClient.Add(Text("새 기업이 첫 외주 계약 기회를 보유한 상태로 시작합니다.", "muted"));
+            bool firstClientUnlocked = companyProfile.FirstClientCards > 0;
+            firstClient.Add(Badge(firstClientUnlocked ? $"{game.Company.FirstClientFateUses}/{MilestoneSimulation.FateUsesPerRun}회 사용" : "미해금", firstClientUnlocked ? "success" : "neutral"));
+            firstClient.Add(Text("현재 기회 슬롯이 비어 있을 때 외부 계약 제안을 즉시 발생시킵니다.", "muted"));
+            CompanyAction(firstClient, "발동", () => TriggerFate("첫 거래처", overlay),
+                firstClientUnlocked && game.CanTriggerFate("첫 거래처"));
             scroll.Add(firstClient);
 
             var laboratory = Box("summary-row");
             laboratory.Add(Text("연구실의 운명", "summary-title"));
-            laboratory.Add(Badge(companyProfile.ResearchCards > 0 ? $"{companyProfile.ResearchCards}장" : "미보유", companyProfile.ResearchCards > 0 ? "success" : "neutral"));
-            laboratory.Add(Text("새 기업이 커머스 기술 1단계를 보유한 상태로 시작합니다.", "muted"));
+            bool researchUnlocked = companyProfile.ResearchCards > 0;
+            laboratory.Add(Badge(researchUnlocked ? $"{game.Company.ResearchFateUses}/{MilestoneSimulation.FateUsesPerRun}회 사용" : "미해금", researchUnlocked ? "success" : "neutral"));
+            laboratory.Add(Text("현재 회차의 커머스 기술을 즉시 1단계 높입니다.", "muted"));
+            CompanyAction(laboratory, "발동", () => TriggerFate("연구실의 인연", overlay),
+                researchUnlocked && game.CanTriggerFate("연구실의 인연"));
             scroll.Add(laboratory);
-
-            if (game.Company.Ended)
-            {
-                CompanyAction(scroll, "첫 거래처 운명으로 창업", () => StartNextCompany("첫 거래처"), companyProfile.FirstClientCards > 0 && companyProfile.Currency > 0);
-                CompanyAction(scroll, "연구실의 운명으로 창업", () => StartNextCompany("연구실의 인연"), companyProfile.ResearchCards > 0 && companyProfile.Currency > 0);
-            }
-            else scroll.Add(Text("현재 회차가 끝나면 보유한 운명을 다음 창업에 사용할 수 있습니다.", "caption"));
 
             dialog.Add(scroll);
             CompanyAction(dialog, "닫기", () => ClosePopup(overlay));
             ShowModal(overlay, dialog);
+        }
+
+        private void TriggerFate(string fate, VisualElement overlay)
+        {
+            if (!game.TriggerFate(fate)) return;
+            ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot());
+            ClosePopup(overlay);
+            SaveAndRefresh(activePage);
         }
 
         private void TrackCompanyPlayTime(float now)

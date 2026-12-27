@@ -4,6 +4,8 @@ namespace ProjectW.MilestonePrototype
 {
     public sealed partial class MilestoneSimulation
     {
+        public const int FateUsesPerRun = 1;
+
         public CompanySettings CompanyRules { get; private set; }
         public CompanyState Company { get; private set; }
         public bool IsCompany => Company != null;
@@ -313,6 +315,46 @@ namespace ProjectW.MilestonePrototype
                 RequiredCapacity = CompanyRules.Industries[0].ContractCapacity,
                 MarketDemand = Company.Market[0] };
             Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval;
+        }
+
+        public bool CanTriggerFate(string fate)
+        {
+            if (!IsCompany || IsLost || Company.Ended) return false;
+            if (fate == "첫 거래처")
+                return Company.FirstClientFateUses < FateUsesPerRun && Company.Pending == null;
+            if (fate == "연구실의 인연")
+                return Company.ResearchFateUses < FateUsesPerRun && Company.Technology.Length > 0;
+            return false;
+        }
+
+        public bool TriggerFate(string fate)
+        {
+            if (!CanTriggerFate(fate)) return false;
+            if (fate == "첫 거래처")
+            {
+                GrantFirstClientOpportunity();
+                if (Company.Pending == null) return false;
+                Company.FirstClientFateUses++;
+                AppendUsedFate("첫 거래처");
+                RecordCompanyEvent("운명 발동 · 첫 거래처");
+                return true;
+            }
+            if (fate == "연구실의 인연")
+            {
+                Company.Technology[0]++;
+                Company.ResearchFateUses++;
+                AppendUsedFate("연구실의 인연");
+                RecordCompanyEvent("운명 발동 · 연구실의 인연");
+                return true;
+            }
+            return false;
+        }
+
+        private void AppendUsedFate(string fate)
+        {
+            Company.UsedCard = string.IsNullOrEmpty(Company.UsedCard)
+                ? fate
+                : Company.UsedCard + ", " + fate;
         }
 
         public string CompanyOpportunityName(CompanyOpportunity opportunity)
