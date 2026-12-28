@@ -4,6 +4,22 @@ namespace ProjectW.MilestonePrototype.Tests
 {
     public sealed class NotificationCenterTests
     {
+        [TestCase("DAY 03  민수: 조사 대성공 +2일 (피로 +3 / 불만 +0)", true)]
+        [TestCase("DAY 03  민수: 조사 실패 +0일 (피로 +3 / 불만 +1)", true)]
+        [TestCase("DAY 03  민수 → 조사", true)]
+        [TestCase("DAY 03  조직 자동 배정: 민수 → 조사", true)]
+        [TestCase("DAY 03  병렬 지원 배치: 민수 → 조사", true)]
+        [TestCase("DAY 03  완료: 조사", true)]
+        [TestCase("DAY 03  사고: 민수가 2일 부상", false)]
+        [TestCase("DAY 03  시작 예약 불발: 조사", false)]
+        [TestCase("DAY 03  우선순위 선점: 민수의 조사 중단 → 긴급 작업", false)]
+        [TestCase("DAY 03  하드 마감 실패: 조사", false)]
+        [TestCase("DAY 03  채용 완료: 민수", false)]
+        public void RoutineScheduleLogsAreExcludedFromActivityNotifications(string log, bool expected)
+        {
+            Assert.That(NotificationCenter.IsRoutineScheduleLog(log), Is.EqualTo(expected));
+        }
+
         [Test]
         public void NewestNotificationComesFirstAndOldestIsDiscardedAtCapacity()
         {

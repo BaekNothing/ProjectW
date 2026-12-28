@@ -505,8 +505,8 @@ namespace ProjectW.MilestonePrototype
             for (int index = firstNewLog; index < game.SystemLog.Count; index++)
             {
                 string log = game.SystemLog[index];
-                notifications.Add("활동", "운영 업데이트", log, game.Day, now,
-                    !IsRoutineTaskCompletionLog(log));
+                if (NotificationCenter.IsRoutineScheduleLog(log)) continue;
+                notifications.Add("활동", "운영 업데이트", log, game.Day, now);
             }
             lastKnownSystemLog = game.SystemLog.Count == 0
                 ? null
@@ -514,14 +514,6 @@ namespace ProjectW.MilestonePrototype
 
             RefreshNotificationUi(now);
             QueueEntrance(notificationToastHost, "motion-toast-enter");
-        }
-
-        private static bool IsRoutineTaskCompletionLog(string log)
-        {
-            if (string.IsNullOrEmpty(log)) return false;
-            int messageStart = log.IndexOf("  ", StringComparison.Ordinal);
-            return messageStart >= 0 && log.IndexOf("완료:", messageStart + 2,
-                StringComparison.Ordinal) == messageStart + 2;
         }
 
         private void RefreshNotificationUi(float now)

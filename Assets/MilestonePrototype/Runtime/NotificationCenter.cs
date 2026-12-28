@@ -29,6 +29,27 @@ namespace ProjectW.MilestonePrototype
 
         public int Count => count;
 
+        public static bool IsRoutineScheduleLog(string log)
+        {
+            if (string.IsNullOrEmpty(log)) return false;
+            int separator = log.IndexOf("  ", StringComparison.Ordinal);
+            if (separator < 0) return false;
+            int start = separator + 2;
+
+            // Daily output includes both fatigue and dissatisfaction, regardless of outcome.
+            if (log.IndexOf("(피로 +", start, StringComparison.Ordinal) >= 0 &&
+                log.IndexOf(" / 불만 +", start, StringComparison.Ordinal) >= 0) return true;
+
+            if (log.IndexOf("완료:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("여유 작업:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("마감 우선 처리:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf(" 시작 예약:", start, StringComparison.Ordinal) >= 0) return true;
+
+            // Assignment records use an arrow. Keep preemption alerts because they report interruption.
+            return log.IndexOf(" → ", start, StringComparison.Ordinal) >= 0 &&
+                log.IndexOf("우선순위 선점:", start, StringComparison.Ordinal) != start;
+        }
+
         public NotificationEntry Get(int index)
         {
             if (index < 0 || index >= count) throw new ArgumentOutOfRangeException(nameof(index));
