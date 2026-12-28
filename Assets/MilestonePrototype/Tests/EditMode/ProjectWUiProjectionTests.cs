@@ -213,6 +213,37 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(ProjectWUiProjection.SecondsPerDay(speed), Is.EqualTo(expectedSeconds));
         }
 
+        [TestCase(1, 1)]
+        [TestCase(2, 2)]
+        [TestCase(4, 4)]
+        [TestCase(8, 8)]
+        [TestCase(0, 1)]
+        [TestCase(3, 1)]
+        public void SavedSimulationSpeedRestoresSupportedValues(int savedSpeed, int expected)
+        {
+            Assert.That(ProjectWUiProjection.NormalizeSimulationSpeed(savedSpeed), Is.EqualTo(expected));
+        }
+
+        [TestCase(14f, 1, 8, 1.75f)]
+        [TestCase(1.75f, 8, 1, 14f)]
+        [TestCase(3f, 2, 2, 3f)]
+        [TestCase(30f, 1, 8, 1.875f)]
+        public void ChangingSpeedPreservesOnlyCurrentDayProgress(float elapsed, int previousSpeed,
+            int nextSpeed, float expected)
+        {
+            Assert.That(ProjectWUiProjection.RescaleDayElapsed(elapsed, previousSpeed, nextSpeed),
+                Is.EqualTo(expected).Within(.0001f));
+        }
+
+        [TestCase(.1f, .1f)]
+        [TestCase(2f, 2f)]
+        [TestCase(30f, 0f)]
+        [TestCase(-1f, 0f)]
+        public void DayClockDiscardsInactiveFrameGaps(float elapsed, float expected)
+        {
+            Assert.That(ProjectWUiProjection.ActiveFrameElapsed(elapsed), Is.EqualTo(expected));
+        }
+
         [TestCase(1, false, 2, false)]
         [TestCase(2, false, 4, false)]
         [TestCase(4, false, 8, false)]

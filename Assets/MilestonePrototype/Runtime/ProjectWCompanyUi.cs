@@ -75,10 +75,7 @@ namespace ProjectW.MilestonePrototype
                 Button choice = ActionButton((selected ? "✓ " : "") + (speed == 0 ? "일시정지" : speed + "×"), "secondary");
                 choice.clicked += () =>
                 {
-                    simulationPaused = selectedSpeed == 0;
-                    if (selectedSpeed != 0) simulationSpeed = selectedSpeed;
-                    lastAutomationUpdateAt = Time.unscaledTime;
-                    lastCountdownSecond = -1;
+                    ChangeSimulationSpeed(selectedSpeed == 0 ? simulationSpeed : selectedSpeed, selectedSpeed == 0);
                     companySpeedMenu.style.display = DisplayStyle.None;
                     RefreshChrome();
                 };
@@ -690,10 +687,6 @@ namespace ProjectW.MilestonePrototype
             companyProfile.PendingCard = null;
             if (!ProjectWSaveStore.SaveCompanyMeta(companyProfile)) { companyProfile = ProjectWSaveStore.LoadCompanyMeta(); return; }
             RestorePendingCompanyStart();
-            simulationPaused = false;
-            simulationSpeed = 1;
-            simulatedDayElapsed = 0;
-            lastAutomationUpdateAt = Time.unscaledTime;
             modalHost.Clear();
             notifications.Clear();
             ResetNotificationTracking();
@@ -703,6 +696,8 @@ namespace ProjectW.MilestonePrototype
 
         private void RestorePendingCompanyStart()
         {
+            simulatedDayElapsed = 0f;
+            ChangeSimulationSpeed(1, false);
             int runId = companyProfile.PendingRunId;
             game = new MilestoneSimulation(runId * 731);
             game.Company.RunId = runId;
@@ -804,6 +799,7 @@ namespace ProjectW.MilestonePrototype
         {
             companyAppPaused = paused;
             companyPlayClock = Time.unscaledTime;
+            lastAutomationUpdateAt = companyPlayClock;
             if (paused && game != null && game.IsCompany) ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot());
         }
     }

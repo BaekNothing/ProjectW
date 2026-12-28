@@ -23,6 +23,8 @@ namespace ProjectW.MilestonePrototype
         private const int VisibleBannerLimit = 3;
         private const float NotificationBannerSeconds = 6f;
         private const string AutomationKey = "projectw.simulation.automation.v1";
+        private const string SimulationSpeedKey = "projectw.simulation.speed.v1";
+        private const string SimulationPausedKey = "projectw.simulation.paused.v1";
 
         private UIDocument document;
         private PanelSettings panelSettings;
@@ -107,7 +109,8 @@ namespace ProjectW.MilestonePrototype
             reduceMotion = PlayerPrefs.GetInt(ReduceMotionKey, 0) == 1;
             automationEnabled = game.IsCompany || PlayerPrefs.GetInt(AutomationKey, 1) == 1;
             game.SetAutomaticOperations(automationEnabled);
-            simulationSpeed = 1;
+            simulationSpeed = ProjectWUiProjection.NormalizeSimulationSpeed(PlayerPrefs.GetInt(SimulationSpeedKey, 1));
+            simulationPaused = PlayerPrefs.GetInt(SimulationPausedKey, 0) == 1;
             lastAutomationUpdateAt = Time.unscaledTime;
             StartCoroutine(InitializeUi(dataPath));
         }
@@ -313,12 +316,28 @@ namespace ProjectW.MilestonePrototype
                 return;
             }
 
-            simulationSpeed = ProjectWUiProjection.NextAutomaticSpeed(
-                simulationSpeed, simulationPaused, out simulationPaused);
-            lastAutomationUpdateAt = Time.unscaledTime;
-            lastCountdownSecond = -1;
+            int nextSpeed = ProjectWUiProjection.NextAutomaticSpeed(
+                simulationSpeed, simulationPaused, out bool nextPaused);
+            ChangeSimulationSpeed(nextSpeed, nextPaused);
             RefreshSimulationControls();
             RefreshChrome();
+        }
+
+        private void ChangeSimulationSpeed(int speed, bool paused)
+        {
+            simulatedDayElapsed = ProjectWUiProjection.RescaleDayElapsed(simulatedDayElapsed, simulationSpeed, speed);
+            simulationSpeed = speed;
+            simulationPaused = paused;
+            SaveSimulationSpeed();
+            lastCountdownSecond = -1;
+            lastAutomationUpdateAt = Time.unscaledTime;
+        }
+
+        private void SaveSimulationSpeed()
+        {
+            PlayerPrefs.SetInt(SimulationSpeedKey, simulationSpeed);
+            PlayerPrefs.SetInt(SimulationPausedKey, simulationPaused ? 1 : 0);
+            PlayerPrefs.Save();
         }
 
         private void ToggleAutomation()
@@ -330,7 +349,7 @@ namespace ProjectW.MilestonePrototype
             lastCountdownSecond = -1;
             lastAutomationUpdateAt = Time.unscaledTime;
             PlayerPrefs.SetInt(AutomationKey, automationEnabled ? 1 : 0);
-            PlayerPrefs.Save();
+            SaveSimulationSpeed();
             game.SetAutomaticOperations(automationEnabled);
             if (automationEnabled) game.ResolveAutomaticDecisions();
             RefreshSimulationControls();
@@ -563,6 +582,7 @@ namespace ProjectW.MilestonePrototype
             titleScreen.style.display = DisplayStyle.None;
             desktopScreen.style.display = DisplayStyle.Flex;
             Navigate(activePage);
+            lastAutomationUpdateAt = Time.unscaledTime;
         }
 
         private void Navigate(string page)
@@ -3040,6 +3060,7 @@ namespace ProjectW.MilestonePrototype
             CaptureNotifications();
             ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot());
             Navigate(page);
+            lastAutomationUpdateAt = Time.unscaledTime;
         }
 
         private void Update()
@@ -3062,9 +3083,9 @@ namespace ProjectW.MilestonePrototype
 
         private void UpdateAutomaticSimulation(float now)
         {
-            float elapsed = Math.Max(0f, now - lastAutomationUpdateAt);
+            float elapsed = ProjectWUiProjection.ActiveFrameElapsed(now - lastAutomationUpdateAt);
             lastAutomationUpdateAt = now;
-            if (game == null || desktopScreen == null ||
+            if (game == null || desktopScreen == null || companyAppPaused ||
                 desktopScreen.style.display != DisplayStyle.Flex)
                 return;
 
@@ -3100,7 +3121,8 @@ namespace ProjectW.MilestonePrototype
             }
             if (simulatedDayElapsed < duration) return;
 
-            simulatedDayElapsed = Math.Max(0f, simulatedDayElapsed - duration);
+            simulatedDayElapsed = 0f;
+            lastCountdownSecond = -1;
             game.AdvanceDay();
             SaveAndRefresh(activePage);
         }

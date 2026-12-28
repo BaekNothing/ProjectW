@@ -66,6 +66,15 @@ namespace ProjectW.MilestonePrototype
         public static float SecondsPerDay(int speed) =>
             BaseSecondsPerDay / Math.Max(1, speed);
 
+        public static int NormalizeSimulationSpeed(int speed) =>
+            speed == 1 || speed == 2 || speed == 4 || speed == 8 ? speed : 1;
+
+        public static float RescaleDayElapsed(float elapsedSeconds, int previousSpeed, int nextSpeed) =>
+            DayProgress01(elapsedSeconds, previousSpeed) * SecondsPerDay(nextSpeed);
+
+        public static float ActiveFrameElapsed(float elapsedSeconds) =>
+            elapsedSeconds > 2f ? 0f : Math.Max(0f, elapsedSeconds);
+
         public static int NextAutomaticSpeed(int speed, bool paused, out bool nextPaused)
         {
             nextPaused = false;
