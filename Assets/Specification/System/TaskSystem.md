@@ -206,6 +206,10 @@ Completion immediately refreshes dependent states. A newly unlocked Task can be 
 - Real-time operation advances one day every 15 unscaled seconds at `1×`. With AUTO selected, the
   next-day button cycles `1× → 2× → 4× → 8× → pause → 1×`; the resulting running day durations
   are 15, 7.5, 3.75, and 1.875 seconds. Enabling AUTO always starts at `1×` and zero day progress.
+- Save the selected speed and user pause state when changed and restore them on application re-entry.
+  Speed changes preserve the fraction of the current day already elapsed. Each automatic day
+  advancement starts a fresh day clock; background time, frame gaps over two seconds, and time
+  spent advancing, saving, or rebuilding the day are excluded from accumulated day progress.
 - While AUTO is selected, the next-day button contains a continuously updated `0..100%` day
   progress bar. It freezes while paused and is hidden when AUTO is clear. With AUTO clear, the same
   button returns to manual next-day or next-event behavior and no real-time day advancement occurs.
