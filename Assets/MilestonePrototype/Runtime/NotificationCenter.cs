@@ -36,6 +36,9 @@ namespace ProjectW.MilestonePrototype
             if (separator < 0) return false;
             int start = separator + 2;
 
+            if (log.IndexOf("특이사항 없이 하루가 지났습니다.", start, StringComparison.Ordinal) == start ||
+                log.IndexOf(": 주말 휴식 · 피로 ", start, StringComparison.Ordinal) >= 0) return true;
+
             // Daily output includes both fatigue and dissatisfaction, regardless of outcome.
             if (log.IndexOf("(피로 +", start, StringComparison.Ordinal) >= 0 &&
                 log.IndexOf(" / 불만 +", start, StringComparison.Ordinal) >= 0) return true;
