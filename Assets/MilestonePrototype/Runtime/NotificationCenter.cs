@@ -9,6 +9,7 @@ namespace ProjectW.MilestonePrototype
         public string Message;
         public int Day;
         public float ExpiresAt;
+        public bool Important;
     }
 
     public sealed class NotificationCenter
@@ -28,6 +29,25 @@ namespace ProjectW.MilestonePrototype
         }
 
         public int Count => count;
+        public NotificationEntry LatestImportant { get; private set; }
+
+        // History is broader than the subset that may interrupt the user's view.
+        public static bool ShowMailCard(MailEvent mail) =>
+            mail != null && (mail.IsCritical || mail.IsPersonnelRequest && IsImportantMail(mail));
+
+        public static bool ShowActivityCard(string log)
+        {
+            if (string.IsNullOrEmpty(log)) return false;
+            int separator = log.IndexOf("  ", StringComparison.Ordinal);
+            if (separator < 0) return false;
+            int start = separator + 2;
+            return log.IndexOf("사고:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("질병 악화:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("퇴사:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("하드 마감 실패:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("지급 불능:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("부도:", start, StringComparison.Ordinal) == start;
+        }
 
         public static bool IsImportantActivityLog(string log)
         {
@@ -95,8 +115,10 @@ namespace ProjectW.MilestonePrototype
                 Title = title ?? string.Empty,
                 Message = message ?? string.Empty,
                 Day = day,
+                Important = showBanner,
                 ExpiresAt = showBanner ? now + bannerDurationSeconds : now
             };
+            if (showBanner) LatestImportant = history[0];
             if (count < history.Length) count++;
         }
 
@@ -133,6 +155,7 @@ namespace ProjectW.MilestonePrototype
         public void Clear()
         {
             Array.Clear(history, 0, history.Length);
+            LatestImportant = null;
             count = 0;
         }
     }

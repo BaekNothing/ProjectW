@@ -576,17 +576,22 @@ namespace ProjectW.MilestonePrototype
             if (companySpeedMenu != null) companySpeedMenu.style.display = DisplayStyle.None;
             var overlay = Box("modal-overlay");
             overlay.name = popupName;
-            var dialog = Section("사업 기회", game.CompanyOpportunityName(opportunity));
+            var dialog = CreatePopupLayout("사업 기회", game.CompanyOpportunityName(opportunity),
+                out ScrollView scroll, out VisualElement footer);
             string source = opportunity.Source == CompanyOpportunitySource.InternalPlan ? "내부 기획" : "외부 제안";
-            string projectTerms = opportunity.PlannedDurationDays > 0
-                ? $" · 규모 {opportunity.Scale}단계 · 예상 {opportunity.PlannedDurationDays}일 · 요구 생산력 {opportunity.RequiredCapacity}"
-                : string.Empty;
-            dialog.Add(Text($"{source} · {game.CompanyRules.Industries[opportunity.Industry].Name} · 시장 수요 {opportunity.MarketDemand}{projectTerms} · 비용 {MilestoneSimulation.Woon(opportunity.Cost)} · 보상/조달 {MilestoneSimulation.Woon(opportunity.Reward)}", "body"));
-            if (!string.IsNullOrEmpty(opportunity.SponsorAttribution)) dialog.Add(Text("협업 콘텐츠 · " + opportunity.SponsorAttribution, "caption"));
-            if (opportunity.Kind == CompanyOpportunityKind.Investment) dialog.Add(Text("투자 수락 시 창업자 지분 20% 상대 희석", "body"));
-            CompanyAction(dialog, "수락", () => { if (game.DecideCompanyOpportunity(true)) { ClosePopup(overlay); SaveAndRefresh(activePage); } },
+            scroll.Add(Text($"{source} · {game.CompanyRules.Industries[opportunity.Industry].Name} · 시장 수요 {opportunity.MarketDemand}", "body"));
+            if (opportunity.PlannedDurationDays > 0)
+            {
+                scroll.Add(Text($"규모 {opportunity.Scale}단계 · 예상 {opportunity.PlannedDurationDays}일", "body"));
+                scroll.Add(Text($"요구 생산력  {opportunity.RequiredCapacity}", "body"));
+            }
+            scroll.Add(Text("비용  " + MilestoneSimulation.Woon(opportunity.Cost), "summary-title"));
+            scroll.Add(Text("보상/조달  " + MilestoneSimulation.Woon(opportunity.Reward), "summary-title"));
+            if (!string.IsNullOrEmpty(opportunity.SponsorAttribution)) scroll.Add(Text("협업 콘텐츠 · " + opportunity.SponsorAttribution, "caption"));
+            if (opportunity.Kind == CompanyOpportunityKind.Investment) scroll.Add(Text("투자 수락 시 창업자 지분 20% 상대 희석", "body"));
+            CompanyAction(footer, "수락", () => { if (game.DecideCompanyOpportunity(true)) { ClosePopup(overlay); SaveAndRefresh(activePage); } },
                 game.Resources >= opportunity.Cost && (opportunity.Kind != CompanyOpportunityKind.Loan || game.Company.Debt < game.CompanyRules.LoanAmount * 3));
-            CompanyAction(dialog, "거절", () => { game.DecideCompanyOpportunity(false); ClosePopup(overlay); SaveAndRefresh(activePage); });
+            CompanyAction(footer, "거절", () => { game.DecideCompanyOpportunity(false); ClosePopup(overlay); SaveAndRefresh(activePage); });
             ShowModal(overlay, dialog);
         }
 
@@ -638,9 +643,10 @@ namespace ProjectW.MilestonePrototype
         private void ConfirmCompanyEnd(string reason)
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("기업 운영 종료", reason + " 후 회차 기록을 남깁니다.");
-            CompanyAction(dialog, "확정", () => { game.EndCompany(reason); ClosePopup(overlay); SaveAndRefresh("overview"); });
-            CompanyAction(dialog, "취소", () => ClosePopup(overlay));
+            var dialog = CreatePopupLayout("기업 운영 종료", reason + " 후 회차 기록을 남깁니다.",
+                out _, out VisualElement footer);
+            CompanyAction(footer, "확정", () => { game.EndCompany(reason); ClosePopup(overlay); SaveAndRefresh("overview"); });
+            CompanyAction(footer, "취소", () => ClosePopup(overlay));
             ShowModal(overlay, dialog);
         }
 
@@ -674,10 +680,11 @@ namespace ProjectW.MilestonePrototype
             modalHost.Clear();
             var overlay = Box("modal-overlay");
             overlay.name = "company-end";
-            var dialog = Section("기업 운영 종료 · " + record.EndReason, $"{record.Days}일 · 기업가치 {MilestoneSimulation.Woon(record.Value)} · 창업자 수령액 {MilestoneSimulation.Woon(record.ExitProceeds)}");
-            CompanyAction(dialog, record.Displayed ? "전시 해제" : "명예의 전당에 전시", () =>
+            var dialog = CreatePopupLayout("기업 운영 종료 · " + record.EndReason, $"{record.Days}일 · 기업가치 {MilestoneSimulation.Woon(record.Value)} · 창업자 수령액 {MilestoneSimulation.Woon(record.ExitProceeds)}",
+                out _, out VisualElement footer);
+            CompanyAction(footer, record.Displayed ? "전시 해제" : "명예의 전당에 전시", () =>
             { record.Displayed = !record.Displayed; ProjectWSaveStore.SaveCompanyMeta(companyProfile); ClosePopup(overlay); ShowCompanyEnd(); });
-            CompanyAction(dialog, "새 기업 창업", StartNextCompany);
+            CompanyAction(footer, "새 기업 창업", StartNextCompany);
             ShowModal(overlay, dialog);
         }
 
@@ -716,8 +723,8 @@ namespace ProjectW.MilestonePrototype
         private void ShowCompanyHall()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("명예의 전당", $"회차 {companyProfile.Records.Count} · 누적 {companyProfile.LifetimePlaySeconds / 60:0}분 · 메타 재화 {companyProfile.Currency} · 첫 거래처 {(companyProfile.FirstClientCards > 0 ? "해금" : "미해금")} · 연구실 {(companyProfile.ResearchCards > 0 ? "해금" : "미해금")}");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            var dialog = CreatePopupLayout("명예의 전당", $"회차 {companyProfile.Records.Count} · 누적 {companyProfile.LifetimePlaySeconds / 60:0}분 · 메타 재화 {companyProfile.Currency} · 첫 거래처 {(companyProfile.FirstClientCards > 0 ? "해금" : "미해금")} · 연구실 {(companyProfile.ResearchCards > 0 ? "해금" : "미해금")}",
+                out ScrollView scroll, out VisualElement footer);
             foreach (CompanyRunRecord record in companyProfile.Records)
             {
                 CompanyRunRecord selected = record;
@@ -744,8 +751,7 @@ namespace ProjectW.MilestonePrototype
                 foreach (CompanyHistoryEntry entry in record.History)
                     if (record.Displayed) scroll.Add(Text($"D{entry.Day} · {entry.Description} · 현금 {MilestoneSimulation.Woon(entry.Cash)} · 매출 {MilestoneSimulation.Woon(entry.Revenue)} · 비용 {MilestoneSimulation.Woon(entry.Costs)} · {entry.Employees}명", "muted"));
             }
-            dialog.Add(scroll);
-            CompanyAction(dialog, "닫기", () => ClosePopup(overlay));
+            CompanyAction(footer, "닫기", () => ClosePopup(overlay));
             ShowModal(overlay, dialog);
         }
 
@@ -753,8 +759,8 @@ namespace ProjectW.MilestonePrototype
         {
             var overlay = Box("modal-overlay");
             string current = string.IsNullOrEmpty(game.Company.UsedCard) ? "없음" : game.Company.UsedCard;
-            var dialog = Section("운명", $"이번 회차 발동: {current} · 각 운명 회차당 {MilestoneSimulation.FateUsesPerRun}회");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            var dialog = CreatePopupLayout("운명", $"이번 회차 발동: {current} · 각 운명 회차당 {MilestoneSimulation.FateUsesPerRun}회",
+                out ScrollView scroll, out VisualElement footer);
             scroll.Add(Text("발견한 운명은 영구 해금됩니다. 기업 운영 중 원하는 시점에 직접 발동하며 새 회차에서 사용 횟수가 충전됩니다.", "body"));
 
             var firstClient = Box("summary-row");
@@ -775,8 +781,7 @@ namespace ProjectW.MilestonePrototype
                 researchUnlocked && game.CanTriggerFate("연구실의 인연"));
             scroll.Add(laboratory);
 
-            dialog.Add(scroll);
-            CompanyAction(dialog, "닫기", () => ClosePopup(overlay));
+            CompanyAction(footer, "닫기", () => ClosePopup(overlay));
             ShowModal(overlay, dialog);
         }
 

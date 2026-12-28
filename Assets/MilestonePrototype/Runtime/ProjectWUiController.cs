@@ -415,8 +415,8 @@ namespace ProjectW.MilestonePrototype
 
             notificationToastHost = Box("notification-toast-host");
             notificationToastHost.style.position = Position.Absolute;
-            notificationToastHost.style.left = 208f;
-            notificationToastHost.style.bottom = 88f;
+            notificationToastHost.style.right = 22f;
+            notificationToastHost.style.top = 80f;
             notificationToastHost.style.width = 420f;
             desktopScreen.Add(notificationToastHost);
 
@@ -426,7 +426,7 @@ namespace ProjectW.MilestonePrototype
             notificationPanel.AddToClassList("notification-panel");
             notificationPanel.style.position = Position.Absolute;
             notificationPanel.style.right = 18f;
-            notificationPanel.style.top = 64f;
+            notificationPanel.style.top = 80f;
             notificationPanel.style.width = 420f;
             notificationPanel.style.maxHeight = 520f;
             notificationPanel.style.display = DisplayStyle.None;
@@ -462,8 +462,6 @@ namespace ProjectW.MilestonePrototype
         private void RebuildNotificationHistory()
         {
             notificationPanel.Clear();
-            AddBoilingLine(notificationPanel, BoilingLineMode.Horizontal,
-                "boiling-line-inbox", 1.2f, 1.5f);
             AddBoilingLine(notificationPanel, BoilingLineMode.Frame,
                 "boiling-line-frame", 0.95f, 1.25f);
             var header = Box("page-toolbar");
@@ -478,14 +476,16 @@ namespace ProjectW.MilestonePrototype
             notificationPanel.Add(header);
 
             var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.AddToClassList("notification-history-body");
             scroll.style.flexGrow = 1f;
             if (notifications.Count == 0) scroll.Add(Empty("아직 도착한 알림이 없습니다."));
             for (int index = 0; index < notifications.Count; index++)
             {
                 NotificationEntry entry = notifications.Get(index);
                 NotificationEntry selectedEntry = entry;
-                scroll.Add(CompactListRow(entry.Title, $"D{entry.Day:00}", entry.Category,
-                    entry.Category == "메일" ? "accent" : "neutral",
+                scroll.Add(CompactListRow(entry.Title, entry.Category == "활동" ? string.Empty : $"D{entry.Day:00}",
+                    entry.Important ? "!!중요!!" : entry.Category,
+                    entry.Important ? "error" : "neutral",
                     () => ShowNotificationDetailPopup(selectedEntry)));
             }
             notificationPanel.Add(scroll);
@@ -494,14 +494,13 @@ namespace ProjectW.MilestonePrototype
         private void ShowNotificationDetailPopup(NotificationEntry entry)
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section(entry.Title, $"D{entry.Day:00} · {entry.Category}");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
-            scroll.Add(Text(WrapPopupText(entry.Message, 42), "body"));
-            dialog.Add(scroll);
+            var dialog = CreatePopupLayout(entry.Category == "활동" ? "운영 알림" : entry.Title, $"D{entry.Day:00} · {entry.Category}",
+                out ScrollView scroll, out VisualElement footer);
+            if (entry.Important) scroll.Add(Badge("!!중요!!", "error"));
+            scroll.Add(Text(entry.Message, "body"));
             Button close = ActionButton("닫기", "primary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -526,10 +525,10 @@ namespace ProjectW.MilestonePrototype
             {
                 if (mail.ArrivalDay > game.Day || knownMailIds.Contains(mail.Id)) continue;
                 knownMailIds.Add(mail.Id);
-                if (game.IsWeeklyFieldIncidentMail(mail) || !NotificationCenter.IsImportantMail(mail)) continue;
-                notifications.Add("메일",
-                    mail.Subject, mail.Body, game.Day, now);
-                motion.QueueAlert();
+                if (game.IsWeeklyFieldIncidentMail(mail) || !game.IsMailVisibleInInbox(mail)) continue;
+                bool important = NotificationCenter.ShowMailCard(mail);
+                notifications.Add("메일", mail.Subject, mail.Body, game.Day, now, important);
+                if (important) motion.QueueAlert();
                 added = true;
             }
 
@@ -543,8 +542,9 @@ namespace ProjectW.MilestonePrototype
             {
                 string log = game.SystemLog[index];
                 if (!NotificationCenter.IsImportantActivityLog(log)) continue;
-                notifications.Add("활동", "중요 운영 알림", log, game.Day, now);
-                motion.QueueAlert();
+                bool important = NotificationCenter.ShowActivityCard(log);
+                notifications.Add("활동", log, log, game.Day, now, important);
+                if (important) motion.QueueAlert();
                 added = true;
             }
             lastKnownSystemLog = game.SystemLog.Count == 0
@@ -1035,9 +1035,8 @@ namespace ProjectW.MilestonePrototype
             string deadline = task.Deadline == int.MaxValue ? "상시" : $"D{task.Deadline:00}";
 
             var overlay = Box("modal-overlay");
-            var dialog = Section(task.Name, $"{workName} · {StateLabel(task.State)}");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
+            var dialog = CreatePopupLayout(task.Name, $"{workName} · {StateLabel(task.State)}",
+                out ScrollView scroll, out VisualElement footer);
             scroll.Add(Badge(StateLabel(task.State),
                 task.State == TaskState.Complete ? "success" :
                 task.State == TaskState.Failed ? "error" :
@@ -1091,11 +1090,10 @@ namespace ProjectW.MilestonePrototype
                 }
             if (recordsAdded == 0) history.Add(Text("아직 기록된 산출이 없습니다.", "muted"));
             scroll.Add(history);
-            dialog.Add(scroll);
 
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -1115,9 +1113,8 @@ namespace ProjectW.MilestonePrototype
         {
             if (task == null || record == null) return;
             var overlay = Box("modal-overlay");
-            var dialog = Section("작업 결과", $"D{record.Day:00} · {task.Name}");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
+            var dialog = CreatePopupLayout("작업 결과", $"D{record.Day:00} · {task.Name}",
+                out ScrollView scroll, out VisualElement footer);
             foreach (TaskRecord entry in task.Records)
             {
                 if (entry == null || entry.Day != record.Day || entry.Kind != RecordKind.Output ||
@@ -1128,9 +1125,8 @@ namespace ProjectW.MilestonePrototype
                 scroll.Add(Text(entry.Parallel ? "병행 작업으로 수행" : "주 작업으로 수행", "body"));
                 scroll.Add(Text(string.IsNullOrEmpty(entry.Text) ? "기록된 설명 없음" : entry.Text, "muted"));
             }
-            dialog.Add(scroll);
             if (task.Deadline != int.MaxValue)
-                CompanyAction(dialog, $"D{task.Deadline} 마감 · 배치 확인", () =>
+                CompanyAction(footer, $"D{task.Deadline} 마감 · 배치 확인", () =>
                 {
                     ClosePopup(overlay);
                     focusedTaskId = task.Id;
@@ -1139,7 +1135,7 @@ namespace ProjectW.MilestonePrototype
                 });
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -1430,9 +1426,8 @@ namespace ProjectW.MilestonePrototype
         private void ShowRecruitmentPopup()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("추가모집", "언제든 추가 채용하거나 특정 퇴사자의 후임 조건으로 모집할 수 있습니다.");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.maxHeight = 520f;
+            var dialog = CreatePopupLayout("추가모집", "언제든 추가 채용하거나 특정 퇴사자의 후임 조건으로 모집할 수 있습니다.",
+                out ScrollView scroll, out VisualElement footer);
 
             Label feedback = Badge("채용 조건을 선택하면 후보와 합류 예정일이 표시됩니다.", "neutral");
             scroll.Add(feedback);
@@ -1494,10 +1489,9 @@ namespace ProjectW.MilestonePrototype
                 activeRecruitments++;
             }
             if (activeRecruitments == 0) scroll.Add(Empty("현재 진행 중인 채용이 없습니다."));
-            dialog.Add(scroll);
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -1593,14 +1587,12 @@ namespace ProjectW.MilestonePrototype
         private void ShowWorkHistoryPopup(WorkGroup work, List<WorkTask> tasks)
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("작업 기록", work.Name);
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
+            var dialog = CreatePopupLayout("작업 기록", work.Name,
+                out ScrollView scroll, out VisualElement footer);
             scroll.Add(BuildWorkHistoryCard(work, tasks));
-            dialog.Add(scroll);
             Button close = ActionButton("닫기", "primary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -1670,10 +1662,9 @@ namespace ProjectW.MilestonePrototype
             if (crewIndex < 0 || crewIndex >= game.Crew.Count) return;
             CrewMember crew = game.Crew[crewIndex];
             var overlay = Box("modal-overlay");
-            var dialog = Section(crew.Name + " · 승무원 관계",
-                "호감은 각자의 시선, 협업은 두 사람이 함께 쌓은 호흡입니다.");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
+            var dialog = CreatePopupLayout(crew.Name + " · 승무원 관계",
+                "호감은 각자의 시선, 협업은 두 사람이 함께 쌓은 호흡입니다.",
+                out ScrollView scroll, out VisualElement footer);
             int relationshipCount = 0;
             for (int otherIndex = 0; otherIndex < game.Crew.Count; otherIndex++)
             {
@@ -1692,10 +1683,9 @@ namespace ProjectW.MilestonePrototype
                 relationshipCount++;
             }
             if (relationshipCount == 0) scroll.Add(Empty("표시할 동료 관계가 없습니다."));
-            dialog.Add(scroll);
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -1729,9 +1719,8 @@ namespace ProjectW.MilestonePrototype
             }
 
             var overlay = Box("modal-overlay");
-            var dialog = Section(crew.Name + " · 업무기록", $"{crew.Specialty} · {crew.Personality}");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
+            var dialog = CreatePopupLayout(crew.Name + " · 업무기록", $"{crew.Specialty} · {crew.Personality}",
+                out ScrollView scroll, out VisualElement footer);
             var metrics = Box("metric-grid");
             metrics.Add(Metric("누적 기여", $"{output:0.#}인일", "OUTPUT"));
             metrics.Add(Metric("참여 작업", tasks.ToString(), "TASKS"));
@@ -1777,10 +1766,9 @@ namespace ProjectW.MilestonePrototype
             if (crew.History.Count == 0)
                 personnelLedger.Add(Text("아직 인사 기록이 없습니다.", "muted"));
             scroll.Add(personnelLedger);
-            dialog.Add(scroll);
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -1820,9 +1808,8 @@ namespace ProjectW.MilestonePrototype
         private void ShowProposalCandidatePopup(ReadyMadeProposal proposal)
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section(ProposalTitle(proposal), $"기획 {proposal.PlannerName} · D{proposal.ExpiresDay:00}까지");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
+            var dialog = CreatePopupLayout(ProposalTitle(proposal), $"기획 {proposal.PlannerName} · D{proposal.ExpiresDay:00}까지",
+                out ScrollView scroll, out VisualElement footer);
             scroll.Add(Badge(proposal.Risk.ToString(), proposal.ExpiresDay <= game.Day + 1 ? "warning" : "accent"));
             var metrics = Box("metric-grid");
             metrics.Add(Metric("공수", $"{proposal.TotalWork:0.#}인일", "WORK"));
@@ -1839,23 +1826,21 @@ namespace ProjectW.MilestonePrototype
                 ClosePopup(overlay);
                 SaveAndRefresh("proposals");
             };
-            scroll.Add(submit);
-            dialog.Add(scroll);
+            footer.Add(submit);
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
         private void ShowProposalHistoryPopup(MailEvent mail)
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section(mail.Subject, $"D{mail.ArrivalDay:00} · {mail.From}");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
+            var dialog = CreatePopupLayout(mail.Subject, $"D{mail.ArrivalDay:00} · {mail.From}",
+                out ScrollView scroll, out VisualElement footer);
             scroll.Add(Badge(ProposalStageLabel(mail), mail.ProposalStage == ProposalStage.Accepted ? "success" :
                 mail.ProposalStage == ProposalStage.Question ? "warning" : "neutral"));
-            scroll.Add(Text(WrapPopupText(mail.Body, 42), "body"));
+            scroll.Add(Text(mail.Body, "body"));
             if (mail.ProposalStage == ProposalStage.Question && !mail.Resolved)
             {
                 var actions = Box("button-row");
@@ -1863,12 +1848,11 @@ namespace ProjectW.MilestonePrototype
                 AddProposalResponse(actions, mail.Id, ProposalPitch.Growth, "성장성 보완");
                 AddProposalResponse(actions, mail.Id, ProposalPitch.Efficiency, "효율성 보완");
                 AddProposalResponse(actions, mail.Id, ProposalPitch.Decline, "보류");
-                scroll.Add(actions);
+                footer.Add(actions);
             }
-            dialog.Add(scroll);
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -2337,25 +2321,26 @@ namespace ProjectW.MilestonePrototype
             StakeholderTaskDefinition definition = game.StakeholderTargetTaskDefinition(task);
             if (definition == null) return;
             var overlay = Box("modal-overlay");
-            var dialog = Section(option == null ? definition.Name : option.Name,
-                option == null ? definition.Description : option.Description);
-            dialog.Add(Text(option == null
+            var dialog = CreatePopupLayout(option == null ? definition.Name : option.Name,
+                option == null ? definition.Description : option.Description,
+                out ScrollView scroll, out VisualElement footer);
+            scroll.Add(Text(option == null
                 ? $"기본 공수 {definition.RequiredWork:0.#}인일 · 주요 능력 {RoleLabel(definition.RequiredRole)}"
                 : $"추가 공수 {option.AdditionalWork:0.#}인일", "body"));
             string[] information = option == null ? definition.RequiredInformation : option.RequiredInformation;
             if (information != null && information.Length > 0)
             {
-                dialog.Add(Text("필요 정보", "summary-title"));
-                foreach (string item in information) dialog.Add(Text("• " + item, "muted"));
+                scroll.Add(Text("필요 정보", "summary-title"));
+                foreach (string item in information) scroll.Add(Text("• " + item, "muted"));
             }
             if (option?.RiskNotes != null && option.RiskNotes.Length > 0)
             {
-                dialog.Add(Text("새로운 위험", "summary-title"));
-                foreach (string risk in option.RiskNotes) dialog.Add(Text("• " + risk, "warning-text"));
+                scroll.Add(Text("새로운 위험", "summary-title"));
+                foreach (string risk in option.RiskNotes) scroll.Add(Text("• " + risk, "warning-text"));
             }
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -2449,10 +2434,9 @@ namespace ProjectW.MilestonePrototype
             if (definition == null || request.PlanConfirmed || request.PlanFailed ||
                 request.PendingPlanReviewDay > 0) return;
             var overlay = Box("modal-overlay");
-            var dialog = Section(StakeholderSlotLabel(task) + " · 작업 블록 선택",
-                "선택한 블록의 작업량과 요구 역량이 이 슬롯에 적용됩니다.");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.maxHeight = 520f;
+            var dialog = CreatePopupLayout(StakeholderSlotLabel(task) + " · 작업 블록 선택",
+                "선택한 블록의 작업량과 요구 역량이 이 슬롯에 적용됩니다.",
+                out ScrollView scroll, out VisualElement footer);
             if (!string.IsNullOrEmpty(task.SelectedTaskBlockId))
             {
                 Button clear = ActionButton("슬롯 비우기", "danger");
@@ -2485,10 +2469,9 @@ namespace ProjectW.MilestonePrototype
                     scroll.Add(choice);
                     scroll.Add(Text(interpretation.Description, "caption"));
                 }
-            dialog.Add(scroll);
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -2499,10 +2482,9 @@ namespace ProjectW.MilestonePrototype
             if (request == null || request.PlanFailed || request.PendingPlanReviewDay > 0) return;
             int assignedWorker = StakeholderWorkerIndex(request, task);
             var overlay = Box("modal-overlay");
-            var dialog = Section(task.Name + " · 담당자 선택",
-                "스탯이나 전문 영역이 맞지 않아도 배정할 수 있지만 효율과 불만에 영향을 줍니다.");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.maxHeight = 520f;
+            var dialog = CreatePopupLayout(task.Name + " · 담당자 선택",
+                "스탯이나 전문 영역이 맞지 않아도 배정할 수 있지만 효율과 불만에 영향을 줍니다.",
+                out ScrollView scroll, out VisualElement footer);
             if (assignedWorker >= 0)
             {
                 Button clear = ActionButton("미배정", "danger");
@@ -2530,10 +2512,9 @@ namespace ProjectW.MilestonePrototype
                 scroll.Add(choice);
                 if (!string.IsNullOrEmpty(blocked)) scroll.Add(Text(blocked, "caption"));
             }
-            dialog.Add(scroll);
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -2587,14 +2568,12 @@ namespace ProjectW.MilestonePrototype
         private void ShowCodexDetailPopup(CodexEntry entry)
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section(entry.Name, entry.Category);
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
-            scroll.Add(Text(WrapPopupText(entry.Description, 42), "body"));
-            dialog.Add(scroll);
+            var dialog = CreatePopupLayout(entry.Name, entry.Category,
+                out ScrollView scroll, out VisualElement footer);
+            scroll.Add(Text(entry.Description, "body"));
             Button close = ActionButton("닫기", "primary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -2670,7 +2649,8 @@ namespace ProjectW.MilestonePrototype
         private void ShowSheetImportConfirmation()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("시트 데이터를 불러올까요?", "승인된 시트 행으로 게임 데이터를 교체하고 현재 캠페인을 처음부터 시작합니다.");
+            var dialog = CreatePopupLayout("시트 데이터를 불러올까요?", "승인된 시트 행으로 게임 데이터를 교체하고 현재 캠페인을 처음부터 시작합니다.",
+                out _, out VisualElement footer);
             Button confirm = ActionButton("불러오기 확인", "danger");
             confirm.clicked += () =>
             {
@@ -2679,8 +2659,8 @@ namespace ProjectW.MilestonePrototype
             };
             Button cancel = ActionButton("취소", "secondary");
             cancel.clicked += () => ClosePopup(overlay);
-            dialog.Add(confirm);
-            dialog.Add(cancel);
+            footer.Add(confirm);
+            footer.Add(cancel);
             ShowModal(overlay, dialog);
         }
 
@@ -2716,7 +2696,8 @@ namespace ProjectW.MilestonePrototype
         private void ShowDataOverrideResetConfirmation()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("앱 기본 데이터로 돌아갈까요?", "로컬 시트 오버라이드를 삭제하고 현재 패치의 task-system.json으로 새 캠페인을 시작합니다.");
+            var dialog = CreatePopupLayout("앱 기본 데이터로 돌아갈까요?", "로컬 시트 오버라이드를 삭제하고 현재 패치의 task-system.json으로 새 캠페인을 시작합니다.",
+                out _, out VisualElement footer);
             Button confirm = ActionButton("기본 데이터 복원", "danger");
             confirm.clicked += () =>
             {
@@ -2728,8 +2709,8 @@ namespace ProjectW.MilestonePrototype
             };
             Button cancel = ActionButton("취소", "secondary");
             cancel.clicked += () => ClosePopup(overlay);
-            dialog.Add(confirm);
-            dialog.Add(cancel);
+            footer.Add(confirm);
+            footer.Add(cancel);
             ShowModal(overlay, dialog);
         }
 
@@ -2751,7 +2732,8 @@ namespace ProjectW.MilestonePrototype
         private void ShowTitleOptions()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("시작 옵션", "캠페인 데이터와 화면 환경을 관리합니다.");
+            var dialog = CreatePopupLayout("시작 옵션", "캠페인 데이터와 화면 환경을 관리합니다.",
+                out ScrollView scroll, out VisualElement footer);
             Button theme = ActionButton(darkTheme ? "라이트 테마" : "다크 테마", "secondary");
             theme.clicked += ToggleTheme;
             Button motion = ActionButton(reduceMotion ? "기본 모션" : "모션 줄이기", "secondary");
@@ -2760,17 +2742,18 @@ namespace ProjectW.MilestonePrototype
             reset.clicked += ShowResetConfirmation;
             Button close = ActionButton("닫기", "primary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(theme);
-            dialog.Add(motion);
-            dialog.Add(reset);
-            dialog.Add(close);
+            scroll.Add(theme);
+            scroll.Add(motion);
+            scroll.Add(reset);
+            footer.Add(close);
             ShowModal(overlay, dialog);
         }
 
         private void ShowNotificationClearConfirmation()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("알림 이력을 지울까요?", "현재 표시된 알림 이력이 모두 삭제됩니다.");
+            var dialog = CreatePopupLayout("알림 이력을 지울까요?", "현재 표시된 알림 이력이 모두 삭제됩니다.",
+                out _, out VisualElement footer);
             Button confirm = ActionButton("알림 이력 삭제", "danger");
             confirm.clicked += () =>
             {
@@ -2780,15 +2763,16 @@ namespace ProjectW.MilestonePrototype
             };
             Button cancel = ActionButton("취소", "secondary");
             cancel.clicked += () => ClosePopup(overlay);
-            dialog.Add(confirm);
-            dialog.Add(cancel);
+            footer.Add(confirm);
+            footer.Add(cancel);
             ShowModal(overlay, dialog);
         }
 
         private void ShowResetConfirmation()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("캠페인을 초기화할까요?", "진행 상황은 되돌릴 수 없습니다. 화면 설정은 유지됩니다.");
+            var dialog = CreatePopupLayout("캠페인을 초기화할까요?", "진행 상황은 되돌릴 수 없습니다. 화면 설정은 유지됩니다.",
+                out _, out VisualElement footer);
             Button confirm = ActionButton("초기화 확인", "danger");
             confirm.clicked += () =>
             {
@@ -2805,15 +2789,16 @@ namespace ProjectW.MilestonePrototype
             };
             Button cancel = ActionButton("취소", "secondary");
             cancel.clicked += () => ClosePopup(overlay);
-            dialog.Add(confirm);
-            dialog.Add(cancel);
+            footer.Add(confirm);
+            footer.Add(cancel);
             ShowModal(overlay, dialog);
         }
 
         private void ShowProgressResetConfirmation()
         {
             var overlay = Box("modal-overlay");
-            var dialog = Section("진행 상황을 리셋할까요?", "현재 캠페인의 날짜, 작업, 인원 상태와 메일 기록이 초기화됩니다.");
+            var dialog = CreatePopupLayout("진행 상황을 리셋할까요?", "현재 캠페인의 날짜, 작업, 인원 상태와 메일 기록이 초기화됩니다.",
+                out _, out VisualElement footer);
             Button confirm = ActionButton("진행상황 리셋 확인", "danger");
             confirm.clicked += () =>
             {
@@ -2831,8 +2816,8 @@ namespace ProjectW.MilestonePrototype
             };
             Button cancel = ActionButton("취소", "secondary");
             cancel.clicked += () => ClosePopup(overlay);
-            dialog.Add(confirm);
-            dialog.Add(cancel);
+            footer.Add(confirm);
+            footer.Add(cancel);
             ShowModal(overlay, dialog);
         }
 
@@ -2866,15 +2851,16 @@ namespace ProjectW.MilestonePrototype
             modalHost.Clear();
             var overlay = Box("modal-overlay");
             overlay.name = popupName;
-            var dialog = Section("진행 불능", "운영 자원이 모두 소진되어 캠페인을 계속할 수 없습니다.");
-            dialog.Add(Badge("GAME OVER", "error"));
+            var dialog = CreatePopupLayout("진행 불능", "운영 자원이 모두 소진되어 캠페인을 계속할 수 없습니다.",
+                out ScrollView scroll, out VisualElement footer);
+            scroll.Add(Badge("GAME OVER", "error"));
             Button title = ActionButton("타이틀로 돌아가기", "primary");
             title.clicked += () =>
             {
                 modalHost.Clear();
                 ShowTitle();
             };
-            dialog.Add(title);
+            footer.Add(title);
             ShowModal(overlay, dialog);
         }
 
@@ -2895,16 +2881,17 @@ namespace ProjectW.MilestonePrototype
 
             var overlay = Box("modal-overlay");
             overlay.name = popupName;
-            var dialog = Section("돌발 임무 결정", work.Name);
-            dialog.Add(Badge("즉시 결정", "error"));
-            dialog.Add(Text($"현재 자원 {game.Resources} · 거절 비용 {work.HardPenaltyCredits}", "body"));
-            dialog.Add(Text($"마감 D{work.SoftDeadline:00} / D{work.HardDeadline:00}", "muted"));
+            var dialog = CreatePopupLayout("돌발 임무 결정", work.Name,
+                out ScrollView scroll, out VisualElement footer);
+            scroll.Add(Badge("즉시 결정", "error"));
+            scroll.Add(Text($"현재 자원 {game.Resources} · 거절 비용 {work.HardPenaltyCredits}", "body"));
+            scroll.Add(Text($"마감 D{work.SoftDeadline:00} / D{work.HardDeadline:00}", "muted"));
             Button accept = ActionButton("일함 / 승인", "primary");
             accept.clicked += () => { game.AcceptIncidentWork(offer.Id); ClosePopup(overlay); SaveAndRefresh(activePage); };
             Button decline = ActionButton("거절", "danger");
             decline.clicked += () => { game.DeclineIncidentWork(offer.Id); ClosePopup(overlay); SaveAndRefresh(activePage); };
-            dialog.Add(accept);
-            dialog.Add(decline);
+            footer.Add(accept);
+            footer.Add(decline);
             ShowModal(overlay, dialog);
         }
 
@@ -2916,17 +2903,14 @@ namespace ProjectW.MilestonePrototype
             CrewMember crew = game.Crew[request.PersonnelCrewIndex];
             var overlay = Box("modal-overlay");
             overlay.name = popupName;
-            var dialog = Section("인사 면담", crew.Name + " · " +
-                MilestoneSimulation.PersonnelRequestName(request.PersonnelKind));
-            dialog.AddToClassList("personnel-interview-popup");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.AddToClassList("personnel-interview-scroll");
-            scroll.style.maxHeight = 520f;
+            var dialog = CreatePopupLayout("인사 면담", crew.Name + " · " +
+                MilestoneSimulation.PersonnelRequestName(request.PersonnelKind),
+                out ScrollView scroll, out VisualElement footer);
             scroll.Add(Badge("자동 진행 일시정지", request.PersonnelKind == PersonnelRequestKind.JobChange
                 ? "error" : "warning"));
-            scroll.Add(Text(WrapPopupText(request.Body, 34), "body"));
-            scroll.Add(Text(WrapPopupText($"현재 상태 · 신뢰 {crew.Trust} · 불만 {crew.Dissatisfaction} · " +
-                            $"피로 {crew.Fatigue} · 기본급 {game.CurrentBaseSalary(crew)}", 34), "muted"));
+            scroll.Add(Text(request.Body, "body"));
+            scroll.Add(Text($"현재 상태 · 신뢰 {crew.Trust} · 불만 {crew.Dissatisfaction} · " +
+                            $"피로 {crew.Fatigue} · 기본급 {game.CurrentBaseSalary(crew)}", "muted"));
 
             if (!request.PersonnelInterviewOpened)
             {
@@ -2938,19 +2922,17 @@ namespace ProjectW.MilestonePrototype
                     ClosePopup(overlay);
                     SaveAndRefresh(activePage);
                 };
-                scroll.Add(interview);
+                footer.Add(interview);
                 scroll.Add(Text("면담을 시작하면 요청의 영향과 선택지를 검토합니다.", "caption"));
-                dialog.Add(scroll);
                 ShowModal(overlay, dialog);
                 return;
             }
 
             var effects = Box("personnel-effect-stack");
             effects.Add(Text("결정 영향", "summary-title"));
-            effects.Add(Text(WrapPopupText(PersonnelApprovalEffect(request.PersonnelKind), 34), "body"));
-            effects.Add(Text(WrapPopupText(PersonnelRejectionEffect(request.PersonnelKind), 34), "warning-text"));
+            effects.Add(Text(PersonnelApprovalEffect(request.PersonnelKind), "body"));
+            effects.Add(Text(PersonnelRejectionEffect(request.PersonnelKind), "warning-text"));
             scroll.Add(effects);
-            var actions = Box("button-row");
             Button approve = ActionButton("요청 승인", "primary");
             approve.SetEnabled(game.CanApprovePersonnelRequest(request));
             string requestId = request.Id;
@@ -2967,42 +2949,9 @@ namespace ProjectW.MilestonePrototype
                 ClosePopup(overlay);
                 SaveAndRefresh(activePage);
             };
-            actions.Add(approve);
-            actions.Add(reject);
-            scroll.Add(actions);
-            dialog.Add(scroll);
+            footer.Add(approve);
+            footer.Add(reject);
             ShowModal(overlay, dialog);
-        }
-
-        private static string WrapPopupText(string value, int maximumCharacters)
-        {
-            if (string.IsNullOrEmpty(value) || maximumCharacters <= 0) return value;
-            string wrapped = string.Empty;
-            int column = 0;
-            for (int index = 0; index < value.Length; index++)
-            {
-                char character = value[index];
-                if (character == '\n')
-                {
-                    wrapped += character;
-                    column = 0;
-                    continue;
-                }
-                if (column >= maximumCharacters && character == ' ')
-                {
-                    wrapped += '\n';
-                    column = 0;
-                    continue;
-                }
-                if (column >= maximumCharacters + 6)
-                {
-                    wrapped += '\n';
-                    column = 0;
-                }
-                wrapped += character;
-                column++;
-            }
-            return wrapped;
         }
 
         private string PersonnelApprovalEffect(PersonnelRequestKind kind)
@@ -3172,8 +3121,9 @@ namespace ProjectW.MilestonePrototype
                 item.State != TaskState.Complete && item.State != TaskState.Failed);
 
             var overlay = Box("modal-overlay");
-            var dialog = Section(crew.Name + " · 담당자 상세",
-                $"{task.Name} · 전문 영역 {(crew.Specialty == task.RequiredRole ? "일치" : "불일치")}");
+            var dialog = CreatePopupLayout(crew.Name + " · 담당자 상세",
+                $"{task.Name} · 전문 영역 {(crew.Specialty == task.RequiredRole ? "일치" : "불일치")}",
+                out ScrollView scroll, out VisualElement footer);
             if (task.RequiredCompetencies != null)
                 for (int index = 0; index < task.RequiredCompetencies.Length; index++)
                 {
@@ -3183,17 +3133,17 @@ namespace ProjectW.MilestonePrototype
                     int required = task.MinimumCompetencies != null &&
                                    index < task.MinimumCompetencies.Length
                         ? task.MinimumCompetencies[index] : 4;
-                    dialog.Add(Text($"{CompetencyName(competency)}  {CrewMember.CompetencyGrade(actual)}급 " +
+                    scroll.Add(Text($"{CompetencyName(competency)}  {CrewMember.CompetencyGrade(actual)}급 " +
                                     $"/ 요구 {CrewMember.CompetencyGrade(required)}급",
                         actual >= required ? "body" : "muted"));
                 }
-            dialog.Add(Text($"예상 효율  {efficiency * 100f:0}%", "summary-title"));
-            dialog.Add(Text($"예상 불만  +{dissatisfaction}/일 · 현재 {crew.Dissatisfaction}",
+            scroll.Add(Text($"예상 효율  {efficiency * 100f:0}%", "summary-title"));
+            scroll.Add(Text($"예상 불만  +{dissatisfaction}/일 · 현재 {crew.Dissatisfaction}",
                 dissatisfaction > 0 ? "muted" : "body"));
-            dialog.Add(Text($"현재·계획 작업 {activeTasks}개 · {(parallel ? "강제 병행 예상" : "주 작업 배정")}", "caption"));
+            scroll.Add(Text($"현재·계획 작업 {activeTasks}개 · {(parallel ? "강제 병행 예상" : "주 작업 배정")}", "caption"));
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
+            footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
         }
 
@@ -3226,6 +3176,22 @@ namespace ProjectW.MilestonePrototype
             pageTitle.text = title;
         }
 
+        // All popup-wide actions belong to the footer. Item controls stay with their rows.
+        public static VisualElement CreatePopupLayout(string title, string subtitle,
+            out ScrollView body, out VisualElement footer)
+        {
+            var dialog = Section(title, null);
+            dialog.AddToClassList("popup-window");
+            body = new ScrollView(ScrollViewMode.Vertical);
+            body.AddToClassList("popup-body");
+            body.style.flexGrow = 1f;
+            if (!string.IsNullOrEmpty(subtitle)) body.Add(Text(subtitle, "muted"));
+            dialog.Add(body);
+            footer = Box("popup-footer");
+            dialog.Add(footer);
+            return dialog;
+        }
+
         private void ShowModal(VisualElement overlay, VisualElement dialog)
         {
             ShowPopup(overlay, dialog, true);
@@ -3250,22 +3216,12 @@ namespace ProjectW.MilestonePrototype
             float popupLeft = ProjectWUiProjection.CenteredPopupOffset(viewportWidth, popupWidth);
             float popupTop = ProjectWUiProjection.CenteredPopupOffset(viewportHeight, popupHeight);
             overlay.AddToClassList("live-popup");
-            dialog.AddToClassList("popup-window");
             AddBoilingLine(dialog, BoilingLineMode.Frame, "boiling-line-popup", 1.6f, 1.6f);
-            AddBoilingLine(dialog.Q<VisualElement>(className: "section-title"),
-                BoilingLineMode.Horizontal, "boiling-line-heading", 1.25f, 1.5f);
             dialog.style.position = Position.Absolute;
             dialog.style.left = popupLeft;
             dialog.style.top = popupTop;
             dialog.style.width = popupWidth;
             dialog.style.height = popupHeight;
-
-            foreach (Button button in dialog.Query<Button>().ToList())
-            {
-                if (button.text != "닫기") continue;
-                button.AddToClassList("popup-close-button");
-                dialog.AddToClassList("has-fixed-close");
-            }
 
             VisualElement dragHandle = Box("popup-drag-region");
             bool dragging = false;
@@ -3306,7 +3262,7 @@ namespace ProjectW.MilestonePrototype
                 dragHandle.ReleasePointer(dragPointerId);
                 dragPointerId = -1;
             });
-            dialog.Add(dragHandle);
+            dialog.Q<VisualElement>(className: "section-title").Add(dragHandle);
 
             void AddResizeBorder(string edgeClass, bool resizeFromLeft,
                 bool resizeWidth, bool resizeHeight)

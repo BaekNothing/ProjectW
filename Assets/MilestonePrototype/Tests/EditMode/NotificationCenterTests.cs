@@ -4,6 +4,23 @@ namespace ProjectW.MilestonePrototype.Tests
 {
     public sealed class NotificationCenterTests
     {
+        [Test]
+        public void RoutineHistoryDoesNotDisplaceAnInjuryCard()
+        {
+            const string injury = "DAY 03  사고: 민수가 2일 부상";
+            const string routine = "DAY 03  시작 예약 불발: 조사";
+            var center = new NotificationCenter(10, 5f);
+            center.Add("활동", injury, injury, 3, 1f, NotificationCenter.ShowActivityCard(injury));
+            center.Add("활동", routine, routine, 3, 2f, NotificationCenter.ShowActivityCard(routine));
+            Assert.That(center.Count, Is.EqualTo(2));
+            Assert.That(center.Get(0).Important, Is.False);
+            Assert.That(center.Get(1).Important, Is.True);
+            Assert.That(center.LatestImportant.Title, Is.EqualTo(injury));
+            Assert.That(center.ActiveBannerCount(3f, 5), Is.EqualTo(1));
+            center.Clear();
+            Assert.That(center.LatestImportant, Is.Null);
+        }
+
         [TestCase("DAY 03  민수: 조사 대성공 +2일 (피로 +3 / 불만 +0)", false)]
         [TestCase("DAY 03  민수: 조사 실패 +0일 (피로 +3 / 불만 +1)", false)]
         [TestCase("DAY 03  민수 → 조사", false)]

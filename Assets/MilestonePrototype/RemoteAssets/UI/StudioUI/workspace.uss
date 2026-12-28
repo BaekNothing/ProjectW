@@ -135,7 +135,8 @@
     white-space: normal;
 }
 .alert-letter:focus { border-width: 2px; border-color: var(--focus-ring); }
-.alert-summary { color: var(--text-primary); font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-summary { color: var(--text-primary); font-size: 17px; white-space: normal; height: auto; }
+.notification-toast-host .badge-error { background-color: rgb(169, 43, 32); color: white; -unity-font-style: bold; }
 .notification-toast-host .alert-dismiss {
     position: absolute; top: 10px; right: 12px; min-width: 64px; padding: 0 6px; font-size: 16px;
 }
@@ -151,7 +152,7 @@
 .gantt-work-label { transition-property: background-color; transition-duration: 630ms; }
 .gantt-work-label.deadline-highlight { background-color: var(--warning-soft); }
 .reduce-motion .gantt-work-label { transition-duration: 0ms; }
-.gantt-label-title-row > .badge, .popup-window > .section-title { overflow: visible; }
+.gantt-label-title-row > .badge { overflow: visible; }
 .deadline-pen { position: absolute; left: -7px; right: -7px; top: -6px; bottom: -6px; color: var(--error); }
 
 .notification-panel { transition-property: opacity, translate; transition-duration: 150ms; transition-timing-function: ease-out; }

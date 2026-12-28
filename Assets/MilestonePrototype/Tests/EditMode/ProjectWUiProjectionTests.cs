@@ -6,6 +6,57 @@ namespace ProjectW.MilestonePrototype.Tests
 {
     public sealed class ProjectWUiProjectionTests
     {
+        private sealed class PopupTestWindow : EditorWindow { }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator PopupWrapsAndScrollsWithoutMovingActions()
+        {
+            var dialog = ProjectWUiController.CreatePopupLayout("사업 기회", "실시간 콘텐츠 기술 연구",
+                out var body, out var footer);
+            Assert.That(body.mode, Is.EqualTo(ScrollViewMode.Vertical));
+            Assert.That(body.parent, Is.SameAs(dialog));
+            Assert.That(footer.parent, Is.SameAs(dialog));
+            Assert.That(dialog.IndexOf(footer), Is.GreaterThan(dialog.IndexOf(body)));
+            if (UnityEngine.SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                yield break; // EditorWindow needs a graphics device for layout and painting.
+
+            var window = UnityEngine.ScriptableObject.CreateInstance<PopupTestWindow>();
+            try
+            {
+                window.position = new UnityEngine.Rect(0, 0, 800, 800);
+                window.ShowUtility();
+                var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                window.rootVisualElement.Add(root);
+                dialog.style.width = 560;
+                dialog.style.height = 420;
+                dialog.style.flexShrink = 0;
+                root.Q<VisualElement>("modal-host").Add(dialog);
+                var label = new Label("내부 기획 · 게임 · 시장 수요 67 · 규모 1단계 · 예상 19일 · 요구 생산력 6 · 비용 15,000,000 WN · 보상 25,000,000 WN");
+                label.AddToClassList("body");
+                body.Add(label);
+                for (int i = 0; i < 30; i++) body.Add(new Label("사업 상세 내용"));
+                var button = new Button { text = "수락" };
+                button.AddToClassList("ds-button");
+                footer.Add(button);
+                yield return null;
+                yield return null;
+                float wideHeight = label.layout.height;
+                dialog.style.width = 340;
+                yield return null;
+                yield return null;
+                Assert.That(label.layout.height, Is.GreaterThan(wideHeight));
+                Assert.That(body.verticalScroller.resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
+                Assert.That(body.worldBound.yMax, Is.LessThanOrEqualTo(button.worldBound.yMin));
+                float y = button.worldBound.y;
+                body.scrollOffset = new UnityEngine.Vector2(0, 120);
+                yield return null;
+                Assert.That(body.scrollOffset.y, Is.GreaterThan(0));
+                Assert.That(button.worldBound.y, Is.EqualTo(y).Within(1));
+            }
+            finally { window.Close(); }
+        }
+
         [Test]
         public void DeskKeepsManagementTabsAndTimeControlsOutsideTheScrollingBody()
         {

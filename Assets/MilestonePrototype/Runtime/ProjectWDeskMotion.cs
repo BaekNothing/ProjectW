@@ -211,13 +211,15 @@ namespace ProjectW.MilestonePrototype
 
         private void PresentBanner()
         {
-            NotificationEntry newest = notifications.Get(0);
+            NotificationEntry newest = notifications.LatestImportant;
+            if (newest == null) return;
             int count = motion.ShowingAlerts;
             clearToastAt = float.MaxValue;
             notificationToastHost.RemoveFromClassList("motion-toast-exit");
             notificationToastHost.Clear();
             var toast = Box("section-card");
             toast.AddToClassList("desk-note");
+            toast.Add(Badge("!!중요!!", "error"));
             var banner = new Button();
             banner.AddToClassList("alert-letter");
             banner.text = count > 1 ? $"중요 알림 {count}건 · 이력 보기" : newest.Title;
@@ -228,8 +230,7 @@ namespace ProjectW.MilestonePrototype
                 else ShowNotificationDetailPopup(newest);
             };
             toast.Add(banner);
-            toast.Add(Text(newest.Category == "활동" ? newest.Message :
-                count == 1 ? $"D{newest.Day} · 중요 메일 · 눌러서 확인" : newest.Title, "alert-summary"));
+            if (count > 1) toast.Add(Text(newest.Title, "alert-summary"));
             Button dismiss = ActionButton("닫기", "secondary");
             dismiss.AddToClassList("alert-dismiss");
             dismiss.clicked += () => HideBanner(false);

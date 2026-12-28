@@ -1264,7 +1264,7 @@ or the mouse wheel.
   same candidate name.
 - Personnel interview content is contained in a vertically scrollable body and long Korean copy is
   wrapped to the available width above the pinned interview and decision controls so all elements
-  and remain within its bounds without horizontal scrolling.
+  remain within its bounds without horizontal scrolling.
 - The crew list, detail, and messenger show trust toward the responsible officer on a 0–100 scale
   with a readable relationship summary.
 - Crew profile metadata is owned by `task-system.json`.
