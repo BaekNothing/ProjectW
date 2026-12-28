@@ -51,15 +51,18 @@
                 </ui:VisualElement>
 
                 <ui:VisualElement class="main-panel">
-                    <ui:VisualElement class="page-header">
-                        <ui:VisualElement>
-                            <ui:Label name="page-eyebrow" text="TASK SYSTEM" class="eyebrow" />
-                            <ui:Label name="page-title" text="일정과 우선순위" class="page-title" />
+                    <ui:VisualElement class="desk-sheet">
+                        <ui:VisualElement name="desk-tabs" class="desk-tabs" />
+                        <ui:VisualElement class="page-header">
+                            <ui:VisualElement>
+                                <ui:Label name="page-eyebrow" text="TASK SYSTEM" class="eyebrow" />
+                                <ui:Label name="page-title" text="일정과 우선순위" class="page-title" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
+                        <ui:ScrollView name="page-scroll" class="page-scroll">
+                            <ui:VisualElement name="page-content" class="page-content" />
+                        </ui:ScrollView>
                     </ui:VisualElement>
-                    <ui:ScrollView name="page-scroll" class="page-scroll">
-                        <ui:VisualElement name="page-content" class="page-content" />
-                    </ui:ScrollView>
                     <ui:VisualElement class="command-bar">
                         <ui:VisualElement class="command-copy">
                             <ui:Label text="하루 진행" class="command-title" />

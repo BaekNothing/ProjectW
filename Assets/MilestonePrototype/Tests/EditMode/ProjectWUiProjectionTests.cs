@@ -1,9 +1,56 @@
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine.UIElements;
 
 namespace ProjectW.MilestonePrototype.Tests
 {
     public sealed class ProjectWUiProjectionTests
     {
+        [Test]
+        public void DeskKeepsManagementTabsAndTimeControlsOutsideTheScrollingBody()
+        {
+            const string path = "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml";
+            var template = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(path);
+            Assert.That(template, Is.Not.Null);
+            Assert.That(AssetDatabase.GetDependencies(path), Does.Contain(
+                "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/studio-office.png"));
+            var root = template.CloneTree();
+            var scroll = root.Q<ScrollView>("page-scroll");
+            var sheet = root.Q<VisualElement>(className: "desk-sheet");
+            Assert.That(sheet.Contains(root.Q<VisualElement>("desk-tabs")), Is.True);
+            Assert.That(scroll.Contains(root.Q<VisualElement>("desk-tabs")), Is.False);
+            Assert.That(scroll.Contains(root.Q<VisualElement>("page-content")), Is.True);
+            Assert.That(sheet.Contains(root.Q<Button>("next-day-button")), Is.False);
+            Assert.That(root.Query<Button>(className: "nav-button").ToList().Count, Is.EqualTo(6),
+                "The seventh entry (work history) is added during binding.");
+        }
+
+        [Test]
+        public void DeskDeadlineIgnoresFinishedWorkAndNonContractTasks()
+        {
+            var game = new MilestoneSimulation();
+            game.Groups.Clear();
+            game.Groups.Add(new WorkGroup { CompanyOpportunityId = "old", HardDeadline = 1, State = WorkState.Complete });
+            game.Groups.Add(new WorkGroup { CompanyOpportunityId = "lost", HardDeadline = 2, State = WorkState.Failed });
+            game.Groups.Add(new WorkGroup { HardDeadline = 3 });
+            Assert.That(ProjectWUiProjection.NearestCompanyWork(game), Is.Null);
+            var nearest = new WorkGroup { CompanyOpportunityId = "due", HardDeadline = 6, State = WorkState.InProgress };
+            game.Groups.Add(new WorkGroup { CompanyOpportunityId = "later", HardDeadline = 12 });
+            game.Groups.Add(nearest);
+            Assert.That(ProjectWUiProjection.NearestCompanyWork(game), Is.SameAs(nearest));
+        }
+
+        [TestCase(WorkState.Available, 0, true)]
+        [TestCase(WorkState.InProgress, 1, true)]
+        [TestCase(WorkState.Complete, 1, false)]
+        [TestCase(WorkState.Complete, 2, true)]
+        [TestCase(WorkState.Failed, 2, false)]
+        [TestCase(WorkState.Failed, 3, true)]
+        public void HistoryFilterSeparatesActiveCompletedAndFailed(WorkState state, int filter, bool matches)
+        {
+            Assert.That(ProjectWUiProjection.MatchesHistory(state, filter), Is.EqualTo(matches));
+        }
+
         [Test]
         public void StakeholderPlanAppearsOnlyAfterPlanningStarts()
         {
@@ -189,7 +236,7 @@ namespace ProjectW.MilestonePrototype.Tests
 
             DashboardProjection dashboard = ProjectWUiProjection.Dashboard(game);
 
-            Assert.That(dashboard.TotalCrew, Is.EqualTo(MilestoneSimulation.TeamSize));
+            Assert.That(dashboard.TotalCrew, Is.EqualTo(game.Crew.Count));
             Assert.That(dashboard.ProgressPercent, Is.InRange(0, 100));
             Assert.That(dashboard.DelayRatePercent, Is.InRange(0, 100));
             Assert.That(dashboard.ForecastCost, Is.EqualTo(game.TotalPayroll()));

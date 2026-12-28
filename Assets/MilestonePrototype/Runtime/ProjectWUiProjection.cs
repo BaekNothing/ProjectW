@@ -38,6 +38,23 @@ namespace ProjectW.MilestonePrototype
 
     public static class ProjectWUiProjection
     {
+        public static WorkGroup NearestCompanyWork(MilestoneSimulation game)
+        {
+            WorkGroup nearest = null;
+            foreach (WorkGroup work in game.Groups)
+            {
+                if (work == null || string.IsNullOrEmpty(work.CompanyOpportunityId) ||
+                    work.State == WorkState.Complete || work.State == WorkState.Failed ||
+                    work.HardDeadline == int.MaxValue) continue;
+                if (nearest == null || work.HardDeadline < nearest.HardDeadline) nearest = work;
+            }
+            return nearest;
+        }
+
+        public static bool MatchesHistory(WorkState state, int filter) =>
+            filter == 0 || (filter == 1 && state == WorkState.InProgress) ||
+            (filter == 2 && state == WorkState.Complete) || (filter == 3 && state == WorkState.Failed);
+
         public const float BaseSecondsPerDay = 15f;
 
         public static float SecondsPerDay(int speed) =>

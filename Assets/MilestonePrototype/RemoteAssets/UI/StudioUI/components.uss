@@ -19,8 +19,8 @@
     border-width: 2px;
     border-color: var(--focus-ring);
 }
-.button-primary { background-color: var(--accent); color: white; }
-.button-primary:hover { background-color: rgb(0, 91, 224); }
+.button-primary { background-color: var(--text-primary); color: var(--surface-panel); }
+.button-primary:hover { background-color: var(--accent); color: var(--surface-panel); }
 .button-secondary { background-color: var(--surface-pressed); color: var(--text-primary); }
 .button-secondary:hover { background-color: var(--accent-soft); }
 .button-danger { background-color: var(--error-soft); color: var(--error); }

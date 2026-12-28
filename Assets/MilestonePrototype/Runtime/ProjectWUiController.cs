@@ -55,6 +55,12 @@ namespace ProjectW.MilestonePrototype
         private float notificationPanelHideAt = float.MaxValue;
         private IPatchDiagnostics diagnostics;
         private string patchVersion;
+        private VisualElement deskTabs;
+        private ScrollView deskScroll;
+        private string focusedTaskId;
+        private MailEvent focusedLetter;
+        private int historyFilter;
+        private int settingsView;
         private string activePage = "overview";
         private string activeStakeholderRequestId;
         private bool darkTheme;
@@ -253,6 +259,10 @@ namespace ProjectW.MilestonePrototype
             Require<Button>("theme-button").clicked += ToggleTheme;
             nextDayButton.clicked += HandleNextDayButton;
             AddPlanNavigation();
+            deskTabs = root.Q<VisualElement>("desk-tabs");
+            deskScroll = root.Q<VisualElement>("page-scroll") as ScrollView;
+            AddBoilingLine(root.Q<VisualElement>(className: "desk-sheet"),
+                BoilingLineMode.Frame, "boiling-line-frame", 1.35f, 1.6f);
             AddBoilingLine(root.Q<VisualElement>(className: "title-card"),
                 BoilingLineMode.Frame, "boiling-line-title", 1.15f, 1.35f);
             AddBoilingLine(root.Q<VisualElement>(className: "topbar"),
@@ -558,7 +568,18 @@ namespace ProjectW.MilestonePrototype
         private void Navigate(string page)
         {
             CaptureGanttPosition();
+            if (deskScroll != null && activePage != page)
+                deskScroll.scrollOffset = new Vector2(0f, 0f);
             activePage = page;
+            if (deskTabs != null)
+            {
+                deskTabs.Clear();
+                bool management = game.IsCompany && page == "overview";
+                deskTabs.style.display = management ? DisplayStyle.Flex : DisplayStyle.None;
+                root.Q<VisualElement>(className: "page-header").style.display = management ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+            int unread = game.UnreadMailCount();
+            Require<Button>("nav-mail").text = unread > 0 ? $"메일  {unread}" : "메일";
             foreach (Button button in root.Query<Button>(className: "nav-button").ToList())
                 button.EnableInClassList("is-selected",
                     button == historyNavigationButton ? page == "history" :
@@ -705,8 +726,8 @@ namespace ProjectW.MilestonePrototype
             SetPageHeader("TASK SYSTEM", "일정과 우선순위");
             var toolbar = Box("page-toolbar");
             toolbar.Add(Text(ganttFollowsToday
-                ? "진행 중 작업의 시작 기록 · 오늘 자동 추적 중"
-                : "진행 중 작업의 시작 기록 · 날짜 수동 탐색 중", "muted"));
+                ? "작업명으로 배치 확인 · 막대로 상세 보기 · 오늘 자동 추적"
+                : "작업명으로 배치 확인 · 막대로 상세 보기 · 수동 탐색", "muted"));
             Button today = ActionButton("오늘로", "secondary");
             today.clicked += () =>
             {
@@ -714,6 +735,7 @@ namespace ProjectW.MilestonePrototype
                 Navigate("schedule");
             };
             toolbar.Add(today);
+            CompanyAction(toolbar, "업무 기록", () => Navigate("history"));
             pageContent.Add(toolbar);
 
             var gantt = Box("gantt-frame");
@@ -721,6 +743,13 @@ namespace ProjectW.MilestonePrototype
                 .Where(group => group.State != WorkState.Complete && group.State != WorkState.Failed)
                 .OrderBy(group => group.Priority).ThenBy(group => group.Id).ToList();
             TaskScheduleEstimate[] estimates = game.BuildPrioritySchedule();
+            if (!string.IsNullOrEmpty(focusedTaskId))
+            {
+                WorkTask selected = game.Tasks.FirstOrDefault(item => item.Id == focusedTaskId);
+                if (selected != null && works.Any(work => work.Id == selected.GroupId))
+                    AddTaskInspector(selected, estimates.FirstOrDefault(item => item != null && item.TaskId == selected.Id));
+                else focusedTaskId = null;
+            }
             int earliestStartedDay = 0;
             foreach (WorkTask task in game.Tasks)
             {
@@ -773,6 +802,11 @@ namespace ProjectW.MilestonePrototype
             gantt.Add(body);
             AddBoilingLine(gantt, BoilingLineMode.Frame,
                 "boiling-line-frame", 1.1f, 1.35f);
+            if (works.Count == 0)
+            {
+                pageContent.Add(Empty("진행 중인 업무가 없습니다."));
+                if (game.IsCompany) CompanyAction(pageContent, "시장 · 기회 보기", () => Navigate("codex"));
+            }
             pageContent.Add(gantt);
 
             ganttHeaderScroll = headerScroll;
@@ -852,7 +886,16 @@ namespace ProjectW.MilestonePrototype
         {
             var label = Box("gantt-task-label");
             var labelCopy = Box("gantt-task-copy");
-            labelCopy.Add(Text(task.Name, "gantt-task-title"));
+            Button inspect = new Button { text = task.Name };
+            inspect.AddToClassList("gantt-task-title");
+            inspect.EnableInClassList("is-selected", task.Id == focusedTaskId);
+            inspect.clicked += () =>
+            {
+                focusedTaskId = task.Id;
+                if (deskScroll != null) deskScroll.scrollOffset = new Vector2(0f, 0f);
+                Navigate("schedule");
+            };
+            labelCopy.Add(inspect);
             string owner = task.AssignedCharacter >= 0 && task.AssignedCharacter < game.Crew.Count
                 ? game.Crew[task.AssignedCharacter].Name
                 : task.ScheduledWorker >= 0 && task.ScheduledWorker < game.Crew.Count
@@ -899,6 +942,31 @@ namespace ProjectW.MilestonePrototype
                     row.Add(outcome);
                 }
             timeline.Add(row);
+        }
+
+        private void AddTaskInspector(WorkTask task, TaskScheduleEstimate estimate)
+        {
+            GanttBarProjection projection = ProjectWUiProjection.Project(task, estimate, game.Day);
+            var inspector = Box("management-actions");
+            inspector.AddToClassList("desk-note");
+            inspector.Add(Text(task.Name, "summary-title"));
+            int slack = task.Deadline == int.MaxValue ? 0 : task.Deadline - (projection.EndDayExclusive - 1);
+            inspector.Add(Badge(task.Deadline == int.MaxValue ? "상시" :
+                $"마감 D{task.Deadline} · 여유 {slack}일", task.Deadline != int.MaxValue && slack <= 0 ? "warning" : "neutral"));
+            int index = TaskPortraitCrewIndex(task);
+            if (index >= 0)
+            {
+                string kind = task.AssignedCharacter == index ? "담당" : task.ScheduledWorker == index ? "예약" : "배치 예상";
+                CompanyAction(inspector, kind + " · " + game.Crew[index].Name, () =>
+                {
+                    selectedCrewIndex = index;
+                    if (game.Crew[index].Departed) showFormerCrew = true;
+                    Navigate("crew");
+                });
+            }
+            CompanyAction(inspector, "작업 상세", () => ShowGanttTaskDetailPopup(task, estimate, projection));
+            CompanyAction(inspector, "접기", () => { focusedTaskId = null; Navigate("schedule"); });
+            pageContent.Add(inspector);
         }
 
         private void ShowGanttTaskDetailPopup(WorkTask task, TaskScheduleEstimate estimate,
@@ -1064,8 +1132,8 @@ namespace ProjectW.MilestonePrototype
 
             var toolbar = Box("page-toolbar");
             var rosterCopy = Box("summary-row");
-            rosterCopy.Add(Text("승무원 인사카드", "section-title"));
-            rosterCopy.Add(Text("이름을 선택하면 한 사람의 인사·역량·배치 기록을 집중해서 봅니다.", "muted"));
+            rosterCopy.Add(Text($"재직 {game.ActiveEmployees}명", "section-title"));
+            CompanyAction(rosterCopy, "업무 일정", () => Navigate("schedule"));
             toolbar.Add(rosterCopy);
             var toolbarActions = Box("button-row");
             Button formerToggle = ActionButton(showFormerCrew
@@ -1138,7 +1206,9 @@ namespace ProjectW.MilestonePrototype
                 identity.Add(Badge(MilestoneSimulation.RecruitmentQualityLabel(crew.RecruitmentQuality),
                     crew.RecruitmentQuality == RecruitmentQuality.Exceptional ? "success" :
                     crew.RecruitmentQuality == RecruitmentQuality.Developing ? "warning" : "neutral"));
-            card.Add(identity);
+            identity.AddToClassList("desk-identity");
+            var personnel = Box("card-grid");
+            personnel.Add(identity);
 
             var metrics = Box("metric-grid");
             metrics.Add(Metric("근속", game.CrewTenureDays(crew) + "일",
@@ -1147,8 +1217,6 @@ namespace ProjectW.MilestonePrototype
                 crew.SalaryAdjustment == 0 ? "조정 없음" : $"조정 {crew.SalaryAdjustment:+#;-#;0}"));
             metrics.Add(Metric("운영 모드", policy.Mode.ToString(), crew.RestScheduled ? "휴식 예약됨" : "근무 가능"));
             metrics.Add(Metric("경험", crew.Experience.ToString(), $"일 생산성 {crew.DailyOutput:0.##}"));
-            card.Add(metrics);
-
             var detailGrid = Box("card-grid");
             var condition = Section("상태와 관계", "현재 업무 지속 가능성과 조직 관계");
             condition.Add(Progress("피로", crew.Fatigue));
@@ -1158,14 +1226,15 @@ namespace ProjectW.MilestonePrototype
             condition.Add(Text(crew.PlannedLeaveStartDay > 0
                 ? $"D{crew.PlannedLeaveStartDay:00} 계획 휴가 · 현재 잔여 휴가 {crew.PersonalLeaveDays}일"
                 : crew.PersonalLeaveDays > 0 ? $"현재 휴가 중 · {crew.PersonalLeaveDays}일 남음" : "예정된 휴가 없음", "caption"));
-            detailGrid.Add(condition);
+            personnel.Add(condition);
+            card.Add(personnel);
 
             var profile = Section("인사 프로필", "전문 영역과 보유 특성");
             profile.Add(Text($"전문 영역  {RoleLabel(crew.Specialty)} · 숙련도 {crew.Skill}", "body"));
             profile.Add(Text("특성  " + CrewPerksText(crew), "body"));
             profile.Add(Text(CrewStatsText(crew), "caption"));
             detailGrid.Add(profile);
-            card.Add(detailGrid);
+
 
             var competencies = Section("역량 상세", "등급과 수치를 함께 표시합니다.");
             var competencyGrid = Box("metric-grid");
@@ -1176,20 +1245,23 @@ namespace ProjectW.MilestonePrototype
                 competencyGrid.Add(Metric(CompetencyName(index), CrewMember.CompetencyGrade(value), value + " / 7"));
             }
             competencies.Add(competencyGrid);
-            card.Add(competencies);
+
 
             var assignments = Section("현재 배치", "진행·예약·계획에 포함된 업무");
             int assignmentCount = 0;
             foreach (WorkTask task in game.Tasks)
             {
-                if (task == null || (task.AssignedCharacter != crewIndex && task.PlannedCharacter != crewIndex) ||
+                if (task == null || (task.AssignedCharacter != crewIndex && task.PlannedCharacter != crewIndex && task.ScheduledWorker != crewIndex) ||
                     task.State == TaskState.Complete || task.State == TaskState.Failed) continue;
-                string assignmentKind = task.AssignedCharacter == crewIndex ? "진행" : "계획";
-                assignments.Add(Text($"{assignmentKind} · {task.Name} · 마감 D{task.Deadline:00}", "body"));
+                string assignmentKind = task.AssignedCharacter == crewIndex ? "진행" :
+                    task.ScheduledWorker == crewIndex ? "예약" : "계획";
+                string due = task.Deadline == int.MaxValue ? "상시" : $"마감 D{task.Deadline:00}";
+                CompanyAction(assignments, $"{assignmentKind} · {task.Name} · {due}",
+                    () => { focusedTaskId = task.Id; Navigate("schedule"); });
                 assignmentCount++;
             }
             if (assignmentCount == 0) assignments.Add(Empty(crew.Departed ? "퇴사 시점에 모든 배치가 해제되었습니다." : "현재 배치된 업무가 없습니다."));
-            card.Add(assignments);
+            detailGrid.Add(assignments);
 
             var actions = Box("button-row");
             Button mode = ActionButton("모드 변경", "secondary");
@@ -1207,6 +1279,9 @@ namespace ProjectW.MilestonePrototype
             actions.Add(relationships);
             actions.Add(history);
             card.Add(actions);
+            card.Add(detailGrid);
+            card.Add(metrics);
+            card.Add(competencies);
             return card;
         }
 
@@ -1390,6 +1465,19 @@ namespace ProjectW.MilestonePrototype
                 (CrewOperatingMode)(((int)current + 1) % Enum.GetValues(typeof(CrewOperatingMode)).Length));
         }
 
+        private static void AddViewTab(VisualElement row, string text, bool selected, Action select)
+        {
+            Button tab = ActionButton(text, selected ? "primary" : "secondary");
+            tab.clicked += select;
+            row.Add(tab);
+        }
+
+        private void FilterHistory(int filter)
+        {
+            historyFilter = filter;
+            Navigate("history");
+        }
+
         private void BuildHistory()
         {
             SetPageHeader("WORK LEDGER", "작업 기록");
@@ -1403,6 +1491,12 @@ namespace ProjectW.MilestonePrototype
             summary.Add(Metric("기록 이벤트", game.Tasks.Sum(task => task.Records?.Count ?? 0).ToString(), "EVENTS"));
             pageContent.Add(summary);
 
+            var filters = Box("desk-views");
+            AddViewTab(filters, "전체", historyFilter == 0, () => FilterHistory(0));
+            AddViewTab(filters, "진행 중", historyFilter == 1, () => FilterHistory(1));
+            AddViewTab(filters, "완료", historyFilter == 2, () => FilterHistory(2));
+            AddViewTab(filters, "실패", historyFilter == 3, () => FilterHistory(3));
+            pageContent.Add(filters);
             int visible = 0;
             foreach (WorkGroup work in game.Groups
                          .Where(group => group.Id != MilestoneSimulation.PlanningWorkId)
@@ -1410,7 +1504,8 @@ namespace ProjectW.MilestonePrototype
                              group, WorkTasks(group.Id), game.Day)))
             {
                 List<WorkTask> tasks = WorkTasks(work.Id);
-                if (!MilestoneRules.HasWorkHistory(work, tasks)) continue;
+                if (!ProjectWUiProjection.MatchesHistory(work.State, historyFilter) ||
+                    !MilestoneRules.HasWorkHistory(work, tasks)) continue;
                 visible++;
                 int endDay = MilestoneRules.WorkHistoryEndDay(work, tasks, game.Day);
                 int completedTasks = tasks.Count(task => task.State == TaskState.Complete);
@@ -1422,7 +1517,7 @@ namespace ProjectW.MilestonePrototype
                     work.State == WorkState.Failed ? "error" : "accent",
                     () => ShowWorkHistoryPopup(selectedWork, selectedTasks)));
             }
-            if (visible == 0) pageContent.Add(Empty("아직 시작된 작업 기록이 없습니다."));
+            if (visible == 0) pageContent.Add(Empty("조건에 맞는 업무 기록이 없습니다."));
         }
 
         private void ShowWorkHistoryPopup(WorkGroup work, List<WorkTask> tasks)
@@ -1722,51 +1817,49 @@ namespace ProjectW.MilestonePrototype
         private void BuildMail()
         {
             SetPageHeader("MESSAGE DESK", "메일");
-            var list = Section("수신함", "인사 면담, 중요 사건과 운영 알림을 확인합니다.");
-            int visibleMailCount = 0;
+            var columns = Box("card-grid");
+            var list = Section("수신함", $"읽지 않은 메일 {game.UnreadMailCount()}건");
+            int count = 0;
+            MailEvent selected = null;
             foreach (MailEvent mail in game.Mail.Where(game.IsMailVisibleInInbox)
                          .OrderBy(item => item.Read).ThenByDescending(item => item.ArrivalDay))
             {
-                visibleMailCount++;
-                MailEvent selectedMail = mail;
-                list.Add(CompactListRow(mail.Subject, $"D{mail.ArrivalDay:00} · {mail.From}",
-                    mail.Resolved ? "완료" : mail.IsCritical ? "중요" : mail.Read ? "읽음" : "NEW",
-                    mail.IsCritical && !mail.Resolved ? "error" : mail.Read ? "neutral" : "accent",
-                    () => ShowMailDetailPopup(selectedMail)));
+                count++;
+                if (mail == focusedLetter) selected = mail;
+                Button letter = ActionButton(mail.Subject, mail == focusedLetter ? "primary" : "secondary");
+                letter.AddToClassList("desk-letter");
+                letter.clicked += () => OpenLetter(mail);
+                list.Add(letter);
+                string state = mail.Resolved ? "완료" : mail.IsCritical ? "중요" : mail.Read ? "읽음" : "새 메일";
+                list.Add(Text($"D{mail.ArrivalDay:00} · {mail.From} · {state}", "muted"));
             }
-            if (visibleMailCount == 0) list.Add(Empty("도착한 메일이 없습니다."));
-            pageContent.Add(list);
+            if (count == 0) list.Add(Empty("도착한 메일이 없습니다."));
+            columns.Add(list);
+            var reader = Section(selected == null ? "메일 읽기" : selected.Subject,
+                selected == null ? "목록에서 메일을 선택하세요." : $"D{selected.ArrivalDay:00} · {selected.From}");
+            reader.AddToClassList("desk-note");
+            if (selected != null)
+            {
+                reader.Add(Text(selected.Body, "body"));
+                if (!string.IsNullOrEmpty(selected.Instruction))
+                    reader.Add(Text(selected.Instruction, "muted"));
+                if (selected.IsPersonnelRequest && !selected.Resolved)
+                    CompanyAction(reader, "인사 면담 열기", () => ShowPersonnelInterviewModal(selected));
+            }
+            columns.Add(reader);
+            pageContent.Add(columns);
         }
 
-        private void ShowMailDetailPopup(MailEvent mail)
+        private void OpenLetter(MailEvent mail)
         {
-            var overlay = Box("modal-overlay");
-            var dialog = Section(mail.Subject, $"D{mail.ArrivalDay:00} · {mail.From}");
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.style.flexGrow = 1f;
-            scroll.Add(Badge(mail.Resolved ? "완료" : mail.IsCritical ? "중요" : "수신",
-                mail.IsCritical && !mail.Resolved ? "error" : mail.Resolved ? "neutral" : "accent"));
-            scroll.Add(Text(WrapPopupText(mail.Body, 42), "body"));
-            if (!string.IsNullOrEmpty(mail.Instruction))
-                scroll.Add(Text(WrapPopupText(mail.Instruction, 42), mail.Resolved ? "caption" : "muted"));
-
-            if (mail.IsPersonnelRequest && !mail.Resolved)
-            {
-                Button interview = ActionButton("인사 면담 열기", "primary");
-                interview.clicked += () => ShowPersonnelInterviewModal(mail);
-                scroll.Add(interview);
-            }
-            dialog.Add(scroll);
-            Button close = ActionButton("닫기", "secondary");
-            close.clicked += () => ClosePopup(overlay);
-            dialog.Add(close);
-            ShowFloatingPopup(overlay, dialog);
+            focusedLetter = mail;
             if (!mail.Read)
             {
                 mail.Read = true;
                 ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot());
-                Navigate("mail");
             }
+            if (deskScroll != null) deskScroll.scrollOffset = new Vector2(0f, 0f);
+            Navigate("mail");
         }
 
         private void BuildStakeholderMailView(StakeholderRequestState request)
@@ -2438,6 +2531,13 @@ namespace ProjectW.MilestonePrototype
         private void BuildSettings()
         {
             SetPageHeader("SYSTEM", "설정");
+            var views = Box("desk-views");
+            AddViewTab(views, "화면 · 모션", settingsView == 0, () => OpenSettings(0));
+            AddViewTab(views, "데이터 · 업데이트", settingsView == 1, () => OpenSettings(1));
+            AddViewTab(views, "진행 상황", settingsView == 2, () => OpenSettings(2));
+            pageContent.Add(views);
+            if (settingsView == 1) { BuildDataSettings(); return; }
+            if (settingsView == 2) { BuildProgressSettings(); return; }
             var appearance = Section("화면", "명확한 계층과 접근 가능한 대비를 유지합니다.");
             Button theme = ActionButton(darkTheme ? "라이트 테마 사용" : "다크 테마 사용", "secondary");
             theme.clicked += ToggleTheme;
@@ -2449,13 +2549,30 @@ namespace ProjectW.MilestonePrototype
                 ? "현재 상태 변화는 이동·확대 없이 즉시 표시됩니다."
                 : "입력 반응은 70ms, 화면 전환은 최대 240ms의 짧은 모션을 사용합니다.", "caption"));
             pageContent.Add(appearance);
+            var motionNote = Section("보일링라인", "창 가장자리의 움직임은 화면이 응답 중이라는 표시입니다.");
+            motionNote.AddToClassList("desk-note");
+            motionNote.Add(Text("게임 시간의 진행 여부와 배속은 하단에 표시됩니다. 모션을 줄이면 선이 멈춥니다.", "body"));
+            pageContent.Add(motionNote);
+        }
+
+        private void OpenSettings(int view)
+        {
+            settingsView = view;
+            Navigate("settings");
+        }
+
+        private void BuildProgressSettings()
+        {
 
             var progress = Section("진행 상황", "화면과 패치 설정은 유지하고 현재 캠페인만 처음부터 다시 시작합니다.");
             Button resetProgress = ActionButton("진행상황 리셋", "danger");
             resetProgress.clicked += ShowProgressResetConfirmation;
             progress.Add(resetProgress);
             pageContent.Add(progress);
+        }
 
+        private void BuildDataSettings()
+        {
             var data = Section("게임 데이터", "공개 ProjectW 밸런싱 시트의 승인된 행을 검증한 뒤 로컬 개발 오버라이드로 사용합니다.");
             data.Add(Text(sheetDataStatus, sheetDataLoading ? "muted" : "body"));
             Button importSheet = ActionButton(sheetDataLoading ? "시트 불러오는 중" : "시트 데이터 불러오기", "primary");

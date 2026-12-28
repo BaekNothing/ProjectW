@@ -1,35 +1,35 @@
 .app-root {
-    --surface-canvas: rgb(244, 246, 250);
-    --surface-panel: rgb(255, 255, 255);
-    --surface-raised: rgb(250, 251, 253);
-    --surface-pressed: rgb(229, 233, 240);
-    --text-primary: rgb(25, 29, 36);
-    --text-secondary: rgb(101, 109, 123);
-    --border-subtle: rgb(218, 223, 231);
-    --accent: rgb(18, 113, 255);
-    --accent-soft: rgb(226, 238, 255);
+    --surface-canvas: rgb(233, 238, 233);
+    --surface-panel: rgb(255, 254, 247);
+    --surface-raised: rgb(245, 247, 239);
+    --surface-pressed: rgb(227, 235, 230);
+    --text-primary: rgb(25, 46, 57);
+    --text-secondary: rgb(72, 94, 95);
+    --border-subtle: rgb(194, 205, 198);
+    --accent: rgb(20, 99, 78);
+    --accent-soft: rgb(178, 238, 212);
     --success: rgb(24, 142, 83);
     --success-soft: rgb(225, 246, 235);
     --warning: rgb(180, 110, 5);
     --warning-soft: rgb(255, 243, 219);
     --error: rgb(205, 52, 62);
     --error-soft: rgb(255, 230, 232);
-    --timeline-grid: rgb(228, 232, 239);
-    --focus-ring: rgb(18, 113, 255);
-    --boiling-line: rgba(75, 61, 54, 0.52);
+    --timeline-grid: rgb(213, 222, 214);
+    --focus-ring: rgb(20, 99, 78);
+    --boiling-line: rgba(25, 46, 57, 0.68);
     color: var(--text-primary);
 }
 
 .app-root.theme-dark {
-    --surface-canvas: rgb(19, 22, 29);
-    --surface-panel: rgb(29, 33, 42);
-    --surface-raised: rgb(36, 41, 52);
+    --surface-canvas: rgb(17, 36, 44);
+    --surface-panel: rgb(37, 57, 69);
+    --surface-raised: rgb(43, 64, 76);
     --surface-pressed: rgb(51, 58, 72);
     --text-primary: rgb(241, 244, 249);
     --text-secondary: rgb(165, 174, 190);
     --border-subtle: rgb(58, 65, 80);
-    --accent: rgb(82, 158, 255);
-    --accent-soft: rgb(31, 57, 91);
+    --accent: rgb(131, 225, 196);
+    --accent-soft: rgb(27, 72, 68);
     --success: rgb(73, 207, 132);
     --success-soft: rgb(29, 68, 50);
     --warning: rgb(245, 179, 70);
