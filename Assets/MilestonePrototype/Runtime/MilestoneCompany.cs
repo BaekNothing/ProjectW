@@ -136,7 +136,11 @@ namespace ProjectW.MilestonePrototype
                     Amount = -paid, Cash = Resources, Payable = Company.Payable });
             }
             if (Company.Payable == 0) Company.InsolventSince = 0;
-            else if (Company.InsolventSince == 0) Company.InsolventSince = Day;
+            else if (Company.InsolventSince == 0)
+            {
+                Company.InsolventSince = Day;
+                Log($"지급 불능: 미지급액 {Woon(Company.Payable)} · {category}");
+            }
         }
 
         public int CompanyCapacity => IsCompany ? CompanyRules.Offices[Company.Office].Capacity : int.MaxValue;
@@ -487,7 +491,11 @@ namespace ProjectW.MilestonePrototype
             if (group.CompanyKind == CompanyOpportunityKind.Research)
             {
                 if (Company.Next(100) < 80) { Company.Technology[industry]++; Company.Portfolio[industry] += portfolioGain; RecordCompanyEvent(group.Name + " 성공"); }
-                else RecordCompanyEvent(group.Name + " 실패");
+                else
+                {
+                    RecordCompanyEvent(group.Name + " 실패");
+                    Log($"연구 실패: {group.Name}");
+                }
             }
             if (group.CompanyKind == CompanyOpportunityKind.Service)
             {
@@ -587,7 +595,12 @@ namespace ProjectW.MilestonePrototype
                     service.Costs = Math.Max(1, industry.ServiceCost + service.Customers / 20 - Company.Technology[service.Industry]);
                     ChangeFunds(service.Revenue, "서비스 매출 · " + industry.Service);
                     ChangeFunds(-service.Costs, "서비스 운영비 · " + industry.Service);
-                    if (service.Customers == 0) { service.Stage = CompanyServiceStage.Closed; RecordCompanyEvent(industry.Service + " 실패"); }
+                    if (service.Customers == 0)
+                    {
+                        service.Stage = CompanyServiceStage.Closed;
+                        RecordCompanyEvent(industry.Service + " 실패");
+                        Log($"서비스 실패: {industry.Service} · 고객 소진으로 서비스 종료");
+                    }
                 }
                 RecordCompanyEvent("주간 경영 현황");
             }
@@ -610,6 +623,7 @@ namespace ProjectW.MilestonePrototype
             if (reason == "엑싯") Company.ExitProceeds = CompanyValue * Company.FounderShare / 100;
             Company.Pending = null;
             RecordCompanyEvent(reason);
+            if (reason == "부도") Log("부도: 지급 불능 상태가 지속되어 기업 운영 종료");
             return true;
         }
     }

@@ -29,28 +29,46 @@ namespace ProjectW.MilestonePrototype
 
         public int Count => count;
 
-        public static bool IsRoutineScheduleLog(string log)
+        public static bool IsImportantActivityLog(string log)
         {
             if (string.IsNullOrEmpty(log)) return false;
             int separator = log.IndexOf("  ", StringComparison.Ordinal);
             if (separator < 0) return false;
             int start = separator + 2;
+            return log.IndexOf("사고:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("소프트 마감 초과:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("하드 마감 실패:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("제한 마감:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("시작 예약 불발:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("요청 계획 반려 ", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("제안 승인 취소:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("돌발임무 거절:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("퇴사:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("질병 악화:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("연구 실패:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("서비스 실패:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("지급 불능:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("부도:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf(": 일정 외 검진으로 당일 작업 중단", start, StringComparison.Ordinal) >= 0;
+        }
 
-            if (log.IndexOf("특이사항 없이 하루가 지났습니다.", start, StringComparison.Ordinal) == start ||
-                log.IndexOf(": 주말 휴식 · 피로 ", start, StringComparison.Ordinal) >= 0) return true;
-
-            // Daily output includes both fatigue and dissatisfaction, regardless of outcome.
-            if (log.IndexOf("(피로 +", start, StringComparison.Ordinal) >= 0 &&
-                log.IndexOf(" / 불만 +", start, StringComparison.Ordinal) >= 0) return true;
-
-            if (log.IndexOf("완료:", start, StringComparison.Ordinal) == start ||
-                log.IndexOf("여유 작업:", start, StringComparison.Ordinal) == start ||
-                log.IndexOf("마감 우선 처리:", start, StringComparison.Ordinal) == start ||
-                log.IndexOf(" 시작 예약:", start, StringComparison.Ordinal) >= 0) return true;
-
-            // Assignment records use an arrow. Keep preemption alerts because they report interruption.
-            return log.IndexOf(" → ", start, StringComparison.Ordinal) >= 0 &&
-                log.IndexOf("우선순위 선점:", start, StringComparison.Ordinal) != start;
+        public static bool IsImportantMail(MailEvent mail)
+        {
+            if (mail == null) return false;
+            if (mail.IsCritical) return true;
+            if (mail.IsPersonnelRequest)
+                return mail.PersonnelKind == PersonnelRequestKind.JobChange ||
+                    mail.PersonnelKind == PersonnelRequestKind.Illness;
+            if (mail.IsBossRequest) return mail.Risk == RiskLevel.High;
+            if (mail.IsWeeklyFieldReport && mail.WeeklyFieldItems != null)
+            {
+                foreach (WeeklyFieldDecisionItem item in mail.WeeklyFieldItems)
+                    if (item != null && item.Risk == RiskLevel.High &&
+                        (item.ResourceDelta < 0 || item.DeadlineDelta < 0)) return true;
+                return false;
+            }
+            return !mail.IsProposal && mail.Risk == RiskLevel.High &&
+                (mail.ResourceDelta < 0 || mail.DeadlineDelta < 0);
         }
 
         public NotificationEntry Get(int index)

@@ -1923,6 +1923,7 @@ namespace ProjectW.MilestonePrototype
                     member.Trust = 0;
                     member.Dissatisfaction = 100;
                     ApplyDepartureHandover(crewIndex);
+                    Log($"퇴사: {member.Name} · 담당 업무 인수인계");
                     break;
                 case PersonnelRequestKind.Illness:
                     member.InjuryDays = Math.Max(member.InjuryDays,
@@ -1930,6 +1931,7 @@ namespace ProjectW.MilestonePrototype
                     member.Trust -= 12;
                     member.Dissatisfaction += 15;
                     member.Mental -= 10;
+                    Log($"질병 악화: {member.Name} · {member.InjuryDays}일 부상");
                     break;
                 case PersonnelRequestKind.Vacation:
                     member.Trust -= 10;

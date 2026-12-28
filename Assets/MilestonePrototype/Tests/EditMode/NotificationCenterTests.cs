@@ -4,23 +4,63 @@ namespace ProjectW.MilestonePrototype.Tests
 {
     public sealed class NotificationCenterTests
     {
-        [TestCase("DAY 03  민수: 조사 대성공 +2일 (피로 +3 / 불만 +0)", true)]
-        [TestCase("DAY 03  민수: 조사 실패 +0일 (피로 +3 / 불만 +1)", true)]
-        [TestCase("DAY 03  민수 → 조사", true)]
-        [TestCase("DAY 03  조직 자동 배정: 민수 → 조사", true)]
-        [TestCase("DAY 03  병렬 지원 배치: 민수 → 조사", true)]
-        [TestCase("DAY 03  완료: 조사", true)]
-        [TestCase("DAY 06  특이사항 없이 하루가 지났습니다.", true)]
-        [TestCase("DAY 07  민수: 주말 휴식 · 피로 12/멘탈 회복", true)]
+        [TestCase("DAY 03  민수: 조사 대성공 +2일 (피로 +3 / 불만 +0)", false)]
+        [TestCase("DAY 03  민수: 조사 실패 +0일 (피로 +3 / 불만 +1)", false)]
+        [TestCase("DAY 03  민수 → 조사", false)]
+        [TestCase("DAY 03  조직 자동 배정: 민수 → 조사", false)]
+        [TestCase("DAY 03  병렬 지원 배치: 민수 → 조사", false)]
+        [TestCase("DAY 03  완료: 조사", false)]
+        [TestCase("DAY 06  특이사항 없이 하루가 지났습니다.", false)]
+        [TestCase("DAY 07  민수: 주말 휴식 · 피로 12/멘탈 회복", false)]
         [TestCase("DAY 07  민수: 승인된 휴가 시작 · 2일", false)]
-        [TestCase("DAY 03  사고: 민수가 2일 부상", false)]
-        [TestCase("DAY 03  시작 예약 불발: 조사", false)]
+        [TestCase("DAY 03  사고: 민수가 2일 부상", true)]
+        [TestCase("DAY 03  시작 예약 불발: 조사", true)]
         [TestCase("DAY 03  우선순위 선점: 민수의 조사 중단 → 긴급 작업", false)]
-        [TestCase("DAY 03  하드 마감 실패: 조사", false)]
+        [TestCase("DAY 03  하드 마감 실패: 조사", true)]
         [TestCase("DAY 03  채용 완료: 민수", false)]
-        public void RoutineScheduleLogsAreExcludedFromActivityNotifications(string log, bool expected)
+        [TestCase("DAY 30  급여 지급: 월 기본급 합계 100", false)]
+        [TestCase("DAY 03  보상: 조사 +100", false)]
+        [TestCase("DAY 03  관계: 민수 ↔ 영희 · 신뢰 상승", false)]
+        [TestCase("DAY 03  제한 마감: 조사 · 품질 감점", true)]
+        [TestCase("DAY 03  퇴사: 민수 · 담당 업무 인수인계", true)]
+        [TestCase("DAY 03  질병 악화: 민수 · 3일 부상", true)]
+        [TestCase("DAY 03  지급 불능: 미지급액 100 · 급여", true)]
+        [TestCase("DAY 03  연구 실패: 조사", true)]
+        [TestCase("DAY 03  서비스 실패: 조사 · 고객 소진으로 서비스 종료", true)]
+        [TestCase("DAY 03  부도: 지급 불능 상태가 지속되어 기업 운영 종료", true)]
+        public void OnlyImportantNegativeActivityLogsGenerateNotifications(string log, bool expected)
         {
-            Assert.That(NotificationCenter.IsRoutineScheduleLog(log), Is.EqualTo(expected));
+            Assert.That(NotificationCenter.IsImportantActivityLog(log), Is.EqualTo(expected));
+        }
+
+        [TestCase(PersonnelRequestKind.JobChange, true)]
+        [TestCase(PersonnelRequestKind.Illness, true)]
+        [TestCase(PersonnelRequestKind.Vacation, false)]
+        [TestCase(PersonnelRequestKind.SalaryIncrease, false)]
+        public void OnlySeriousPersonnelRequestsGenerateNotifications(PersonnelRequestKind kind, bool expected)
+        {
+            var mail = new MailEvent { IsPersonnelRequest = true, PersonnelKind = kind };
+            Assert.That(NotificationCenter.IsImportantMail(mail), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void CriticalAndNegativeHighRiskMailNotifyWhileRoutineMailDoesNot()
+        {
+            Assert.That(NotificationCenter.IsImportantMail(new MailEvent { IsCritical = true }), Is.True);
+            Assert.That(NotificationCenter.IsImportantMail(new MailEvent { IsMedicalReport = true }), Is.False);
+            Assert.That(NotificationCenter.IsImportantMail(new MailEvent { IsProposal = true, Risk = RiskLevel.High }), Is.False);
+            Assert.That(NotificationCenter.IsImportantMail(new MailEvent { Risk = RiskLevel.High, ResourceDelta = -5 }), Is.True);
+            Assert.That(NotificationCenter.IsImportantMail(new MailEvent { Risk = RiskLevel.High, ResourceDelta = 5 }), Is.False);
+        }
+
+        [Test]
+        public void WeeklyDigestNotifiesOnlyForSeriousNegativeItems()
+        {
+            var item = new WeeklyFieldDecisionItem { Risk = RiskLevel.High, DeadlineDelta = -2 };
+            var mail = new MailEvent { IsWeeklyFieldReport = true, WeeklyFieldItems = new[] { item } };
+            Assert.That(NotificationCenter.IsImportantMail(mail), Is.True);
+            item.DeadlineDelta = 2;
+            Assert.That(NotificationCenter.IsImportantMail(mail), Is.False);
         }
 
         [Test]

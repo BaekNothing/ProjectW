@@ -517,32 +517,39 @@ namespace ProjectW.MilestonePrototype
         private void CaptureNotifications()
         {
             float now = Time.unscaledTime;
+            bool added = false;
             foreach (MailEvent mail in game.Mail)
             {
                 if (mail.ArrivalDay > game.Day || knownMailIds.Contains(mail.Id)) continue;
                 knownMailIds.Add(mail.Id);
+                if (game.IsWeeklyFieldIncidentMail(mail) || !NotificationCenter.IsImportantMail(mail)) continue;
                 notifications.Add("메일",
                     mail.Subject, mail.Body, game.Day, now);
+                added = true;
             }
 
             int firstNewLog = 0;
             if (!string.IsNullOrEmpty(lastKnownSystemLog))
             {
                 int lastKnownIndex = game.SystemLog.LastIndexOf(lastKnownSystemLog);
-                firstNewLog = lastKnownIndex >= 0 ? lastKnownIndex + 1 : Math.Max(0, game.SystemLog.Count - 1);
+                firstNewLog = lastKnownIndex >= 0 ? lastKnownIndex + 1 : 0;
             }
             for (int index = firstNewLog; index < game.SystemLog.Count; index++)
             {
                 string log = game.SystemLog[index];
-                if (NotificationCenter.IsRoutineScheduleLog(log)) continue;
-                notifications.Add("활동", "운영 업데이트", log, game.Day, now);
+                if (!NotificationCenter.IsImportantActivityLog(log)) continue;
+                notifications.Add("활동", "중요 운영 알림", log, game.Day, now);
+                added = true;
             }
             lastKnownSystemLog = game.SystemLog.Count == 0
                 ? null
                 : game.SystemLog[game.SystemLog.Count - 1];
 
-            RefreshNotificationUi(now);
-            QueueEntrance(notificationToastHost, "motion-toast-enter");
+            if (added)
+            {
+                RefreshNotificationUi(now);
+                QueueEntrance(notificationToastHost, "motion-toast-enter");
+            }
         }
 
         private void RefreshNotificationUi(float now)
