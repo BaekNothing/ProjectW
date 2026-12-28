@@ -1226,6 +1226,10 @@ or the mouse wheel.
   width, the bottom border resizes height, and the bottom-right corner resizes both dimensions.
   The left border keeps the opposite edge fixed while resizing. An explicit `닫기` action remains
   pinned to the panel bottom regardless of body length or panel size.
+  All dialogs share a draggable title, a vertically scrollable body with hidden scrollbars, and a
+  fixed footer for dialog-wide actions. Text wraps at the available width with automatic height
+  after resizing. Item-specific controls remain with their entries in the body. The animated
+  outline stays outside the copy and the title has no decorative line.
   Page navigation never implicitly dismisses them. Blocking decision and confirmation popups use
   the same move/resize behavior while retaining their blocking backdrop and required decision.
 - A two-finger pinch on a window changes that window's width and height around the gesture center.
@@ -1257,7 +1261,7 @@ or the mouse wheel.
   day in a success badge and changes the pressed button to an accepted state. Concurrent recruitments cannot reserve the
   same candidate name.
 - Personnel interview content is contained in a vertically scrollable body and long Korean copy is
-  line-broken inside the popup so the request, effects, and decision controls form a vertical stack
+  wrapped to the available width above the pinned interview and decision controls so all elements
   and remain within its bounds without horizontal scrolling.
 - The crew list, detail, and messenger show trust toward the responsible officer on a 0–100 scale
   with a readable relationship summary.
