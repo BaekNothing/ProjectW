@@ -748,8 +748,10 @@ External data includes:
 - Activity and mail notifications use an explicit important-event filter. Report accidents, unexpected
   work interruptions, failed reservations, deadline violations, quality-loss closures, rejected plans,
   serious personnel risks, critical decisions, and business or financial failures. Routine output,
-  staffing, recruitment, rest, payments, successful operations, and ordinary mail stay in their
-  respective records and screens without generating notifications.
+  staffing, recruitment, rest, payments and successful operations stay in their
+  respective records and screens without generating notifications. Ordinary inbox mail and
+  nonurgent alerts go to history only. Only injuries, serious personnel events, critical decisions,
+  hard deadline failures, payment defaults and bankruptcy show a tagged card under the alert button.
 
 ## Gameplay Data Editor and Reload
 
