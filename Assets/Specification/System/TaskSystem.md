@@ -742,7 +742,8 @@ External data includes:
 - The command bar states what the next-day action will do, including why advancement is blocked or
   which event day will be reached. Clearing notification history requires explicit confirmation.
 - Routine Task output, completion, and successful assignment updates are available in the Schedule
-  and Task records and are excluded from activity notifications. Accidents, failed start reservations,
+  and Task records and are excluded from activity notifications. Uneventful day summaries and routine
+  weekend rest updates are also excluded. Accidents, failed start reservations,
   deadline failures, and other operational events remain eligible for notifications.
 
 ## Gameplay Data Editor and Reload
