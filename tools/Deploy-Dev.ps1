@@ -30,7 +30,29 @@ function Test-GeneratedSettingsChange([string]$path, [string]$from = 'HEAD', [st
         $lines[0] -cmatch '^-[ ]+Hash: [0-9a-f]{32}$' -and $lines[1] -cmatch '^\+[ ]+Hash: [0-9a-f]{32}$'
 }
 
+function Test-StudioTextureAdditions([string]$path, [string]$from, [string]$to) {
+    # Allow only complete new PNG entries from RemoteUiAssetSetup. Group settings,
+    # removals and changes to existing addresses still require base review.
+    $lines = @(Invoke-Git diff --unified=0 $from $to -- $path |
+        Where-Object { $_ -match '^[+-]' -and $_ -notmatch '^(\+\+\+|---)' })
+    if (!$lines.Count -or $lines.Count % 5) { return $false }
+    for ($i = 0; $i -lt $lines.Count; $i += 5) {
+        if ($lines[$i] -cnotmatch '^\+  - m_GUID: ([a-f0-9]{32})$') { return $false }
+        $guid = $Matches[1]
+        if ($lines[$i+1] -cnotmatch '^\+    m_Address: ui/studio/([a-z0-9_-]+)$') { return $false }
+        $png = "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/$($Matches[1]).png"
+        if ($lines[$i+2] -cne '+    m_ReadOnly: 0' -or
+            $lines[$i+3] -cne '+    m_SerializedLabels: []' -or
+            $lines[$i+4] -cne '+    FlaggedDuringContentUpdateRestriction: 0') { return $false }
+        if (!(Invoke-Git ls-tree --name-only $to -- $png)) { return $false }
+        if ((Invoke-Git show "${to}:$png.meta") -cnotcontains "guid: $guid") { return $false }
+    }
+    return $true
+}
+
 function Get-ChangeKind([string]$path) {
+    if ($path -ceq 'Assets/AddressableAssetsData/AssetGroups/ProjectW Remote UI.asset' -and
+        (Test-StudioTextureAdditions $path $base $source)) { return 'Patch' }
     if ($path -match '^Assets/MilestonePrototype/(Runtime/|RemoteAssets/|Resources/task-system\.json(\.meta)?$)') { return 'Patch' }
     if ($path -match '^Assets/(Specification/|MilestonePrototype/Tests/)') { return 'None' }
     if ($path -match '^(Assets/|Packages/|ProjectSettings/)') { return 'Apk' }
