@@ -269,10 +269,21 @@ namespace ProjectW.MilestonePrototype
             if (!IsCompany || industry < 0 || industry >= CompanyRules.Industries.Length) return 0;
             int market = Math.Max(10, Math.Min(300, Company.Market[industry]));
             int portfolioBonus = Math.Min(300, Company.Portfolio[industry] * 35);
+            int primaryMultiplier = Company.PrimaryIndustry == industry + 1 ? 150 : 100;
             if (source == CompanyOpportunitySource.ExternalOffer)
-                return Math.Max(1, market * (100 + portfolioBonus) / 100);
+                return Math.Max(1, market * (100 + portfolioBonus) / 100 * primaryMultiplier / 100);
             int capability = 45 + Company.Experience[industry] * 12 + Company.Technology[industry] * 18;
-            return Math.Max(1, market * (capability + portfolioBonus / 2) / 100);
+            return Math.Max(1, market * (capability + portfolioBonus / 2) / 100 * primaryMultiplier / 100);
+        }
+
+        public bool SetCompanyPrimaryIndustry(int industry)
+        {
+            if (!IsCompany || industry < -1 || industry >= CompanyRules.Industries.Length) return false;
+            Company.PrimaryIndustry = industry + 1;
+            RecordCompanyEvent(industry < 0
+                ? "주력 분야 지정 해제"
+                : "주력 분야 변경 · " + CompanyRules.Industries[industry].Name);
+            return true;
         }
 
         private int ChooseOpportunityIndustry(CompanyOpportunitySource source)

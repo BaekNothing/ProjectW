@@ -398,51 +398,53 @@ namespace ProjectW.MilestonePrototype
             closingCash[periods - 1] = game.Resources;
             maximumCash = Math.Max(maximumCash, Math.Max(0, game.Resources));
 
-            var chart = Section("최근 8주 재무 추이", "막대는 주간 영업 매출·비용, 아래 차트는 주말 현금 잔액입니다. 두 차트는 서로 다른 축을 사용합니다.");
+            var chart = Section("최근 8주 재무 추이", "선은 주간 영업 매출·비용과 주말 현금 잔액의 변화를 나타냅니다. 두 차트는 서로 다른 축을 사용합니다.");
             var legend = Box("finance-chart-legend");
             legend.Add(Badge("매출", "success"));
             legend.Add(Badge("비용", "warning"));
             chart.Add(legend);
 
-            var flowChart = Box("finance-column-chart");
+            var flowValues = Box("finance-line-values");
             for (int i = 0; i < periods; i++)
             {
                 int start = firstDay + i * 7;
                 int end = Math.Min(game.Day, start + 6);
-                var column = Box("finance-week-column");
-                var values = Box("finance-week-values");
+                var values = Box("finance-line-value-column");
                 values.Add(Text(MilestoneSimulation.Woon(revenue[i]), "finance-value-success"));
                 values.Add(Text(MilestoneSimulation.Woon(costs[i]), "finance-value-warning"));
-                column.Add(values);
-                var bars = Box("finance-column-bars");
-                var revenueBar = Box("finance-column-bar");
-                revenueBar.AddToClassList("is-revenue");
-                revenueBar.style.height = Math.Max(4, revenue[i] * 112 / maximum);
-                var costBar = Box("finance-column-bar");
-                costBar.AddToClassList("is-cost");
-                costBar.style.height = Math.Max(4, costs[i] * 112 / maximum);
-                bars.Add(revenueBar);
-                bars.Add(costBar);
-                column.Add(bars);
-                column.Add(Text($"D{start}–{end}", "finance-axis-label"));
-                flowChart.Add(column);
+                values.Add(Text($"D{start}–{end}", "finance-axis-label"));
+                flowValues.Add(values);
             }
+            chart.Add(flowValues);
+            var flowChart = Box("finance-line-chart");
+            var revenueLine = new FinancialLineChartElement(revenue, maximum);
+            revenueLine.AddToClassList("finance-line-layer");
+            revenueLine.AddToClassList("is-revenue");
+            var costLine = new FinancialLineChartElement(costs, maximum);
+            costLine.AddToClassList("finance-line-layer");
+            costLine.AddToClassList("is-cost");
+            flowChart.Add(revenueLine);
+            flowChart.Add(costLine);
             chart.Add(flowChart);
 
             chart.Add(Text("주말 현금 잔액", "eyebrow"));
-            var cashChart = Box("finance-cash-chart");
+            var cashValues = Box("finance-line-values");
             for (int i = 0; i < periods; i++)
             {
                 int start = firstDay + i * 7;
                 int end = Math.Min(game.Day, start + 6);
-                var column = Box("finance-cash-column");
+                var column = Box("finance-line-value-column");
                 column.Add(Text(MilestoneSimulation.Woon(closingCash[i]), "finance-cash-value"));
-                var cashBar = Box("finance-cash-bar");
-                cashBar.style.height = Math.Max(4, Math.Max(0, closingCash[i]) * 68 / maximumCash);
-                column.Add(cashBar);
                 column.Add(Text($"D{start}–{end}", "finance-axis-label"));
-                cashChart.Add(column);
+                cashValues.Add(column);
             }
+            chart.Add(cashValues);
+            var cashChart = Box("finance-line-chart");
+            cashChart.AddToClassList("is-cash");
+            var cashLine = new FinancialLineChartElement(closingCash, maximumCash);
+            cashLine.AddToClassList("finance-line-layer");
+            cashLine.AddToClassList("is-cash");
+            cashChart.Add(cashLine);
             chart.Add(cashChart);
             return chart;
         }
@@ -534,6 +536,14 @@ namespace ProjectW.MilestonePrototype
                 market.Add(DashboardBar("완료 포트폴리오", Math.Min(100, company.Portfolio[i] * 10), company.Portfolio[i].ToString(), "success"));
                 market.Add(DashboardBar(industry.Technology, Math.Min(100, company.Technology[i] * 10), company.Technology[i].ToString(), "accent"));
                 market.Add(Text($"기회 상대지수  외부 {game.CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.ExternalOffer)} · 내부 기획 {game.CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.InternalPlan)}", "caption"));
+                bool isPrimary = company.PrimaryIndustry == i + 1;
+                int industryIndex = i;
+                CompanyAction(market, isPrimary ? "주력 분야 해제" : "주력 분야로 지정", () =>
+                {
+                    if (game.SetCompanyPrimaryIndustry(isPrimary ? -1 : industryIndex))
+                        SaveAndRefresh(activePage);
+                });
+                if (isPrimary) market.Add(Badge("현재 주력 분야 · 기회 지수 +50%", "accent"));
                 market.Add(Text($"외주  {industry.Contract}", "body"));
                 market.Add(Text($"서비스  {industry.Service} · {industry.BusinessModel}", "body"));
                 market.Add(Text($"연구  {industry.Technology}", "body"));

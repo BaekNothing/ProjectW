@@ -164,6 +164,8 @@ namespace ProjectW.MilestonePrototype
         public int[] Experience;
         public int[] Portfolio;
         public int[] Technology;
+        // Zero means no preference; otherwise this stores the one-based industry index so old saves remain neutral.
+        public int PrimaryIndustry;
         public CompanyOpportunity Pending;
         public List<CompanyService> Services = new List<CompanyService>();
         public List<CompanyLedgerEntry> Ledger = new List<CompanyLedgerEntry>();

@@ -193,4 +193,57 @@ namespace ProjectW.MilestonePrototype
             painter.ClosePath();
         }
     }
+
+    public sealed class FinancialLineChartElement : VisualElement
+    {
+        private readonly int[] values;
+        private readonly int maximum;
+
+        public FinancialLineChartElement(int[] values, int maximum)
+        {
+            this.values = values ?? new int[0];
+            this.maximum = Math.Max(1, maximum);
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Draw;
+        }
+
+        private void Draw(MeshGenerationContext context)
+        {
+            float width = resolvedStyle.width;
+            float height = resolvedStyle.height;
+            if (values.Length == 0 || width <= 1f || height <= 1f) return;
+
+            Painter2D painter = context.painter2D;
+            painter.lineWidth = BoilingLineGeometry.ScaledStrokeWidth(1.8f);
+            painter.strokeColor = resolvedStyle.color;
+            painter.lineCap = LineCap.Round;
+            painter.lineJoin = LineJoin.Round;
+            painter.BeginPath();
+
+            if (values.Length == 1)
+            {
+                float y = ValueY(values[0], height);
+                painter.MoveTo(new Vector2(0f, y));
+                painter.LineTo(new Vector2(width, y));
+            }
+            else
+            {
+                for (int index = 0; index < values.Length; index++)
+                {
+                    float x = width * index / (values.Length - 1);
+                    float y = ValueY(values[index], height);
+                    if (index == 0) painter.MoveTo(new Vector2(x, y));
+                    else painter.LineTo(new Vector2(x, y));
+                }
+            }
+
+            painter.Stroke();
+        }
+
+        private float ValueY(int value, float height)
+        {
+            float normalized = Math.Max(0f, Math.Min(1f, value / (float)maximum));
+            return height - normalized * height;
+        }
+    }
 }

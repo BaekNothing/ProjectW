@@ -503,13 +503,25 @@ namespace ProjectW.MilestonePrototype
                 firstNewLog = lastKnownIndex >= 0 ? lastKnownIndex + 1 : Math.Max(0, game.SystemLog.Count - 1);
             }
             for (int index = firstNewLog; index < game.SystemLog.Count; index++)
-                notifications.Add("활동", "운영 업데이트", game.SystemLog[index], game.Day, now);
+            {
+                string log = game.SystemLog[index];
+                notifications.Add("활동", "운영 업데이트", log, game.Day, now,
+                    !IsRoutineTaskCompletionLog(log));
+            }
             lastKnownSystemLog = game.SystemLog.Count == 0
                 ? null
                 : game.SystemLog[game.SystemLog.Count - 1];
 
             RefreshNotificationUi(now);
             QueueEntrance(notificationToastHost, "motion-toast-enter");
+        }
+
+        private static bool IsRoutineTaskCompletionLog(string log)
+        {
+            if (string.IsNullOrEmpty(log)) return false;
+            int messageStart = log.IndexOf("  ", StringComparison.Ordinal);
+            return messageStart >= 0 && log.IndexOf("완료:", messageStart + 2,
+                StringComparison.Ordinal) == messageStart + 2;
         }
 
         private void RefreshNotificationUi(float now)

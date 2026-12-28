@@ -240,6 +240,33 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void PrimaryIndustryCanBeChangedAnyTimeAndPersists()
+        {
+            var game = new MilestoneSimulation(73);
+            int firstBase = game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer);
+            int secondBase = game.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer);
+
+            Assert.That(game.SetCompanyPrimaryIndustry(0), Is.True);
+            Assert.That(game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer),
+                Is.EqualTo(firstBase * 150 / 100));
+            Assert.That(game.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer),
+                Is.EqualTo(secondBase));
+            Assert.That(game.SetCompanyPrimaryIndustry(1), Is.True);
+            Assert.That(game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer),
+                Is.EqualTo(firstBase));
+
+            string json = JsonUtility.ToJson(game.CreateSnapshot());
+            var restored = new MilestoneSimulation(1);
+            Assert.That(restored.Restore(JsonUtility.FromJson<CampaignSnapshot>(json)), Is.True);
+            Assert.That(restored.Company.PrimaryIndustry, Is.EqualTo(2));
+            Assert.That(restored.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer),
+                Is.EqualTo(secondBase * 150 / 100));
+            Assert.That(restored.SetCompanyPrimaryIndustry(-1), Is.True);
+            Assert.That(restored.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer),
+                Is.EqualTo(secondBase));
+        }
+
+        [Test]
         public void FatesAreRuntimeTriggersWithPerRunLimitsAndSavedUsage()
         {
             var game = new MilestoneSimulation(314);

@@ -42,5 +42,16 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(center.ActiveBannerAt(7f, 1).Title, Is.EqualTo("표시 1"));
             Assert.That(center.NextExpiry(7f), Is.EqualTo(10f));
         }
+
+        [Test]
+        public void HistoryOnlyEntryRemainsAvailableWithoutCreatingBanner()
+        {
+            var center = new NotificationCenter(10, 6f);
+            center.Add("활동", "운영 업데이트", "DAY 03  완료: 조사", 3, 10f, false);
+
+            Assert.That(center.Count, Is.EqualTo(1));
+            Assert.That(center.Get(0).Message, Does.Contain("완료:"));
+            Assert.That(center.ActiveBannerCount(10f, 3), Is.Zero);
+        }
     }
 }

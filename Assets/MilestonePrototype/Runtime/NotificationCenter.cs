@@ -37,6 +37,12 @@ namespace ProjectW.MilestonePrototype
 
         public void Add(string category, string title, string message, int day, float now)
         {
+            Add(category, title, message, day, now, true);
+        }
+
+        public void Add(string category, string title, string message, int day, float now,
+            bool showBanner)
+        {
             int last = Math.Min(count, history.Length - 1);
             for (int index = last; index > 0; index--)
                 history[index] = history[index - 1];
@@ -47,7 +53,7 @@ namespace ProjectW.MilestonePrototype
                 Title = title ?? string.Empty,
                 Message = message ?? string.Empty,
                 Day = day,
-                ExpiresAt = now + bannerDurationSeconds
+                ExpiresAt = showBanner ? now + bannerDurationSeconds : now
             };
             if (count < history.Length) count++;
         }
