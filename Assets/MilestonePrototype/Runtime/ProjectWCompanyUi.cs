@@ -68,6 +68,7 @@ namespace ProjectW.MilestonePrototype
             if (companySpeedMenu.style.display == DisplayStyle.Flex)
             { companySpeedMenu.style.display = DisplayStyle.None; return; }
             companySpeedMenu.Clear();
+            AddBoilingLine(companySpeedMenu, BoilingLineMode.Frame, "boiling-line-frame", 1.35f, 1.5f);
             foreach (int speed in new[] { 1, 2, 4, 8, 0 })
             {
                 int selectedSpeed = speed;

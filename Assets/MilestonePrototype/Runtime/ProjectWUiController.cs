@@ -20,7 +20,6 @@ namespace ProjectW.MilestonePrototype
         private const int TimelineDays = 21;
         private const float DayWidth = 64f;
         private const int NotificationHistoryLimit = 50;
-        private const int VisibleBannerLimit = 3;
         private const float NotificationBannerSeconds = 6f;
         private const string AutomationKey = "projectw.simulation.automation.v1";
         private const string SimulationSpeedKey = "projectw.simulation.speed.v1";
@@ -52,7 +51,6 @@ namespace ProjectW.MilestonePrototype
         private NotificationCenter notifications;
         private readonly List<string> knownMailIds = new List<string>();
         private string lastKnownSystemLog;
-        private float nextNotificationExpiry = float.MaxValue;
         private float motionReleaseAt = float.MaxValue;
         private float notificationPanelHideAt = float.MaxValue;
         private IPatchDiagnostics diagnostics;
@@ -250,6 +248,7 @@ namespace ProjectW.MilestonePrototype
             pageTitle = Require<Label>("page-title");
             dayLabel = Require<Label>("day-label");
             resourceLabel = Require<Label>("resource-label");
+            BuildCashIndicator();
             commandHint = Require<Label>("command-hint");
             nextDayButton = Require<Button>("next-day-button");
             skipEventButton = ActionButton("□ 다음 이벤트까지", "secondary");
@@ -416,14 +415,14 @@ namespace ProjectW.MilestonePrototype
 
             notificationToastHost = Box("notification-toast-host");
             notificationToastHost.style.position = Position.Absolute;
-            notificationToastHost.style.right = 20f;
+            notificationToastHost.style.left = 208f;
             notificationToastHost.style.bottom = 88f;
-            notificationToastHost.style.width = 360f;
+            notificationToastHost.style.width = 420f;
             desktopScreen.Add(notificationToastHost);
 
             notificationPanel = Box("section-card");
             AddBoilingLine(notificationPanel, BoilingLineMode.Frame,
-                "boiling-line-frame", 0.95f, 1.25f);
+                "boiling-line-frame", 1.4f, 1.65f);
             notificationPanel.AddToClassList("notification-panel");
             notificationPanel.style.position = Position.Absolute;
             notificationPanel.style.right = 18f;
@@ -432,7 +431,7 @@ namespace ProjectW.MilestonePrototype
             notificationPanel.style.maxHeight = 520f;
             notificationPanel.style.display = DisplayStyle.None;
             desktopScreen.Add(notificationPanel);
-            RefreshNotificationUi(Time.unscaledTime);
+            RefreshNotificationUi();
         }
 
         private void ToggleNotificationHistory()
@@ -463,6 +462,8 @@ namespace ProjectW.MilestonePrototype
         private void RebuildNotificationHistory()
         {
             notificationPanel.Clear();
+            AddBoilingLine(notificationPanel, BoilingLineMode.Horizontal,
+                "boiling-line-inbox", 1.2f, 1.5f);
             AddBoilingLine(notificationPanel, BoilingLineMode.Frame,
                 "boiling-line-frame", 0.95f, 1.25f);
             var header = Box("page-toolbar");
@@ -506,6 +507,9 @@ namespace ProjectW.MilestonePrototype
 
         private void ResetNotificationTracking()
         {
+            motion.Reset(game.Day, game.Resources);
+            HideBanner(true);
+            if (cashDelta != null) cashDelta.style.display = DisplayStyle.None;
             knownMailIds.Clear();
             foreach (MailEvent mail in game.Mail)
                 if (mail.ArrivalDay <= game.Day) knownMailIds.Add(mail.Id);
@@ -525,6 +529,7 @@ namespace ProjectW.MilestonePrototype
                 if (game.IsWeeklyFieldIncidentMail(mail) || !NotificationCenter.IsImportantMail(mail)) continue;
                 notifications.Add("메일",
                     mail.Subject, mail.Body, game.Day, now);
+                motion.QueueAlert();
                 added = true;
             }
 
@@ -539,34 +544,24 @@ namespace ProjectW.MilestonePrototype
                 string log = game.SystemLog[index];
                 if (!NotificationCenter.IsImportantActivityLog(log)) continue;
                 notifications.Add("활동", "중요 운영 알림", log, game.Day, now);
+                motion.QueueAlert();
                 added = true;
             }
             lastKnownSystemLog = game.SystemLog.Count == 0
                 ? null
                 : game.SystemLog[game.SystemLog.Count - 1];
 
-            if (added)
-            {
-                RefreshNotificationUi(now);
-                QueueEntrance(notificationToastHost, "motion-toast-enter");
-            }
+            if (added) RefreshNotificationUi();
         }
 
-        private void RefreshNotificationUi(float now)
+        private void RefreshNotificationUi()
         {
             notificationButton.text = $"알림 {notifications.Count}";
-            notificationToastHost.Clear();
-            int count = notifications.ActiveBannerCount(now, VisibleBannerLimit);
-            for (int index = 0; index < count; index++)
+            if (notifications.Count == 0)
             {
-                NotificationEntry entry = notifications.ActiveBannerAt(now, index);
-                var toast = Box("section-card");
-                toast.Add(Badge(entry.Category, entry.Category == "메일" ? "accent" : "neutral"));
-                toast.Add(Text(entry.Title, "summary-title"));
-                toast.Add(Text(entry.Message, "muted"));
-                notificationToastHost.Add(toast);
+                motion.ClearAlerts();
+                HideBanner(true);
             }
-            nextNotificationExpiry = notifications.NextExpiry(now);
             if (notificationPanel.style.display == DisplayStyle.Flex) RebuildNotificationHistory();
         }
 
@@ -612,6 +607,10 @@ namespace ProjectW.MilestonePrototype
                     button == historyNavigationButton ? page == "history" :
                     button.name == "nav-" + page);
 
+            candidateChip = stampingChip = null;
+            candidateResult = TaskOutcome.None;
+            burst = deadlinePen = null;
+            highlightedWork = null;
             pageContent.Clear();
             switch (page)
             {
@@ -625,6 +624,7 @@ namespace ProjectW.MilestonePrototype
             }
             RefreshChrome();
             ShowBlockingModalIfNeeded();
+            FinishDeskPage();
         }
 
         private void RefreshChrome()
@@ -914,7 +914,24 @@ namespace ProjectW.MilestonePrototype
             var label = Box("gantt-work-label");
             var title = Box("gantt-label-title-row");
             title.Add(Text(work.Name, "gantt-work-title"));
-            title.Add(Badge(ProjectWUiProjection.WorkDeadlineLabel(work, game.Day), DeadlineIntent(work)));
+            bool risk = DeskMotionState.DeadlineRisk(work, game.Day);
+            Label due = Badge(ProjectWUiProjection.WorkDeadlineLabel(work, game.Day), risk ? "error" : DeadlineIntent(work));
+            if (risk)
+            {
+                var pen = new BoilingLineElement(BoilingLineMode.Pen, 0f, 1.7f);
+                pen.AddToClassList("deadline-pen");
+                due.Add(pen);
+                if (!reduceMotion && deadlinePen == null && motion.PreviousDay < game.Day &&
+                    !DeskMotionState.DeadlineRisk(work, motion.PreviousDay))
+                {
+                    penAt = Time.unscaledTime;
+                    deadlinePen = pen;
+                    highlightedWork = label;
+                    label.AddToClassList("deadline-highlight");
+                }
+                else pen.SetProgress(1f);
+            }
+            title.Add(due);
             label.Add(title);
             label.Add(Text($"{WorkStateLabel(work.State)} · 우선순위 {work.Priority + 1}", "caption"));
             labels.Add(label);
@@ -968,23 +985,7 @@ namespace ProjectW.MilestonePrototype
             bar.Add(progress);
             bar.Add(Text($"{projection.Progress01 * 100f:0}%", "gantt-bar-text"));
             if (terminalDay == 0 || task.StartedDay > 0 || task.CompletedDay > 0) row.Add(bar);
-            if (task.Records != null)
-                foreach (TaskRecord record in task.Records)
-                {
-                    if (record == null || record.Kind != RecordKind.Output ||
-                        record.Outcome == TaskOutcome.None ||
-                        record.Day < startDay || record.Day >= startDay + timelineDays) continue;
-                    TaskRecord selectedRecord = record;
-                    WorkTask selectedTask = task;
-                    var outcome = new Button();
-                    outcome.text = TaskOutcomeMark(record.Outcome);
-                    outcome.AddToClassList("gantt-outcome-chip");
-                    outcome.AddToClassList("is-" + TaskOutcomeIntent(record.Outcome));
-                    outcome.style.left = (record.Day - startDay) * DayWidth + DayWidth * .5f - 15f;
-                    outcome.clicked += () => ShowTaskOutcomePopup(selectedTask, selectedRecord);
-                    outcome.Add(Box("gantt-outcome-tail"));
-                    row.Add(outcome);
-                }
+            if (task.Records != null) AddOutcomeChips(row, task, startDay, timelineDays);
             timeline.Add(row);
         }
 
@@ -1114,13 +1115,28 @@ namespace ProjectW.MilestonePrototype
         {
             if (task == null || record == null) return;
             var overlay = Box("modal-overlay");
-            var dialog = Section(TaskOutcomeLabel(record.Outcome),
-                $"D{record.Day:00} · {record.Actor} · {task.Name}");
-            dialog.Add(Badge(TaskOutcomeLabel(record.Outcome),
-                record.Outcome == TaskOutcome.Failure ? "error" : "success"));
-            dialog.Add(Text($"산출 +{record.Output:0.#}인일", "summary-title"));
-            dialog.Add(Text(record.Parallel ? "병행 작업으로 수행" : "주 작업으로 수행", "body"));
-            dialog.Add(Text(string.IsNullOrEmpty(record.Text) ? "기록된 설명 없음" : record.Text, "caption"));
+            var dialog = Section("작업 결과", $"D{record.Day:00} · {task.Name}");
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1f;
+            foreach (TaskRecord entry in task.Records)
+            {
+                if (entry == null || entry.Day != record.Day || entry.Kind != RecordKind.Output ||
+                    entry.Outcome == TaskOutcome.None) continue;
+                scroll.Add(Badge(TaskOutcomeLabel(entry.Outcome),
+                    entry.Outcome == TaskOutcome.Failure ? "error" : "success"));
+                scroll.Add(Text($"{entry.Actor} · 산출 +{entry.Output:0.#}인일", "summary-title"));
+                scroll.Add(Text(entry.Parallel ? "병행 작업으로 수행" : "주 작업으로 수행", "body"));
+                scroll.Add(Text(string.IsNullOrEmpty(entry.Text) ? "기록된 설명 없음" : entry.Text, "muted"));
+            }
+            dialog.Add(scroll);
+            if (task.Deadline != int.MaxValue)
+                CompanyAction(dialog, $"D{task.Deadline} 마감 · 배치 확인", () =>
+                {
+                    ClosePopup(overlay);
+                    focusedTaskId = task.Id;
+                    if (deskScroll != null) deskScroll.scrollOffset = new Vector2(0f, 0f);
+                    Navigate("schedule");
+                });
             Button close = ActionButton("닫기", "secondary");
             close.clicked += () => ClosePopup(overlay);
             dialog.Add(close);
@@ -2727,7 +2743,7 @@ namespace ProjectW.MilestonePrototype
             activeStakeholderRequestId = null;
             notifications.Clear();
             ResetNotificationTracking();
-            RefreshNotificationUi(Time.unscaledTime);
+            RefreshNotificationUi();
             simulatedDayElapsed = 0f;
             lastAutomationUpdateAt = Time.unscaledTime;
         }
@@ -2760,7 +2776,7 @@ namespace ProjectW.MilestonePrototype
             {
                 notifications.Clear();
                 ClosePopup(overlay);
-                RefreshNotificationUi(Time.unscaledTime);
+                RefreshNotificationUi();
             };
             Button cancel = ActionButton("취소", "secondary");
             cancel.clicked += () => ClosePopup(overlay);
@@ -2783,7 +2799,7 @@ namespace ProjectW.MilestonePrototype
                 game.SetAutomaticOperations(automationEnabled);
                 notifications.Clear();
                 ResetNotificationTracking();
-                RefreshNotificationUi(Time.unscaledTime);
+                RefreshNotificationUi();
                 modalHost.Clear();
                 ShowTitle();
             };
@@ -2809,7 +2825,7 @@ namespace ProjectW.MilestonePrototype
                 activeStakeholderRequestId = null;
                 notifications.Clear();
                 ResetNotificationTracking();
-                RefreshNotificationUi(Time.unscaledTime);
+                RefreshNotificationUi();
                 ClosePopup(overlay);
                 Navigate("overview");
             };
@@ -3052,6 +3068,7 @@ namespace ProjectW.MilestonePrototype
             BoilingLineElement.SetReducedMotion(reduceMotion);
             appRoot.EnableInClassList("reduce-motion", reduceMotion);
             if (!reduceMotion) return;
+            cashDelta?.RemoveFromClassList("cash-fade");
             ReleaseEntranceClasses();
             if (notificationPanelClosing)
             {
@@ -3084,8 +3101,7 @@ namespace ProjectW.MilestonePrototype
                 notificationPanel.RemoveFromClassList("motion-panel-exit");
                 notificationPanel.style.display = DisplayStyle.None;
             }
-            if (notifications != null && now >= nextNotificationExpiry)
-                RefreshNotificationUi(now);
+            TickDeskMotion(now);
         }
 
         private void UpdateAutomaticSimulation(float now)
@@ -3136,7 +3152,7 @@ namespace ProjectW.MilestonePrototype
 
         private bool HasOpenPopup() =>
             modalHost != null &&
-            modalHost.Q<VisualElement>(className: "modal-overlay") != null;
+            modalHost.Q<VisualElement>(className: "live-popup") != null;
 
         private void ShowWorkerDetailPopup(string taskId, int crewIndex)
         {
@@ -3233,7 +3249,11 @@ namespace ProjectW.MilestonePrototype
             float popupHeight = viewportHeight > 0f ? Math.Min(620f, Math.Max(260f, viewportHeight - 32f)) : 520f;
             float popupLeft = ProjectWUiProjection.CenteredPopupOffset(viewportWidth, popupWidth);
             float popupTop = ProjectWUiProjection.CenteredPopupOffset(viewportHeight, popupHeight);
+            overlay.AddToClassList("live-popup");
             dialog.AddToClassList("popup-window");
+            AddBoilingLine(dialog, BoilingLineMode.Frame, "boiling-line-popup", 1.6f, 1.6f);
+            AddBoilingLine(dialog.Q<VisualElement>(className: "section-title"),
+                BoilingLineMode.Horizontal, "boiling-line-heading", 1.25f, 1.5f);
             dialog.style.position = Position.Absolute;
             dialog.style.left = popupLeft;
             dialog.style.top = popupTop;
@@ -3358,12 +3378,23 @@ namespace ProjectW.MilestonePrototype
             AddResizeBorder("is-corner", false, true, true);
             overlay.Add(dialog);
             modalHost.Add(overlay);
-            QueueEntrance(modalHost, "motion-modal-enter");
+            enteringPopup?.RemoveFromClassList("motion-modal-enter");
+            enteringPopup = overlay;
+            QueueEntrance(overlay, "motion-modal-enter");
         }
 
-        private static void ClosePopup(VisualElement overlay)
+        private void ClosePopup(VisualElement overlay)
         {
-            overlay?.RemoveFromHierarchy();
+            if (overlay == null) return;
+            if (reduceMotion) { overlay.RemoveFromHierarchy(); return; }
+            // Release the simulation gate immediately. Only the disabled visual fades out.
+            closingPopup?.RemoveFromHierarchy();
+            closingPopup = overlay;
+            overlay.name = string.Empty;
+            overlay.RemoveFromClassList("live-popup");
+            overlay.SetEnabled(false);
+            overlay.AddToClassList("motion-modal-exit");
+            closeAt = Time.unscaledTime + .13f;
         }
 
         private void QueueEntrance(VisualElement element, string className)
@@ -3371,13 +3402,15 @@ namespace ProjectW.MilestonePrototype
             if (reduceMotion || element == null) return;
             element.RemoveFromClassList(className);
             element.AddToClassList(className);
-            motionReleaseAt = Time.unscaledTime + 0.01f;
+            motionReleaseAt = Time.unscaledTime + 0.035f;
         }
 
         private void ReleaseEntranceClasses()
         {
             motionReleaseAt = float.MaxValue;
-            modalHost?.RemoveFromClassList("motion-modal-enter");
+            enteringPopup?.RemoveFromClassList("motion-modal-enter");
+            enteringPopup = null;
+            cashDelta?.RemoveFromClassList("cash-enter");
             notificationToastHost?.RemoveFromClassList("motion-toast-enter");
             notificationPanel?.RemoveFromClassList("motion-panel-enter");
         }

@@ -8,7 +8,9 @@ namespace ProjectW.MilestonePrototype
     {
         Frame,
         Horizontal,
-        Vertical
+        Vertical,
+        Pen,
+        Burst
     }
 
     public static class BoilingLineGeometry
@@ -46,6 +48,7 @@ namespace ProjectW.MilestonePrototype
         private readonly float amplitude;
         private readonly float strokeWidth;
         private int frame;
+        private float progress;
 
         public BoilingLineElement(BoilingLineMode mode, float amplitude, float strokeWidth)
         {
@@ -55,12 +58,19 @@ namespace ProjectW.MilestonePrototype
             seed = nextSeed++;
             pickingMode = PickingMode.Ignore;
             generateVisualContent += Draw;
-            schedule.Execute(AdvanceFrame).Every(FrameIntervalMilliseconds);
+            if (mode != BoilingLineMode.Pen && mode != BoilingLineMode.Burst)
+                schedule.Execute(AdvanceFrame).Every(FrameIntervalMilliseconds);
         }
 
         public static void SetReducedMotion(bool reduced)
         {
             reducedMotion = reduced;
+        }
+
+        public void SetProgress(float value)
+        {
+            progress = Math.Min(1f, Math.Max(0f, value));
+            MarkDirtyRepaint();
         }
 
         private void AdvanceFrame()
@@ -82,6 +92,12 @@ namespace ProjectW.MilestonePrototype
             painter.strokeColor = resolvedStyle.color;
             painter.lineCap = LineCap.Round;
             painter.lineJoin = LineJoin.Round;
+            if (mode == BoilingLineMode.Pen || mode == BoilingLineMode.Burst)
+            {
+                if (mode == BoilingLineMode.Pen) DrawDeadline(painter, width, height);
+                else DrawRays(painter, width, height);
+                return;
+            }
             painter.BeginPath();
 
             switch (mode)
@@ -97,6 +113,49 @@ namespace ProjectW.MilestonePrototype
                     break;
             }
 
+            painter.Stroke();
+        }
+
+        // Four quadratic strokes, with a short overlapping finish like a pen mark.
+        private void DrawDeadline(Painter2D painter, float width, float height)
+        {
+            if (progress <= 0f) return;
+            painter.BeginPath();
+            float startX = width * .62f;
+            float startY = 3f;
+            painter.MoveTo(new Vector2(startX, startY));
+            void Arc(float index, float cx, float cy, float x, float y)
+            {
+                float t = Math.Min(1f, progress * 4f - index);
+                if (t <= 0f) return;
+                float ax = startX + (cx - startX) * t;
+                float ay = startY + (cy - startY) * t;
+                painter.QuadraticCurveTo(new Vector2(ax, ay),
+                    new Vector2(ax + (cx + (x - cx) * t - ax) * t, ay + (cy + (y - cy) * t - ay) * t));
+                startX = x;
+                startY = y;
+            }
+            Arc(0, 2, 0, 2, height * .54f);
+            Arc(1, 1, height, width * .49f, height - 2);
+            Arc(2, width, height - 3, width - 2, height * .42f);
+            Arc(3, width - 3, 1, width * .39f, 4);
+            painter.Stroke();
+        }
+
+        private void DrawRays(Painter2D painter, float width, float height)
+        {
+            if (progress <= 0f || progress >= 1f) return;
+            painter.BeginPath();
+            void Ray(float x, float y)
+            {
+                float reach = .68f + .31f * progress;
+                float inner = reach - .32f * (1f - progress);
+                painter.MoveTo(new Vector2(width * .5f + x * inner, height * .5f + y * inner));
+                painter.LineTo(new Vector2(width * .5f + x * reach, height * .5f + y * reach));
+            }
+            Ray(-width * .48f, 0); Ray(width * .48f, 0);
+            Ray(-width * .45f, -height * .46f); Ray(width * .45f, -height * .46f);
+            Ray(-width * .4f, height * .46f); Ray(width * .4f, height * .46f);
             painter.Stroke();
         }
 

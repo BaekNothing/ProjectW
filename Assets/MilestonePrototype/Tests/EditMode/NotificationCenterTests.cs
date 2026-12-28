@@ -64,6 +64,82 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void PendingLettersWaitForModalAndReceiveSixSecondsAfterRelease()
+        {
+            var motion = new DeskMotionState();
+            motion.QueueAlert();
+            motion.QueueAlert();
+            Assert.That(motion.PresentAlerts(20f, true, 6f), Is.False);
+            Assert.That(motion.WaitingAlerts, Is.EqualTo(2));
+            Assert.That(motion.PresentAlerts(40f, false, 6f), Is.True);
+            Assert.That(motion.ShowingAlerts, Is.EqualTo(2));
+            motion.QueueAlert();
+            Assert.That(motion.PresentAlerts(42f, false, 6f), Is.True);
+            Assert.That(motion.ShowingAlerts, Is.EqualTo(3));
+            motion.PresentAlerts(47f, false, 6f);
+            Assert.That(motion.ShowingAlerts, Is.EqualTo(3));
+            motion.PresentAlerts(48f, false, 6f);
+            Assert.That(motion.ShowingAlerts, Is.Zero);
+        }
+
+        [Test]
+        public void AlreadyShownLettersAreNotReplayedAfterPopupOrReset()
+        {
+            var motion = new DeskMotionState();
+            motion.QueueAlert();
+            motion.PresentAlerts(0f, false, 6f);
+            motion.PresentAlerts(1f, true, 6f);
+            Assert.That(motion.ShowingAlerts, Is.Zero);
+            Assert.That(motion.PresentAlerts(2f, false, 6f), Is.False);
+            motion.QueueAlert();
+            motion.Reset(1, 500);
+            Assert.That(motion.PresentAlerts(3f, false, 6f), Is.False);
+        }
+
+        [Test]
+        public void StampUsesOnlyNewOutputAndCannotReplayDuringNavigationOrSpeedBurst()
+        {
+            var motion = new DeskMotionState();
+            motion.Reset(24, 50);
+            Assert.That(motion.NewOutput(23, 24), Is.False);
+            Assert.That(motion.NewOutput(24, 25), Is.True);
+            Assert.That(motion.FinishPage(25, 1f, true), Is.True);
+            Assert.That(motion.NewOutput(24, 25), Is.False);
+            Assert.That(motion.FinishPage(26, 1.2f, true), Is.False);
+            Assert.That(motion.FinishPage(26, 2f, true), Is.False);
+            Assert.That(motion.FinishPage(27, 3f, true), Is.True);
+            Assert.That(DeskMotionState.Priority(TaskOutcome.Failure),
+                Is.GreaterThan(DeskMotionState.Priority(TaskOutcome.GreatSuccess)));
+            Assert.That(DeskMotionState.Priority(TaskOutcome.GreatSuccess),
+                Is.GreaterThan(DeskMotionState.Priority(TaskOutcome.Success)));
+        }
+
+        [Test]
+        public void DeadlinePenStartsAtOneDayAndClearsForTerminalWork()
+        {
+            var work = new WorkGroup { Id = "contract", HardDeadline = 30, State = WorkState.InProgress };
+            Assert.That(DeskMotionState.DeadlineRisk(work, 28), Is.False);
+            Assert.That(DeskMotionState.DeadlineRisk(work, 29), Is.True);
+            Assert.That(DeskMotionState.DeadlineRisk(work, 31), Is.True);
+            work.State = WorkState.Complete;
+            Assert.That(DeskMotionState.DeadlineRisk(work, 31), Is.False);
+        }
+
+        [Test]
+        public void BalanceFeedbackSumsRapidChangesWithoutCreatingNotifications()
+        {
+            var motion = new DeskMotionState();
+            motion.Reset(5, 100);
+            Assert.That(motion.UpdateCash(100, 1f), Is.False);
+            motion.UpdateCash(180, 1.2f);
+            motion.UpdateCash(160, 2f);
+            Assert.That(motion.CashChange, Is.EqualTo(60));
+            motion.UpdateCash(140, 4f);
+            Assert.That(motion.CashChange, Is.EqualTo(-20));
+            Assert.That(motion.WaitingAlerts, Is.Zero);
+        }
+
+        [Test]
         public void NewestNotificationComesFirstAndOldestIsDiscardedAtCapacity()
         {
             var center = new NotificationCenter(2, 6f);
