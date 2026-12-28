@@ -55,6 +55,12 @@ namespace ProjectW.MilestonePrototype
             filter == 0 || (filter == 1 && state == WorkState.InProgress) ||
             (filter == 2 && state == WorkState.Complete) || (filter == 3 && state == WorkState.Failed);
 
+        public static bool IsTerminalWork(WorkState state) =>
+            state == WorkState.Complete || state == WorkState.Failed;
+
+        public static bool MatchesSchedule(WorkState state, bool includeEnded) =>
+            includeEnded || !IsTerminalWork(state);
+
         public const float BaseSecondsPerDay = 15f;
 
         public static float SecondsPerDay(int speed) =>
@@ -98,11 +104,19 @@ namespace ProjectW.MilestonePrototype
             float inset = 8f) =>
             Math.Max(Math.Max(0f, inset), (viewportSize - popupSize) * .5f);
 
-        public static GanttBarProjection Project(WorkTask task, TaskScheduleEstimate estimate, int today)
+        public static GanttBarProjection Project(WorkTask task, TaskScheduleEstimate estimate, int today,
+            int terminalDay = 0)
         {
             if (task == null) throw new ArgumentNullException(nameof(task));
 
             bool hasStarted = task.StartedDay > 0;
+            if (terminalDay > 0)
+            {
+                int historicalStart = hasStarted ? task.StartedDay : terminalDay;
+                int historicalEnd = task.CompletedDay > 0 ? task.CompletedDay : terminalDay;
+                return new GanttBarProjection(historicalStart, historicalEnd + 1,
+                    task.Completion, hasStarted ? 1f : 0f);
+            }
             int start = task.StartedDay > 0
                 ? task.StartedDay
                 : estimate != null && estimate.StartDay > 0 ? estimate.StartDay : Math.Max(1, today);

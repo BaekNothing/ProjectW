@@ -121,6 +121,28 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(projection.Elapsed01, Is.EqualTo(1f));
         }
 
+        [TestCase(WorkState.InProgress, false, true)]
+        [TestCase(WorkState.Complete, false, false)]
+        [TestCase(WorkState.Failed, false, false)]
+        [TestCase(WorkState.Complete, true, true)]
+        [TestCase(WorkState.Failed, true, true)]
+        public void ScheduleEndedWorkToggleFiltersTerminalStates(WorkState state, bool includeEnded, bool expected)
+        {
+            Assert.That(ProjectWUiProjection.MatchesSchedule(state, includeEnded), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void FailedTaskHistoricalBarStopsAtTermination()
+        {
+            var task = new WorkTask { RequiredWork = 8f, Progress = 3f, StartedDay = 4, State = TaskState.Failed };
+
+            GanttBarProjection projection = ProjectWUiProjection.Project(task, null, 30, 10);
+
+            Assert.That(projection.StartDay, Is.EqualTo(4));
+            Assert.That(projection.EndDayExclusive, Is.EqualTo(11));
+            Assert.That(projection.Progress01, Is.EqualTo(.375f));
+        }
+
         [Test]
         public void UnstartedTaskUsesPriorityScheduleProjection()
         {

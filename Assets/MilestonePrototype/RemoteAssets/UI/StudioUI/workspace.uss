@@ -137,19 +137,21 @@
 .mail-copy { flex-grow: 1; }
 .codex-row > * { margin-bottom: 5px; }
 .page-toolbar { min-height: 68px; padding: 10px 14px; margin-bottom: 12px; flex-direction: row; align-items: center; justify-content: space-between; }
+.schedule-actions, .crew-toolbar-actions { flex-wrap: nowrap; flex-shrink: 0; margin-top: 0; }
+.former-crew-toggle { width: 176px; min-width: 176px; flex-shrink: 0; }
 
 .gantt-frame { position: relative; background-color: var(--surface-panel); border-width: 0; border-radius: 14px; overflow: hidden; }
-.gantt-header-row, .gantt-body { flex-direction: row; }
-.gantt-fixed-header { width: 330px; min-width: 330px; height: 72px; padding: 25px 18px; border-right-width: 1px; border-right-color: var(--border-subtle); color: var(--text-secondary); font-size: 15px; letter-spacing: 1px; -unity-font-style: bold; }
-.gantt-horizontal { flex-grow: 1; min-width: 0; }
+.gantt-body { flex-direction: row; }
+.gantt-fixed-header { height: 72px; min-height: 72px; flex-shrink: 0; margin: 0; padding: 25px 18px; border-bottom-width: 1px; border-bottom-color: var(--timeline-grid); color: var(--text-secondary); font-size: 15px; letter-spacing: 1px; -unity-font-style: bold; }
+.gantt-horizontal { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .gantt-horizontal > .unity-scroll-view__vertical-scroller { display: none; }
-.gantt-date-row { height: 72px; flex-direction: row; }
-.gantt-date-cell { height: 72px; min-width: 64px; padding-top: 16px; border-right-width: 1px; border-bottom-width: 1px; border-color: var(--timeline-grid); -unity-text-align: middle-center; color: var(--text-secondary); font-size: 16px; }
+.gantt-date-row { position: relative; height: 72px; min-height: 72px; flex-shrink: 0; }
+.gantt-date-cell { position: absolute; top: 0; height: 72px; min-width: 64px; margin: 0; padding: 16px 0 0 0; border-right-width: 1px; border-bottom-width: 1px; border-color: var(--timeline-grid); -unity-text-align: middle-center; color: var(--text-secondary); font-size: 16px; }
 .gantt-date-cell.is-today { background-color: var(--accent-soft); color: var(--accent); -unity-font-style: bold; }
 .gantt-date-cell.is-weekend { background-color: var(--surface-raised); }
-.gantt-labels { width: 330px; min-width: 330px; border-right-width: 1px; border-right-color: var(--border-subtle); }
-.gantt-timeline { position: relative; }
-.gantt-work-label, .gantt-task-label { height: 70px; min-height: 70px; padding-left: 16px; padding-right: 12px; justify-content: center; border-bottom-width: 1px; border-bottom-color: var(--timeline-grid); }
+.gantt-labels { width: 330px; min-width: 330px; flex-shrink: 0; border-right-width: 1px; border-right-color: var(--border-subtle); }
+.gantt-timeline { position: relative; flex-shrink: 0; }
+.gantt-work-label, .gantt-task-label { height: 70px; min-height: 70px; flex-shrink: 0; padding-left: 16px; padding-right: 12px; justify-content: center; border-bottom-width: 1px; border-bottom-color: var(--timeline-grid); }
 .gantt-task-label { padding-left: 6px; flex-direction: row; align-items: center; }
 .gantt-task-copy { flex-grow: 1; justify-content: center; }
 .gantt-work-label { height: 72px; min-height: 72px; background-color: var(--surface-raised); }
@@ -157,7 +159,7 @@
 .gantt-work-title { font-size: 17px; -unity-font-style: bold; color: var(--text-primary); }
 .gantt-task-title { font-size: 17px; color: var(--text-primary); }
 .gantt-task-label.is-complete { opacity: 0.52; background-color: var(--surface-raised); }
-.timeline-work-row, .timeline-task-row { position: relative; overflow: hidden; border-bottom-width: 1px; border-bottom-color: var(--timeline-grid); }
+.timeline-work-row, .timeline-task-row { position: relative; flex-shrink: 0; overflow: hidden; border-bottom-width: 1px; border-bottom-color: var(--timeline-grid); }
 .timeline-work-row { height: 72px; min-height: 72px; background-color: var(--surface-raised); }
 .timeline-task-row { height: 70px; min-height: 70px; }
 .crew-portrait { position: relative; flex-shrink: 0; overflow: hidden; border-width: 2px; border-color: var(--border-subtle); border-radius: 14px; background-color: rgb(250, 246, 237); }

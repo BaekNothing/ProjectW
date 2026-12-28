@@ -77,9 +77,9 @@ namespace ProjectW.MilestonePrototype
         private float simulatedDayElapsed;
         private float lastAutomationUpdateAt;
         private int lastCountdownSecond = -1;
-        private ScrollView ganttHeaderScroll;
         private ScrollView ganttTimelineScroll;
         private bool ganttFollowsToday = true;
+        private bool showEndedWorks;
         private float ganttVisibleDay = 1f;
         private int ganttRenderedStartDay = 1;
         private bool sheetDataLoading;
@@ -725,22 +725,30 @@ namespace ProjectW.MilestonePrototype
         {
             SetPageHeader("TASK SYSTEM", "일정과 우선순위");
             var toolbar = Box("page-toolbar");
-            toolbar.Add(Text(ganttFollowsToday
-                ? "작업명으로 배치 확인 · 막대로 상세 보기 · 오늘 자동 추적"
-                : "작업명으로 배치 확인 · 막대로 상세 보기 · 수동 탐색", "muted"));
+            toolbar.Add(Text(ganttFollowsToday ? "오늘 자동 추적" : "수동 탐색", "muted"));
+            var actions = Box("button-row");
+            actions.AddToClassList("schedule-actions");
+            Button endedToggle = ActionButton("종료된 일 포함", showEndedWorks ? "primary" : "secondary");
+            endedToggle.clicked += () =>
+            {
+                showEndedWorks = !showEndedWorks;
+                Navigate("schedule");
+            };
+            actions.Add(endedToggle);
             Button today = ActionButton("오늘로", "secondary");
             today.clicked += () =>
             {
                 ganttFollowsToday = true;
                 Navigate("schedule");
             };
-            toolbar.Add(today);
-            CompanyAction(toolbar, "업무 기록", () => Navigate("history"));
+            actions.Add(today);
+            CompanyAction(actions, "업무 기록", () => Navigate("history"));
+            toolbar.Add(actions);
             pageContent.Add(toolbar);
 
             var gantt = Box("gantt-frame");
             List<WorkGroup> works = game.Groups.Where(game.IsWorkVisible)
-                .Where(group => group.State != WorkState.Complete && group.State != WorkState.Failed)
+                .Where(group => ProjectWUiProjection.MatchesSchedule(group.State, showEndedWorks))
                 .OrderBy(group => group.Priority).ThenBy(group => group.Id).ToList();
             TaskScheduleEstimate[] estimates = game.BuildPrioritySchedule();
             if (!string.IsNullOrEmpty(focusedTaskId))
@@ -757,15 +765,28 @@ namespace ProjectW.MilestonePrototype
                 if (earliestStartedDay == 0 || task.StartedDay < earliestStartedDay)
                     earliestStartedDay = task.StartedDay;
             }
+            if (showEndedWorks)
+                foreach (WorkGroup work in works)
+                {
+                    if (!ProjectWUiProjection.IsTerminalWork(work.State)) continue;
+                    List<WorkTask> tasks = WorkTasks(work.Id);
+                    int historyStart = MilestoneRules.WorkHistoryStartDay(tasks);
+                    if (historyStart <= 0) historyStart = ScheduleTerminalDay(work, tasks);
+                    if (earliestStartedDay == 0 || historyStart < earliestStartedDay)
+                        earliestStartedDay = historyStart;
+                }
             int startDay = ProjectWUiProjection.ActiveHistoryStartDay(game.Day, earliestStartedDay);
             int timelineDays = ProjectWUiProjection.ActiveHistoryDayCount(startDay, game.Day,
                 TimelineDays, TimelineDays - 4);
             ganttRenderedStartDay = startDay;
 
-            var header = Box("gantt-header-row");
-            header.Add(Text("WORK / TASK", "gantt-fixed-header"));
-            var headerScroll = new ScrollView(ScrollViewMode.Horizontal);
-            headerScroll.AddToClassList("gantt-horizontal");
+            var body = Box("gantt-body");
+            var labels = Box("gantt-labels");
+            labels.Add(Text("WORK / TASK", "gantt-fixed-header"));
+            var timelineScroll = new ScrollView(ScrollViewMode.Horizontal);
+            timelineScroll.AddToClassList("gantt-horizontal");
+            var timeline = Box("gantt-timeline");
+            timeline.style.width = timelineDays * DayWidth;
             var dates = Box("gantt-date-row");
             dates.style.width = timelineDays * DayWidth;
             for (int offset = 0; offset < timelineDays; offset++)
@@ -773,28 +794,22 @@ namespace ProjectW.MilestonePrototype
                 int day = startDay + offset;
                 Label cell = Text($"D{day:00}\n{MilestoneSimulation.WeekdayName((Weekday)((day - 1) % 7))}", "gantt-date-cell");
                 cell.style.width = DayWidth;
+                cell.style.left = offset * DayWidth;
                 cell.EnableInClassList("is-today", day == game.Day);
                 cell.EnableInClassList("is-weekend", MilestoneSimulation.IsWeekendDay(day));
                 dates.Add(cell);
             }
-            headerScroll.Add(dates);
-            header.Add(headerScroll);
-            gantt.Add(header);
-
-            var body = Box("gantt-body");
-            var labels = Box("gantt-labels");
-            var timelineScroll = new ScrollView(ScrollViewMode.Horizontal);
-            timelineScroll.AddToClassList("gantt-horizontal");
-            var timeline = Box("gantt-timeline");
-            timeline.style.width = timelineDays * DayWidth;
+            timeline.Add(dates);
 
             foreach (WorkGroup work in works)
             {
                 AddWorkRow(labels, timeline, work, startDay, timelineDays);
-                foreach (WorkTask task in game.Tasks.Where(task => task.GroupId == work.Id))
+                List<WorkTask> tasks = WorkTasks(work.Id);
+                int terminalDay = ScheduleTerminalDay(work, tasks);
+                foreach (WorkTask task in tasks)
                     AddTaskRow(labels, timeline, task,
                         estimates.FirstOrDefault(item => item != null && item.TaskId == task.Id),
-                        startDay, timelineDays);
+                        startDay, timelineDays, terminalDay);
             }
             timelineScroll.Add(timeline);
             body.Add(labels);
@@ -804,22 +819,26 @@ namespace ProjectW.MilestonePrototype
                 "boiling-line-frame", 1.1f, 1.35f);
             if (works.Count == 0)
             {
-                pageContent.Add(Empty("진행 중인 업무가 없습니다."));
+                pageContent.Add(Empty(showEndedWorks ? "표시할 업무가 없습니다." : "진행 중인 업무가 없습니다."));
                 if (game.IsCompany) CompanyAction(pageContent, "시장 · 기회 보기", () => Navigate("codex"));
             }
             pageContent.Add(gantt);
 
-            ganttHeaderScroll = headerScroll;
             ganttTimelineScroll = timelineScroll;
-            RegisterGanttPanTracking(headerScroll, timelineScroll);
-            RegisterGanttPanTracking(timelineScroll, headerScroll);
+            RegisterGanttPanTracking(timelineScroll);
             float scrollX = ganttFollowsToday
                 ? Math.Max(0f, (game.Day - startDay - 3) * DayWidth)
                 : Math.Max(0f, (ganttVisibleDay - startDay) * DayWidth);
             Vector2 scrollOffset = new Vector2(scrollX, 0f);
-            headerScroll.scrollOffset = scrollOffset;
             timelineScroll.scrollOffset = scrollOffset;
+            // The newly attached viewport can clamp the first assignment before layout settles.
+            timelineScroll.schedule.Execute(() => timelineScroll.scrollOffset = scrollOffset);
         }
+
+        private int ScheduleTerminalDay(WorkGroup work, List<WorkTask> tasks) =>
+            ProjectWUiProjection.IsTerminalWork(work.State)
+                ? Math.Max(1, Math.Min(game.Day, MilestoneRules.WorkHistoryEndDay(work, tasks, game.Day)))
+                : 0;
 
         private void CaptureGanttPosition()
         {
@@ -828,7 +847,7 @@ namespace ProjectW.MilestonePrototype
                 Math.Max(0f, ganttTimelineScroll.scrollOffset.x) / DayWidth;
         }
 
-        private void RegisterGanttPanTracking(ScrollView source, ScrollView paired)
+        private void RegisterGanttPanTracking(ScrollView source)
         {
             bool pressed = false;
             bool moved = false;
@@ -849,7 +868,6 @@ namespace ProjectW.MilestonePrototype
                 moved = true;
                 ganttFollowsToday = false;
                 Vector2 offset = source.scrollOffset;
-                paired.scrollOffset = offset;
                 ganttVisibleDay = ganttRenderedStartDay + Math.Max(0f, offset.x) / DayWidth;
             });
             source.RegisterCallback<PointerUpEvent>(pointerEvent =>
@@ -859,7 +877,6 @@ namespace ProjectW.MilestonePrototype
                 pointerId = -1;
                 if (!moved) return;
                 Vector2 offset = source.scrollOffset;
-                paired.scrollOffset = offset;
                 ganttVisibleDay = ganttRenderedStartDay + Math.Max(0f, offset.x) / DayWidth;
             });
         }
@@ -872,7 +889,7 @@ namespace ProjectW.MilestonePrototype
             title.Add(Text(work.Name, "gantt-work-title"));
             title.Add(Badge(ProjectWUiProjection.WorkDeadlineLabel(work, game.Day), DeadlineIntent(work)));
             label.Add(title);
-            label.Add(Text($"{work.State} · 우선순위 {work.Priority + 1}", "caption"));
+            label.Add(Text($"{WorkStateLabel(work.State)} · 우선순위 {work.Priority + 1}", "caption"));
             labels.Add(label);
 
             var row = TimelineRow(startDay, timelineDays, true);
@@ -882,7 +899,7 @@ namespace ProjectW.MilestonePrototype
         }
 
         private void AddTaskRow(VisualElement labels, VisualElement timeline, WorkTask task,
-            TaskScheduleEstimate estimate, int startDay, int timelineDays)
+            TaskScheduleEstimate estimate, int startDay, int timelineDays, int terminalDay)
         {
             var label = Box("gantt-task-label");
             var labelCopy = Box("gantt-task-copy");
@@ -909,7 +926,7 @@ namespace ProjectW.MilestonePrototype
             labels.Add(label);
 
             var row = TimelineRow(startDay, timelineDays, false);
-            GanttBarProjection projection = ProjectWUiProjection.Project(task, estimate, game.Day);
+            GanttBarProjection projection = ProjectWUiProjection.Project(task, estimate, game.Day, terminalDay);
             float left = (projection.StartDay - startDay) * DayWidth + 5f;
             float width = (projection.EndDayExclusive - projection.StartDay) * DayWidth - 10f;
             var bar = new Button();
@@ -923,7 +940,7 @@ namespace ProjectW.MilestonePrototype
             progress.style.width = Length.Percent(projection.Elapsed01 * 100f);
             bar.Add(progress);
             bar.Add(Text($"{projection.Progress01 * 100f:0}%", "gantt-bar-text"));
-            row.Add(bar);
+            if (terminalDay == 0 || task.StartedDay > 0 || task.CompletedDay > 0) row.Add(bar);
             if (task.Records != null)
                 foreach (TaskRecord record in task.Records)
                 {
@@ -946,7 +963,9 @@ namespace ProjectW.MilestonePrototype
 
         private void AddTaskInspector(WorkTask task, TaskScheduleEstimate estimate)
         {
-            GanttBarProjection projection = ProjectWUiProjection.Project(task, estimate, game.Day);
+            WorkGroup work = game.Groups.FirstOrDefault(item => item.Id == task.GroupId);
+            int terminalDay = work == null ? 0 : ScheduleTerminalDay(work, WorkTasks(work.Id));
+            GanttBarProjection projection = ProjectWUiProjection.Project(task, estimate, game.Day, terminalDay);
             var inspector = Box("management-actions");
             inspector.AddToClassList("desk-note");
             inspector.Add(Text(task.Name, "summary-title"));
@@ -980,9 +999,11 @@ namespace ProjectW.MilestonePrototype
                 : task.ScheduledWorker >= 0 && task.ScheduledWorker < game.Crew.Count
                     ? game.Crew[task.ScheduledWorker].Name + " · 예약"
                     : AutomaticOwner(task);
+            bool ended = work != null && ProjectWUiProjection.IsTerminalWork(work.State);
             string schedule = task.CompletedDay > 0
                 ? $"D{task.StartedDay:00}–D{task.CompletedDay:00} · 실제"
-                : $"D{projection.StartDay:00}–D{projection.EndDayExclusive - 1:00} · 예상";
+                : ended && task.StartedDay <= 0 ? "미착수 · 종료"
+                : $"D{projection.StartDay:00}–D{projection.EndDayExclusive - 1:00} · {(ended ? "종료" : "예상")}";
             string deadline = task.Deadline == int.MaxValue ? "상시" : $"D{task.Deadline:00}";
 
             var overlay = Box("modal-overlay");
@@ -1109,6 +1130,9 @@ namespace ProjectW.MilestonePrototype
 
         private string AutomaticOwner(WorkTask task)
         {
+            if (task.State == TaskState.Complete || task.State == TaskState.Failed)
+                return task.LastWorker >= 0 && task.LastWorker < game.Crew.Count
+                    ? game.Crew[task.LastWorker].Name + " · 이전 담당" : "미배정";
             int worker = game.PreviewAutomaticAssignee(task.Id, out string source);
             return worker >= 0 && worker < game.Crew.Count
                 ? $"{game.Crew[worker].Name} · {source}"
@@ -1119,6 +1143,8 @@ namespace ProjectW.MilestonePrototype
         {
             if (task.AssignedCharacter >= 0 && task.AssignedCharacter < game.Crew.Count)
                 return task.AssignedCharacter;
+            if (task.State == TaskState.Complete || task.State == TaskState.Failed)
+                return task.LastWorker >= 0 && task.LastWorker < game.Crew.Count ? task.LastWorker : -1;
             if (task.ScheduledWorker >= 0 && task.ScheduledWorker < game.Crew.Count)
                 return task.ScheduledWorker;
             int preview = game.PreviewAutomaticAssignee(task.Id, out _);
@@ -1136,8 +1162,9 @@ namespace ProjectW.MilestonePrototype
             CompanyAction(rosterCopy, "업무 일정", () => Navigate("schedule"));
             toolbar.Add(rosterCopy);
             var toolbarActions = Box("button-row");
-            Button formerToggle = ActionButton(showFormerCrew
-                ? "퇴사자 숨기기" : "퇴사자 포함 전체보기", "secondary");
+            toolbarActions.AddToClassList("crew-toolbar-actions");
+            Button formerToggle = ActionButton("퇴사자 포함", showFormerCrew ? "primary" : "secondary");
+            formerToggle.AddToClassList("former-crew-toggle");
             formerToggle.clicked += () =>
             {
                 showFormerCrew = !showFormerCrew;
