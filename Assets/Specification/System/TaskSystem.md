@@ -1116,13 +1116,14 @@ The Task application must present schedule information as a time-based Gantt vie
 - The Task application remains Gantt-only and does not combine a persistent Task detail panel with
   the timeline; Task details appear only in the bar-selected floating popup.
 - The left Work/Task column stays horizontally fixed while only the timeline pans.
-- The timeline begins at the earliest recorded start day among visible incomplete Works and extends
-  through the normal forward planning window. Completed and failed Works are omitted so historical
-  range growth remains bounded by currently actionable work.
+- The timeline begins at the earliest recorded start day among visible Works and extends through
+  the normal forward planning window. Completed and failed Works are hidden by default and can be
+  included with the `종료된 일` toggle. Their historical bars stop at recorded termination.
 - A single `오늘로` control places the current-day column after three visible past-day columns,
   clamped at the beginning and end of the horizontal range.
-- Dragging either horizontal Gantt surface suspends automatic today-following and preserves the
-  visible date across day changes and schedule rebuilds. `오늘로` resumes automatic following.
+- The date header and timeline grid share one horizontal scroll surface and identical day widths.
+  Dragging it suspends automatic today-following and preserves the visible date across day changes
+  and schedule rebuilds. `오늘로` resumes automatic following.
 - `오늘로` rebuilds the existing schedule page through normal navigation; it must never append a
   second Gantt tree below the current one.
 - Work predecessors and Task prerequisites are shown as arrowed dependency connectors.
@@ -1136,8 +1137,8 @@ The Task application must present schedule information as a time-based Gantt vie
   imply that the worker is currently occupied by that Task.
 - A completed Task row uses a dimmed gray row background in both the fixed label column and the
   timeline while remaining available to open for historical detail.
-- Completed and failed Works leave the Gantt immediately. Their immutable result and Task history
-  remain available through work history; this presentation filtering does not delete campaign data.
+- Completed and failed Works remain accessible through the Gantt toggle and work history; this
+  presentation filtering does not delete campaign data.
 - The Task name is immediately followed by Task state and the assigned worker's current condition.
 - On each assigned Task row, the current-day column anchors a worker activity slot showing the
   worker, current Task, and condition. The slot reserves separate portrait, status-icon, and border
@@ -1243,7 +1244,7 @@ or the mouse wheel.
 - Crew recruitment opens from the upper-right `추가모집` action as a separate popup with
   `추가 인력` and named `퇴사자 후임` conditions plus expected completion days. New workers are appended as new profiles
   and reveal their Developing/Standard/Exceptional hiring grade. Departed profiles are hidden from
-  the default roster and remain available through `퇴사자 포함 전체보기`. Every card shows tenure;
+  the default roster and remain available through `퇴사자 포함` with a fixed-position toggle. Every card shows tenure;
   departed tenure stops on the departure day. Crew history keeps interview, handover overload,
   recruitment, and joining records.
 - Starting recruitment immediately fixes a unique candidate name by combining one authored family
