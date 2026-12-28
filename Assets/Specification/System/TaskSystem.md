@@ -745,10 +745,11 @@ External data includes:
   error feedback.
 - The command bar states what the next-day action will do, including why advancement is blocked or
   which event day will be reached. Clearing notification history requires explicit confirmation.
-- Routine Task output, completion, and successful assignment updates are available in the Schedule
-  and Task records and are excluded from activity notifications. Uneventful day summaries and routine
-  weekend rest updates are also excluded. Accidents, failed start reservations,
-  deadline failures, and other operational events remain eligible for notifications.
+- Activity and mail notifications use an explicit important-event filter. Report accidents, unexpected
+  work interruptions, failed reservations, deadline violations, quality-loss closures, rejected plans,
+  serious personnel risks, critical decisions, and business or financial failures. Routine output,
+  staffing, recruitment, rest, payments, successful operations, and ordinary mail stay in their
+  respective records and screens without generating notifications.
 
 ## Gameplay Data Editor and Reload
 
@@ -1253,8 +1254,7 @@ or the mouse wheel.
   recruitment, and joining records.
 - Starting recruitment immediately fixes a unique candidate name by combining one authored family
   name and one authored given name. The popup confirms the candidate, condition, and expected join
-  day in a success badge and changes the pressed button to an accepted state; the same event also
-  enters the ordinary activity notification history. Concurrent recruitments cannot reserve the
+  day in a success badge and changes the pressed button to an accepted state. Concurrent recruitments cannot reserve the
   same candidate name.
 - Personnel interview content is contained in a vertically scrollable body and long Korean copy is
   line-broken inside the popup so the request, effects, and decision controls form a vertical stack
