@@ -383,11 +383,11 @@ namespace ProjectW.MilestonePrototype.Tests
                 new WorkGroup { HardDeadline = deadline }, today), Is.EqualTo(expected));
         }
 
-        [TestCase(1, 15f)]
-        [TestCase(2, 7.5f)]
-        [TestCase(4, 3.75f)]
-        [TestCase(8, 1.875f)]
-        public void SimulationSpeedUsesFifteenSecondBaseDay(int speed, float expectedSeconds)
+        [TestCase(1, 4f)]
+        [TestCase(2, 2f)]
+        [TestCase(4, 1f)]
+        [TestCase(8, .5f)]
+        public void SimulationSpeedUsesFourSecondBaseDay(int speed, float expectedSeconds)
         {
             Assert.That(ProjectWUiProjection.SecondsPerDay(speed), Is.EqualTo(expectedSeconds));
         }
@@ -403,10 +403,10 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(ProjectWUiProjection.NormalizeSimulationSpeed(savedSpeed), Is.EqualTo(expected));
         }
 
-        [TestCase(14f, 1, 8, 1.75f)]
-        [TestCase(1.75f, 8, 1, 14f)]
-        [TestCase(3f, 2, 2, 3f)]
-        [TestCase(30f, 1, 8, 1.875f)]
+        [TestCase(3.5f, 1, 8, .4375f)]
+        [TestCase(.4375f, 8, 1, 3.5f)]
+        [TestCase(1.5f, 2, 2, 1.5f)]
+        [TestCase(30f, 1, 8, .5f)]
         public void ChangingSpeedPreservesOnlyCurrentDayProgress(float elapsed, int previousSpeed,
             int nextSpeed, float expected)
         {
@@ -438,8 +438,8 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [TestCase(0f, 1, 0f)]
-        [TestCase(7.5f, 1, .5f)]
-        [TestCase(15f, 1, 1f)]
+        [TestCase(2f, 1, .5f)]
+        [TestCase(4f, 1, 1f)]
         [TestCase(30f, 8, 1f)]
         public void AutomaticDayProgressIsClampedToTheCurrentDay(
             float elapsedSeconds, int speed, float expected)

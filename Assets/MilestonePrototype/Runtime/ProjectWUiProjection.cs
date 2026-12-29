@@ -61,7 +61,7 @@ namespace ProjectW.MilestonePrototype
         public static bool MatchesSchedule(WorkState state, bool includeEnded) =>
             includeEnded || !IsTerminalWork(state);
 
-        public const float BaseSecondsPerDay = 15f;
+        public const float BaseSecondsPerDay = 4f;
 
         public static float SecondsPerDay(int speed) =>
             BaseSecondsPerDay / Math.Max(1, speed);
