@@ -252,8 +252,8 @@
     max-width: 90%;
     padding: 28px;
     transition-property: opacity, scale, translate;
-    transition-duration: 150ms, 240ms, 240ms;
-    transition-timing-function: ease-out;
+    transition-duration: 110ms, 240ms, 240ms;
+    transition-timing-function: ease-out, ease-out-back, ease-out-cubic;
 }
 .popup-window.is-dragging { border-color: var(--accent); }
 .popup-drag-region {
@@ -352,14 +352,14 @@
 .modal-overlay .ds-button { margin-top: 10px; }
 
 .motion-page-enter { opacity: 0; translate: 0 8px; }
-.motion-toast-enter { opacity: 0; translate: 0 -18px; }
-.motion-toast-exit { opacity: 0; translate: 0 -8px; transition-duration: 140ms; }
-.motion-panel-enter { opacity: 0; translate: 8px 0; }
-.motion-panel-exit { opacity: 0; translate: 8px 0; }
-.modal-overlay.motion-modal-enter { opacity: 0; }
-.modal-overlay.motion-modal-enter > .section-card { opacity: 0; scale: 0.97 0.97; translate: 0 14px; }
+.motion-toast-enter { opacity: 0.35; translate: 0 -54px; scale: 0.82 0.82; rotate: -3deg; }
+.motion-toast-exit { opacity: 0; translate: 0 -28px; scale: 0.9 0.9; transition-duration: 140ms; transition-timing-function: ease-in; }
+.motion-panel-enter { opacity: 0; translate: 74px 0; }
+.motion-panel-exit { opacity: 0; translate: 38px 0; transition-timing-function: ease-in; }
+.modal-overlay.motion-modal-enter { opacity: 0.25; }
+.modal-overlay.motion-modal-enter > .section-card { opacity: 0.55; scale: 0.82 0.82; translate: 0 42px; }
 .modal-overlay.motion-modal-exit { opacity: 0; transition-duration: 130ms; }
-.modal-overlay.motion-modal-exit > .section-card { scale: 0.985 0.985; translate: 0 6px; transition-duration: 130ms; }
+.modal-overlay.motion-modal-exit > .section-card { scale: 0.91 0.91; translate: 0 24px; transition-duration: 130ms; transition-timing-function: ease-in; }
 .popup-window > .boiling-line-frame { color: var(--boiling-line); }
 .popup-window > .boiling-line-popup { left: -6px; right: -6px; top: -6px; bottom: -6px; color: var(--accent); }
 

@@ -83,6 +83,57 @@ namespace ProjectW.MilestonePrototype.Tests
             finally { window.Close(); }
         }
 
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator DeskMotionStartsVisibleAndSettlesWithReducedMotion()
+        {
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+            var root = tree.Q<VisualElement>("app-root");
+            Assert.That(root, Is.Not.Null);
+            if (UnityEngine.SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                yield break;
+
+            var window = UnityEngine.ScriptableObject.CreateInstance<PopupTestWindow>();
+            try
+            {
+                window.ShowUtility();
+                window.rootVisualElement.Add(tree);
+                var overlay = new VisualElement();
+                overlay.AddToClassList("modal-overlay");
+                overlay.AddToClassList("motion-modal-enter");
+                var popup = ProjectWUiController.CreatePopupLayout("사업 기회", "", out _, out _);
+                overlay.Add(popup);
+                root.Add(overlay);
+                var toast = new VisualElement();
+                toast.AddToClassList("notification-toast-host");
+                toast.AddToClassList("motion-toast-enter");
+                root.Add(toast);
+                var chip = new Button();
+                chip.AddToClassList("gantt-outcome-chip");
+                chip.AddToClassList("is-great");
+                chip.AddToClassList("stamp-start");
+                root.Add(chip);
+                yield return null;
+                yield return null;
+                Assert.That(chip.resolvedStyle.opacity, Is.GreaterThan(.5f));
+                Assert.That(chip.resolvedStyle.scale.value.x, Is.GreaterThan(1.3f));
+                Assert.That(popup.resolvedStyle.scale.value.x, Is.LessThan(.9f));
+                Assert.That(toast.resolvedStyle.translate.y, Is.LessThan(-30f));
+                Assert.That(System.Linq.Enumerable.ElementAt(popup.resolvedStyle.transitionTimingFunction, 1).mode, Is.EqualTo(EasingMode.EaseOutBack));
+                root.AddToClassList("reduce-motion");
+                yield return null;
+                yield return null;
+                foreach (var element in new VisualElement[] { chip, popup, toast })
+                {
+                    Assert.That(element.resolvedStyle.opacity, Is.EqualTo(1f));
+                    Assert.That(element.resolvedStyle.scale.value.x, Is.EqualTo(1f));
+                    Assert.That(element.resolvedStyle.translate.y, Is.Zero);
+                    Assert.That(System.Linq.Enumerable.First(element.resolvedStyle.transitionDuration).value, Is.Zero);
+                }
+            }
+            finally { window.Close(); }
+        }
+
         private sealed class PopupTestWindow : EditorWindow { }
 
         [UnityEngine.TestTools.UnityTest]
