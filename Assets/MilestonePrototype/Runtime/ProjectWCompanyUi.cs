@@ -26,6 +26,7 @@ namespace ProjectW.MilestonePrototype
             }
             if (game.Company.RunId == 0)
             {
+                game.Company.ChoosingTeam = true;
                 game.Company.RunId = companyProfile.NextRunId++;
                 game.Company.Seed = game.Company.RunId * 731;
                 game.Company.RandomState = game.Company.Seed;
@@ -576,6 +577,11 @@ namespace ProjectW.MilestonePrototype
             if (companySpeedMenu != null) companySpeedMenu.style.display = DisplayStyle.None;
             var overlay = Box("modal-overlay");
             overlay.name = popupName;
+            if (opportunity.Source == CompanyOpportunitySource.Outbound || opportunity.Kind == CompanyOpportunityKind.Rival)
+            {
+                ShowMarketDecision(opportunity, overlay);
+                return;
+            }
             var dialog = CreatePopupLayout("사업 기회", game.CompanyOpportunityName(opportunity),
                 out ScrollView scroll, out VisualElement footer);
             string source = opportunity.Source == CompanyOpportunitySource.InternalPlan ? "내부 기획" : "외부 제안";
@@ -599,6 +605,7 @@ namespace ProjectW.MilestonePrototype
         {
             SetPageHeader("MARKET OPPORTUNITIES", "시장과 사업 기회");
             CompanyState company = game.Company;
+            BuildSalesDesk();
             var timing = Section("기회 일정", "기회는 시장·경쟁·기업 역량 조건을 다시 판정하므로 발생이 보장되지 않습니다.");
             timing.Add(UpcomingRow($"D{Math.Max(game.Day, company.NextOpportunityDay)} 이후", "다음 시장 기회 판정", company.Pending == null ? "신규 제안 조건 확인 예정" : "현재 제안 응답 후 다음 판정", "neutral"));
             if (company.Pending != null)
@@ -619,7 +626,7 @@ namespace ProjectW.MilestonePrototype
                 int nextMarketSize = company.MarketSize[i] + Math.Max(1, company.MarketSize[i] * industry.WeeklyGrowthPermille / 1000);
                 var market = Section(industry.Name, $"현재 {phase} 국면 · 경기 {company.Economy[i]} · 경쟁 {company.Competition[i]}");
                 market.Add(Text($"수요 {company.Market[i]} · 장기시장 {company.MarketSize[i]} · 다음 주 기준 {nextMarketSize} (+{nextMarketSize - company.MarketSize[i]})", "summary-title"));
-                market.Add(Text("경기 충격과 경쟁 변화는 전망에서 제외", "caption"));
+                market.Add(Text($"거래처 {company.Clients[i]}곳 · 경기 충격과 경쟁 변화는 전망에서 제외", "caption"));
                 market.Add(DashboardBar("산업 경험", Math.Min(100, company.Experience[i] * 10), company.Experience[i].ToString(), "success"));
                 market.Add(DashboardBar("완료 포트폴리오", Math.Min(100, company.Portfolio[i] * 10), company.Portfolio[i].ToString(), "success"));
                 market.Add(DashboardBar(industry.Technology, Math.Min(100, company.Technology[i] * 10), company.Technology[i].ToString(), "accent"));
@@ -708,6 +715,7 @@ namespace ProjectW.MilestonePrototype
             ChangeSimulationSpeed(1, false);
             int runId = companyProfile.PendingRunId;
             game = new MilestoneSimulation(runId * 731);
+            game.Company.ChoosingTeam = true;
             game.Company.RunId = runId;
             game.Company.Name = "W Studio " + game.Company.RunId;
             if (ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot())) ClearPendingCompanyStart();

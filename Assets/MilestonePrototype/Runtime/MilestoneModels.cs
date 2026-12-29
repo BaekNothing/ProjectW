@@ -143,6 +143,8 @@ namespace ProjectW.MilestonePrototype
         public int AnnualLeaveYear;
         public int AnnualLeaveUsed;
         public int SalaryAdjustment;
+        public bool FoundingMember;
+        public bool Representative;
         public int LastPersonnelEventDay;
         public int RecruitmentCompletionDay;
         public RecruitmentQuality RecruitmentQuality;
@@ -190,6 +192,9 @@ namespace ProjectW.MilestonePrototype
     {
         public string CompanyOpportunityId;
         public CompanyOpportunityKind CompanyKind;
+        public int SalesChannel;
+        public string DefenseServiceId;
+        public int ClientsAtRisk;
         public int CompanyIndustry = -1;
         public int CompanyScale = 1;
         public int CompanyPlannedDurationDays;

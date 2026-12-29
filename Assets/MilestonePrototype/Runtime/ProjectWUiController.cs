@@ -620,7 +620,10 @@ namespace ProjectW.MilestonePrototype
                 case "crew": BuildCrew(); break;
                 case "history": BuildHistory(); break;
                 case "mail": BuildMail(); break;
-                case "codex": BuildCodex(); break;
+                case "codex":
+                    if (game.IsCompany) BuildCompanyOpportunities();
+                    else BuildCodex();
+                    break;
                 case "settings": BuildSettings(); break;
                 default: BuildSchedule(); break;
             }
@@ -1847,7 +1850,6 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildProposals()
         {
-            if (game.IsCompany) { BuildCompanyOpportunities(); return; }
             SetPageHeader("PROPOSAL DESK", "업무제안");
             var candidates = Section("자동 생성 제안", "기획 담당자가 탐색하고 작성한 새 일거리 후보입니다.");
             foreach (ReadyMadeProposal proposal in game.ReadyMadeProposals.OrderBy(item => item.ExpiresDay))
@@ -2907,6 +2909,7 @@ namespace ProjectW.MilestonePrototype
         private void ShowBlockingModalIfNeeded()
         {
             if (desktopScreen == null || desktopScreen.style.display != DisplayStyle.Flex) return;
+            if (game.IsCompany && game.Company.ChoosingTeam) { ShowFounders(); return; }
             if (game.IsCompany && game.Company.Ended) { ShowCompanyEnd(); return; }
             if (game.IsCompany && game.Company.Pending != null) { ShowCompanyOpportunity(); return; }
             if (game.IsLost)

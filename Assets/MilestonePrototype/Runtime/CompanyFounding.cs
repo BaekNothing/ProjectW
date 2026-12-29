@@ -1,0 +1,408 @@
+using System;
+using UnityEngine.UIElements;
+
+namespace ProjectW.MilestonePrototype
+{
+    // Preview generation never advances the campaign's simulation streams.
+    internal sealed class FoundingPlan
+    {
+        public readonly string Title;
+        public readonly string[] Roles;
+        public readonly int Capital, Share, Field, Boom, Slump, Technology, Clients;
+
+        public FoundingPlan(int seed, int size, int fields)
+        {
+            var world = new CompanyRandom(seed);
+            Boom = world.Next(10007) % fields;
+            Slump = (Boom + 1 + world.Next(10009) % Math.Max(1, fields - 1)) % fields;
+            var team = new CompanyRandom(unchecked(seed + size * 1907));
+            Field = (world.Next(10037) + size) % fields;
+            Share = size == 1 ? 100 : size == 2 ? 60 : 40;
+            // Consecutive run IDs use a fixed stride. Mix beyond the first LCG sample.
+            team.Next(100);
+            team.Next(100);
+            int story = (team.Next(1 << 30) >> 12) % 3;
+            if (size == 1)
+            {
+                Capital = 50 + team.Next(251);
+                if (story == 0) { Title = "퇴직금으로 시작한 개발자"; Roles = new[] { "개발" }; Technology = 1; }
+                else if (story == 1) { Title = "영업팀장의 독립"; Roles = new[] { "영업" }; Clients = 2; }
+                else { Title = "연구실에서 나온 특허"; Roles = new[] { "연구" }; Technology = 2; }
+            }
+            else if (size == 2)
+            {
+                Capital = 180 + team.Next(321);
+                if (story == 0) { Title = "전 직장 동료의 제안"; Roles = new[] { "개발", "영업" }; Clients = 1; }
+                else if (story == 1) { Title = "제품을 꿈꾸는 두 사람"; Roles = new[] { "기획", "개발" }; Technology = 1; }
+                else { Title = "기술 연구소 분사"; Roles = new[] { "연구", "개발" }; Technology = 2; }
+            }
+            else
+            {
+                Capital = 300 + team.Next(701);
+                if (story == 0) { Title = "개발자 셋의 동반 퇴사"; Roles = new[] { "개발", "개발", "개발" }; Technology = 2; }
+                else if (story == 1) { Title = "대학 동아리 창업"; Roles = new[] { "개발", "기획", "디자인" }; Capital = 90 + team.Next(91); Technology = 1; }
+                else { Title = "베테랑들의 재도전"; Roles = new[] { "영업", "기획", "개발" }; Clients = 2; }
+            }
+        }
+
+        public string Summary
+        {
+            get
+            {
+                string team = Roles[0];
+                for (int i = 1; i < Roles.Length; i++) team += " / " + Roles[i];
+                return Title + " · " + team + " · 대표 지분 " + Share + "%";
+            }
+        }
+    }
+
+    public sealed partial class MilestoneSimulation
+    {
+        private void FoundCompany(FoundingPlan plan)
+        {
+            Resources = plan.Capital;
+            Company.FounderShare = plan.Share;
+            Company.PrimaryIndustry = plan.Field + 1;
+            Company.Experience[plan.Field] = 1;
+            Company.Technology[plan.Field] = plan.Technology;
+            Company.Clients[plan.Field] = plan.Clients;
+            Company.NextOpportunityDay = Day + 14;
+            Company.NextRivalDay = Day + 28;
+            Company.FoundingStory = plan.Summary + " · " + CompanyRules.Industries[plan.Field].Name + " · " + Woon(Resources);
+            for (int i = 0; i < Company.Market.Length; i++)
+            {
+                if (i == plan.Boom || i == plan.Slump)
+                {
+                    int direction = i == plan.Boom ? 1 : -1;
+                    Company.EconomyDirection[i] = direction;
+                    Company.Economy[i] += direction * CompanyRules.Industries[i].CycleAmplitude / 2;
+                    Company.Competition[i] = Math.Max(30, Company.Competition[i] - direction * 10);
+                    RefreshMarketIndex(i);
+                }
+            }
+            for (int i = 0; i < plan.Roles.Length; i++)
+            {
+                string role = plan.Roles[i];
+                WorkRole specialty = role == "개발" ? WorkRole.Tech : role == "디자인" ? WorkRole.Adaptation :
+                    role == "연구" ? WorkRole.Analysis : WorkRole.Management;
+                // Prefer distinct authored employees who already match the role.
+                CrewMember template = null;
+                foreach (CrewMember candidate in baseCrew)
+                {
+                    if (EmployeeIndex(candidate.Id) >= 0) continue;
+                    if (template == null) template = candidate;
+                    if (candidate.Specialty == specialty) { template = candidate; break; }
+                }
+                var member = CloneCrewDefinition(template ?? baseCrew[i % baseCrew.Length]);
+                if (template == null) member.Id = "founder-" + i;
+                member.Specialty = specialty;
+                member.FoundingMember = true;
+                member.Representative = i == 0;
+                member.Memo = (i == 0 ? "대표" : "공동창업자") + " · " + role;
+                member.Competencies[(int)specialty] = Math.Max(6, member.Competencies[(int)specialty]);
+                if (role == "영업") { member.Competencies[5] = 7; member.Competencies[2] = 5; }
+                if (role == "기획") { member.Competencies[2] = 7; member.Competencies[1] = 6; member.Competencies[5] = 5; }
+                Crew.Add(member);
+            }
+        }
+
+        public bool MarketWorkActive(CompanyOpportunityKind kind)
+        {
+            foreach (WorkGroup group in Groups)
+                if (group.CompanyKind == kind && group.State != WorkState.Failed && group.State != WorkState.Complete)
+                    return true;
+            return false;
+        }
+
+        private void AddMarketTask(WorkGroup group, string taskName, int competency, int effort)
+        {
+            group.Required = false;
+            group.CompanyOpportunityId = group.Id;
+            group.PredecessorIds = Array.Empty<string>();
+            group.Priority = Groups.Count;
+            group.State = WorkState.Available;
+            group.SoftDeadline = group.HardDeadline;
+            Groups.Add(group);
+            Tasks.Add(new WorkTask { Id = group.Id + "-task", GroupId = group.Id, Name = taskName,
+                Required = true, RequiredRole = competency == 0 ? WorkRole.Tech : WorkRole.Management,
+                RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
+                RequiredWork = effort, Deadline = group.HardDeadline, State = TaskState.Available, Difficulty = 1 });
+            RefreshStates();
+            RecordCompanyEvent(group.Name + " 착수");
+        }
+
+        public bool StartProspecting(int field, int channel)
+        {
+            if (!IsCompany || IsLost || Company.ChoosingTeam || Company.Pending != null ||
+                field < 0 || field >= Company.Market.Length || channel < 0 || channel > 2 ||
+                MarketWorkActive(CompanyOpportunityKind.Prospecting)) return false;
+            int cost = channel == 1 ? 2 : 0;
+            if (Resources < cost || (channel == 2 && Company.Clients[field] == 0)) return false;
+            string activity = channel == 0 ? "외주 플랫폼 탐색" : channel == 1 ? "기업 방문" : "거래처 소개 요청";
+            if (cost > 0) ChangeFunds(-cost, "영업비 · " + activity);
+            AddMarketTask(new WorkGroup { Id = "sales-" + (++Company.OpportunitySequence),
+                Name = CompanyRules.Industries[field].Name + " · " + activity, SalesChannel = channel,
+                CompanyIndustry = field, CompanyKind = CompanyOpportunityKind.Prospecting, HardDeadline = Day + 14 },
+                activity, 5, channel == 1 ? 3 : channel == 2 ? 2 : 1);
+            return true;
+        }
+
+        private void PrepareBid(WorkGroup group)
+        {
+            int field = group.CompanyIndustry;
+            CompanyIndustry industry = CompanyRules.Industries[field];
+            int skill = 0;
+            foreach (WorkTask task in Tasks)
+                if (task.GroupId == group.Id && task.LastWorker >= 0 && task.LastWorker < Crew.Count)
+                    skill = Crew[task.LastWorker].Competencies[5];
+            int channel = group.SalesChannel;
+            int chance = 30 + skill * 5 + Math.Min(15, Company.Portfolio[field] * 3 + Company.Clients[field] * 4)
+                + (channel == 2 ? 20 : channel == 1 ? 12 : 0) + (100 - Company.Competition[field]) / 4;
+            int demand = Math.Max(60, Math.Min(200, Company.Market[field]));
+            Company.Pending = new CompanyOpportunity { Id = "lead-" + (++Company.OpportunitySequence),
+                Industry = field, Source = CompanyOpportunitySource.Outbound, Kind = CompanyOpportunityKind.Contract,
+                Expires = Day + 5, RequiredCapacity = industry.ContractCapacity, MarketDemand = Company.Market[field],
+                PlannedDurationDays = ProjectDurationDays(1, industry.WorkDays, Company.Next(100)),
+                Reward = Math.Max(1, industry.ContractReward * demand / 100 * (channel == 1 ? 120 : 100) / 100),
+                BidChance = Math.Max(20, Math.Min(90, chance)) };
+            SalesResult(group.Name + " 완료 · 담당 영업 역량 " + skill + " · " + industry.Contract);
+        }
+
+        public int QuoteChance(int tier) => Math.Max(5, Math.Min(98, Company.Pending.BidChance - tier * 18));
+        public int QuotePrice(int tier) => Math.Max(1, Company.Pending.Reward * (100 + tier * 20) / 100);
+
+        public bool SubmitQuote(int tier)
+        {
+            if (!IsCompany || IsLost || Company.Pending == null || Company.Pending.Source != CompanyOpportunitySource.Outbound ||
+                tier < -1 || tier > 1) return false;
+            CompanyOpportunity bid = Company.Pending;
+            int chance = QuoteChance(tier);
+            int price = QuotePrice(tier);
+            Company.Pending = null;
+            string name = CompanyOpportunityName(bid);
+            bool won = Company.Next(100) < chance;
+            if (won)
+            {
+                bid.Reward = price;
+                CreateCompanyWork(bid, name);
+            }
+            SalesResult((won ? "수주 성공 · " : "경쟁사 수주 · ") + name + " · 제시액 " + Woon(price) + " · 확률 " + chance + "%");
+            return true;
+        }
+
+        private void SalesResult(string result)
+        {
+            Company.SalesReport = result;
+            RecordCompanyEvent(result);
+        }
+
+        private void CheckRival()
+        {
+            if (IsLost || Company.Pending != null || Day < Company.NextRivalDay || Day % 7 != 0 ||
+                MarketWorkActive(CompanyOpportunityKind.Defense)) return;
+            foreach (CompanyService service in Company.Services)
+                if (service.Stage != CompanyServiceStage.Closed && service.Customers >= 15 && Day - service.LaunchDay >= 28)
+                {
+                    OpenRival(service.Industry, service.Id, service.Customers / 3);
+                    return;
+                }
+            for (int i = 0; i < Company.Clients.Length; i++)
+                if (Company.Clients[i] >= 3)
+                {
+                    OpenRival(i, null, Company.Clients[i] / 2);
+                    return;
+                }
+        }
+
+        private void OpenRival(int field, string serviceId, int risk)
+        {
+            Company.Pending = new CompanyOpportunity { Id = "rival-" + (++Company.OpportunitySequence),
+                Kind = CompanyOpportunityKind.Rival, Industry = field, Expires = Day + 5,
+                TargetServiceId = serviceId, ClientsAtRisk = risk, Cost = CompanyRules.MarketingCost };
+            Company.NextRivalDay = Day + 56;
+            RecordCompanyEvent(CompanyOpportunityName(Company.Pending));
+        }
+
+        public bool ResolveRival(int choice)
+        {
+            if (!IsCompany || IsLost || Company.Pending == null || Company.Pending.Kind != CompanyOpportunityKind.Rival ||
+                choice < 0 || choice > 2) return false;
+            CompanyOpportunity offer = Company.Pending;
+            if (choice == 0 && Resources < offer.Cost) return false;
+            Company.Pending = null;
+            string name = CompanyOpportunityName(offer);
+            if (choice == 0)
+            {
+                ChangeFunds(-offer.Cost, "고객 유지 프로모션");
+                SalesResult(name + " · 프로모션으로 방어");
+            }
+            else if (choice == 1)
+            {
+                bool service = !string.IsNullOrEmpty(offer.TargetServiceId);
+                string task = service ? "차별화 기능 개발" : "고객사 재계약 협상";
+                AddMarketTask(new WorkGroup { Id = offer.Id, CompanyIndustry = offer.Industry,
+                    CompanyKind = CompanyOpportunityKind.Defense, DefenseServiceId = offer.TargetServiceId,
+                    Name = CompanyRules.Industries[offer.Industry].Name + " · " + task,
+                    HardDeadline = Day + 10, ClientsAtRisk = offer.ClientsAtRisk, Urgent = true, Required = false },
+                    task, service ? 0 : 5, 5);
+            }
+            else LoseClients(offer.Industry, offer.TargetServiceId, offer.ClientsAtRisk, name);
+            return true;
+        }
+
+        private void LoseClients(int field, string serviceId, int risk, string reason)
+        {
+            if (string.IsNullOrEmpty(serviceId))
+            {
+                int lost = Math.Min(Company.Clients[field], risk);
+                Company.Clients[field] -= lost;
+                SalesResult(reason + " · 거래처 " + lost + "곳 이탈");
+                return;
+            }
+            foreach (CompanyService service in Company.Services)
+                if (service.Id == serviceId && service.Stage != CompanyServiceStage.Closed)
+                {
+                    int lost = Math.Min(service.Customers, risk);
+                    service.Customers -= lost;
+                    if (service.Customers == 0) service.Stage = CompanyServiceStage.Closed;
+                    SalesResult(reason + " · 서비스 고객 " + lost + "명 이탈");
+                    return;
+                }
+            SalesResult(reason + " · 이미 종료된 서비스");
+        }
+
+        private void FailMarketWork(WorkGroup group)
+        {
+            if (string.IsNullOrEmpty(group.CompanyOpportunityId)) return;
+            if (group.CompanyKind == CompanyOpportunityKind.Defense)
+                LoseClients(group.CompanyIndustry, group.DefenseServiceId, group.ClientsAtRisk, group.Name + " 기한 초과");
+            if (group.CompanyKind == CompanyOpportunityKind.Contract && Company.Clients[group.CompanyIndustry] > 0)
+                LoseClients(group.CompanyIndustry, null, 1, group.Name + " 납품 실패");
+            if (group.CompanyKind == CompanyOpportunityKind.Prospecting)
+                SalesResult(group.Name + " · 기한 내 상담 실패");
+        }
+    }
+
+    public sealed partial class ProjectWUiController
+    {
+        private void ShowFounders()
+        {
+            if (HasOpenPopup()) return;
+            var overlay = Box("modal-overlay");
+            var world = new FoundingPlan(game.Company.Seed, 1, game.Company.Market.Length);
+            CompanyIndustry[] fields = game.CompanyRules.Industries;
+            var dialog = CreatePopupLayout("누구와 창업할까요?", "호황  " + fields[world.Boom].Name +
+                (fields.Length > 1 ? "    ·    불황  " + fields[world.Slump].Name : ""),
+                out ScrollView scroll, out VisualElement footer);
+            scroll.Add(Text("첫 직무가 대표입니다. 창업 멤버는 기본급의 절반을 받습니다. 전문 분야는 경험 1로 시작합니다.", "body"));
+            for (int size = 1; size <= 3; size++)
+            {
+                int selected = size;
+                var plan = new FoundingPlan(game.Company.Seed, size, fields.Length);
+                var card = Section(size + "인 창업", plan.Summary);
+                card.Add(Text("자본 " + MilestoneSimulation.Woon(plan.Capital) + " · 월 기본급 합계 " +
+                    MilestoneSimulation.Woon(size * (game.InitialBaseSalary / 2)), "body"));
+                card.Add(Text(fields[plan.Field].Name + " 전문 · 기술 " + plan.Technology + "단계 · 거래처 " + plan.Clients + "곳", "body"));
+                CompanyAction(card, size + "인 팀으로 창업", () =>
+                {
+                    if (!game.Company.ChoosingTeam) return;
+                    var startup = new MilestoneSimulation(TaskSystemDataLoader.Load(), game.Company.Seed, selected);
+                    startup.Company.RunId = game.Company.RunId;
+                    startup.Company.Name = game.Company.Name;
+                    startup.SetAutomaticOperations(automationEnabled);
+                    if (!ProjectWSaveStore.SaveCampaign(CampaignSaveKey, startup.CreateSnapshot()))
+                    {
+                        scroll.Add(Text("저장하지 못했습니다. 저장 공간을 확인하고 다시 선택해 주세요.", "body"));
+                        return;
+                    }
+                    game = startup;
+                    ResetNotificationTracking();
+                    ClosePopup(overlay);
+                    companyOverviewSection = "dashboard";
+                    simulatedDayElapsed = 0f;
+                    lastAutomationUpdateAt = UnityEngine.Time.unscaledTime;
+                    Navigate("codex");
+                });
+                scroll.Add(card);
+            }
+            footer.Add(Text("D1 직접 영업 가능  ·  D15부터 시장 기회 판정", "muted"));
+            ShowModal(overlay, dialog);
+        }
+
+        private void BuildSalesDesk()
+        {
+            CompanyState company = game.Company;
+            var desk = Section("직접 영업", "아래 산업에서 주력 분야를 바꾸면 영업 대상도 바뀝니다.");
+            if (!string.IsNullOrEmpty(company.FoundingStory)) desk.Add(Text(company.FoundingStory, "muted"));
+            if (!string.IsNullOrEmpty(company.SalesReport)) desk.Add(Text(company.SalesReport, "muted"));
+            int field = company.PrimaryIndustry - 1;
+            if (game.MarketWorkActive(CompanyOpportunityKind.Prospecting))
+            {
+                desk.Add(Text("영업 진행 중 · 상담을 마치면 견적을 제시할 수 있습니다.", "body"));
+                CompanyAction(desk, "업무 일정 확인", () => Navigate("schedule"));
+            }
+            else if (field >= 0)
+            {
+                desk.Add(Text(game.CompanyRules.Industries[field].Name + " · 거래처 " + company.Clients[field] +
+                    "곳 · 영업도 직원의 근무 시간을 씁니다.", "body"));
+                CompanyAction(desk, "플랫폼 탐색 · 1인일 · 무료", () => BeginSales(field, 0));
+                CompanyAction(desk, "기업 방문 · 3인일 · 200,000 WN", () => BeginSales(field, 1), game.Resources >= 2);
+                CompanyAction(desk, "거래처 소개 · 2인일 · 무료", () => BeginSales(field, 2), company.Clients[field] > 0);
+                desk.Add(Text("기업 방문은 기준액 +20%, 수주율 +12%p입니다. 소개는 거래처 1곳부터 가능하며 수주율이 20%p 오릅니다. 표준 견적 수주율 상한은 90%입니다.", "muted"));
+            }
+            else desk.Add(Text("영업할 산업을 주력 분야로 지정하세요.", "body"));
+            pageContent.Add(desk);
+        }
+
+        private void BeginSales(int field, int channel)
+        {
+            if (game.StartProspecting(field, channel)) SaveAndRefresh("schedule");
+        }
+
+        private void ShowMarketDecision(CompanyOpportunity offer, VisualElement overlay)
+        {
+            bool rival = offer.Kind == CompanyOpportunityKind.Rival;
+            var dialog = CreatePopupLayout(rival ? "경쟁사 난입" : "직접 영업 · 견적 제출",
+                game.CompanyOpportunityName(offer), out ScrollView scroll, out VisualElement footer);
+            if (rival)
+            {
+                bool service = !string.IsNullOrEmpty(offer.TargetServiceId);
+                scroll.Add(Text(service ? "경쟁사가 핵심 기능을 무료로 풀었습니다. 고객들이 이전을 검토하고 있습니다." :
+                    "경쟁사가 거래처에 더 낮은 단가를 제시했습니다. 다음 계약을 지켜야 합니다.", "body"));
+                scroll.Add(Text("이탈 위험 · " + (service ? "고객 " + offer.ClientsAtRisk + "명" :
+                    "거래처 " + offer.ClientsAtRisk + "곳"), "summary-title"));
+                scroll.Add(Text("프로모션은 즉시 이탈을 막습니다. 직접 대응은 5인일이 필요하며 기한을 넘기면 이탈합니다.", "body"));
+                CompanyAction(scroll, "프로모션 · " + MilestoneSimulation.Woon(offer.Cost), () => FinishRival(overlay, 0), game.Resources >= offer.Cost);
+                CompanyAction(scroll, (service ? "차별화 기능 개발" : "재계약 협상") + " · D" + (game.Day + 10) + "까지", () => FinishRival(overlay, 1));
+                CompanyAction(footer, "이탈 감수", () => FinishRival(overlay, 2));
+            }
+            else
+            {
+                scroll.Add(Text(game.Company.SalesReport, "body"));
+                scroll.Add(Text($"시장 수요 {offer.MarketDemand} · 예상 {offer.PlannedDurationDays}일 · 요구 생산력 {offer.RequiredCapacity}", "body"));
+                scroll.Add(Text("견적은 한 번만 제출합니다. 수주하면 업무 일정에 계약이 추가되며 대금은 납품 후 받습니다.", "body"));
+                for (int tier = -1; tier <= 1; tier++)
+                {
+                    int priceTier = tier;
+                    string label = tier == -1 ? "할인" : tier == 0 ? "표준" : "고가";
+                    CompanyAction(scroll, label + " · " + MilestoneSimulation.Woon(game.QuotePrice(tier)) +
+                        " · " + game.QuoteChance(tier) + "%", () =>
+                    {
+                        if (!game.SubmitQuote(priceTier)) return;
+                        ClosePopup(overlay);
+                        SaveAndRefresh("codex");
+                    });
+                }
+                CompanyAction(footer, "입찰 포기", () => { game.DecideCompanyOpportunity(false); ClosePopup(overlay); SaveAndRefresh("codex"); });
+            }
+            ShowModal(overlay, dialog);
+        }
+
+        private void FinishRival(VisualElement overlay, int choice)
+        {
+            if (!game.ResolveRival(choice)) return;
+            ClosePopup(overlay);
+            SaveAndRefresh(choice == 1 ? "schedule" : "codex");
+        }
+    }
+}

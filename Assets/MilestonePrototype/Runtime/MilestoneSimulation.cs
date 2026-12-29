@@ -161,7 +161,7 @@ namespace ProjectW.MilestonePrototype
         public MailEvent PendingPersonnelRequest => Mail.FirstOrDefault(mail =>
             mail.IsPersonnelRequest && !mail.Resolved && mail.ArrivalDay <= Day);
         public bool HasPendingPersonnelDecision => PendingPersonnelRequest != null;
-        public bool CanAdvanceDay => !IsLost && (!IsCompany || Company.Pending == null) && !MustResolveCriticalChoice &&
+        public bool CanAdvanceDay => !IsLost && (!IsCompany || (!Company.ChoosingTeam && Company.Pending == null)) && !MustResolveCriticalChoice &&
                                      !HasPendingIncidentDecision && !HasPendingPersonnelDecision;
 
         public int NextEventDay
@@ -741,7 +741,7 @@ namespace ProjectW.MilestonePrototype
         {
         }
 
-        public MilestoneSimulation(TaskSystemData data, int seed = 731)
+        public MilestoneSimulation(TaskSystemData data, int seed = 731, int foundingSize = 0)
         {
             TaskSystemDataLoader.Validate(data);
             random = data.Company == null ? new Random(seed) : new CompanyRandom(seed);
@@ -792,7 +792,10 @@ namespace ProjectW.MilestonePrototype
             if (!IsCompany) { Groups.AddRange(data.Works); Tasks.AddRange(data.Tasks); }
             if (!IsCompany) EnsurePlanningPipeline();
             int initialEmployees = IsCompany ? Math.Min(data.Crew.Length, CompanyRules.InitialEmployees) : data.Crew.Length;
-            for (int i = 0; i < initialEmployees; i++) Crew.Add(CloneCrewDefinition(data.Crew[i]));
+            if (IsCompany && foundingSize > 0)
+                FoundCompany(new FoundingPlan(seed, foundingSize, Company.Market.Length));
+            else
+                for (int i = 0; i < initialEmployees; i++) Crew.Add(CloneCrewDefinition(data.Crew[i]));
             NormalizeCrewIds();
             EnsureCrewRelationships();
             StaffingPlan = CreateDefaultStaffingPlan();
@@ -805,7 +808,7 @@ namespace ProjectW.MilestonePrototype
             RefreshStates();
             LastReport.Lines.Add(IsCompany ? "차고에서 기업을 창업했습니다." : "첫 번째 개척 기지가 가동되었습니다.");
             Log(IsCompany ? "기업 운영을 시작했습니다." : "캠페인을 시작했습니다.");
-            if (IsCompany) { Company.PeakEmployees = ActiveEmployees; RecordCompanyEvent("기업 설립"); }
+            if (IsCompany) { Company.PeakEmployees = ActiveEmployees; RecordCompanyEvent(Company.FoundingStory ?? "기업 설립"); }
             DeliverWeeklyFieldReport();
             TriggerCriticalEvent();
         }
@@ -3218,8 +3221,8 @@ namespace ProjectW.MilestonePrototype
             if (member == null || member.Departed) return PersonnelRequestKind.None;
             PersonnelRequestKind kind = PersonnelRequestKind.None;
 
-            if (member.Dissatisfaction >= balance.PersonnelJobChangeDissatisfaction ||
-                member.Trust <= balance.PersonnelJobChangeTrust)
+            if (!member.Representative && (member.Dissatisfaction >= balance.PersonnelJobChangeDissatisfaction ||
+                member.Trust <= balance.PersonnelJobChangeTrust))
             {
                 severity = 10 + Math.Max(
                     member.Dissatisfaction - balance.PersonnelJobChangeDissatisfaction,
@@ -3415,7 +3418,7 @@ namespace ProjectW.MilestonePrototype
         public int CurrentBaseSalary(CrewMember member)
         {
             if (member == null || member.Departed) return 0;
-            return balance.BaseSalary +
+            return (member.FoundingMember ? balance.BaseSalary / 2 : balance.BaseSalary) +
                    Math.Max(0, member.Experience) / balance.ExperiencePerSalaryIncrease *
                    balance.SalaryIncrease + Math.Max(0, member.SalaryAdjustment);
         }
@@ -5143,6 +5146,7 @@ namespace ProjectW.MilestonePrototype
                 }
                 if (Day <= group.HardDeadline) continue;
                 group.State = WorkState.Failed;
+                if (IsCompany) FailMarketWork(group);
                 if (!string.IsNullOrEmpty(group.StakeholderRequestId))
                 {
                     StakeholderRequestState request = StakeholderState(group.StakeholderRequestId);

@@ -1,10 +1,187 @@
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UIElements;
+using UnityEditor;
 
 namespace ProjectW.MilestonePrototype.Tests
 {
     public sealed class CompanyManagementTests
     {
+        private static MilestoneSimulation Reload(MilestoneSimulation game)
+        {
+            var restored = new MilestoneSimulation(12);
+            Assert.That(restored.Restore(JsonUtility.FromJson<CampaignSnapshot>(
+                JsonUtility.ToJson(game.CreateSnapshot()))), Is.True);
+            return restored;
+        }
+
+        private static MilestoneSimulation Startup(int size, int seed = 731)
+        {
+            var data = TaskSystemDataLoader.LoadProduction();
+            data.Balance.PersonnelFirstDay = 1000;
+            return new MilestoneSimulation(data, seed, size);
+        }
+
+        [Test]
+        public void CompanyShellRoutesMarketAndOffersThreeTeams()
+        {
+            var host = new GameObject("Founding UI test");
+            try
+            {
+                var ui = host.AddComponent<ProjectWUiController>();
+                var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                var game = Startup(2);
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var type = typeof(ProjectWUiController);
+                type.GetField("game", flags).SetValue(ui, game);
+                type.GetField("root", flags).SetValue(ui, tree);
+                type.GetField("appRoot", flags).SetValue(ui, tree.Q<VisualElement>("app-root"));
+                type.GetMethod("BindShell", flags).Invoke(ui, null);
+                tree.Q<VisualElement>("desktop-screen").style.display = DisplayStyle.Flex;
+                type.GetMethod("Navigate", flags).Invoke(ui, new object[] { "codex" });
+                Assert.That(tree.Q<Label>("page-title").text, Is.EqualTo("시장과 사업 기회"));
+                Assert.That(tree.Query<Button>().ToList().Exists(b => b.text.Contains("플랫폼 탐색")), Is.True);
+                game.Company.ChoosingTeam = true;
+                type.GetMethod("ShowBlockingModalIfNeeded", flags).Invoke(ui, null);
+                Assert.That(tree.Q<VisualElement>("modal-host").Query<Button>().ToList()
+                    .FindAll(b => b.text.Contains("인 팀으로 창업")).Count, Is.EqualTo(3));
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void FoundersShareOneWorldAndKeepTheirTerms()
+        {
+            var draft = new MilestoneSimulation();
+            draft.Company.ChoosingTeam = true;
+            Assert.That(Reload(draft).CanAdvanceDay, Is.False);
+            Assert.That(draft.StartProspecting(0, 0), Is.False);
+            var solo = Startup(1);
+            for (int size = 1; size <= 3; size++)
+            {
+                var game = Startup(size);
+                Assert.That(game.Company.Market, Is.EqualTo(solo.Company.Market));
+                Assert.That(game.Crew.Count, Is.EqualTo(size));
+                Assert.That(game.Resources, Is.InRange(50, 1000));
+                Assert.That(game.Company.FounderShare, Is.EqualTo(size == 1 ? 100 : size == 2 ? 60 : 40));
+                Assert.That(game.Company.FoundingStory, Is.EqualTo(Startup(size).Company.FoundingStory));
+                Assert.That(game.Company.NextOpportunityDay, Is.EqualTo(15));
+                var restored = Reload(game);
+                Assert.That(restored.TotalPayroll(), Is.EqualTo(25 * size));
+                Assert.That(restored.Crew[0].Representative, Is.True);
+                Assert.That(restored.Company.Clients, Is.EqualTo(game.Company.Clients));
+                restored.AdvanceDay();
+                Assert.That(restored.Company.Pending, Is.Null);
+            }
+        }
+
+        [Test]
+        public void OpeningRosterIsVariedAcrossActualRunSeeds()
+        {
+            var stories = new System.Collections.Generic.HashSet<string>();
+            for (int run = 1; run <= 20; run++)
+                for (int size = 1; size <= 3; size++)
+                    stories.Add(Startup(size, run * 731).Company.FoundingStory.Split('·')[0]);
+            Assert.That(stories.Count, Is.EqualTo(9));
+        }
+
+        [Test]
+        public void SalesUsesWorkAndRestoresOneBindingQuote()
+        {
+            var game = Startup(3);
+            int funds = game.Resources;
+            game.Company.Clients[0] = 0;
+            Assert.That(game.StartProspecting(0, 2), Is.False);
+            Assert.That(game.StartProspecting(0, 1), Is.True);
+            Assert.That(game.StartProspecting(1, 0), Is.False);
+            Assert.That(game.Resources, Is.EqualTo(funds - 2));
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            for (int i = 0; i < 12 && game.CanAdvanceDay; i++) game.AdvanceDay();
+            Assert.That(game.Company.Pending, Is.Not.Null);
+            Assert.That(game.Company.Pending.Source, Is.EqualTo(CompanyOpportunitySource.Outbound));
+            var restored = Reload(game);
+            Assert.That(restored.CanAdvanceDay, Is.False);
+            Assert.That(restored.QuoteChance(-1), Is.GreaterThan(restored.QuoteChance(1)));
+            Assert.That(restored.QuotePrice(-1), Is.LessThan(restored.QuotePrice(1)));
+            Assert.That(restored.SubmitQuote(-1), Is.True);
+            Assert.That(restored.SubmitQuote(0), Is.False);
+            game.SubmitQuote(-1);
+            Assert.That(restored.Company.SalesReport, Is.EqualTo(game.Company.SalesReport));
+            Assert.That(restored.Groups.Count, Is.EqualTo(game.Groups.Count));
+        }
+
+        [Test]
+        public void ServiceCompetitionCanBeBeatenByDeliveringTheDefense()
+        {
+            var game = Startup(3);
+            game.Company.NextRivalDay = 7;
+            game.Company.Services.Add(new CompanyService { Id = "active", Industry = 0,
+                Customers = 50, Quality = 90, LaunchDay = -30, Stage = CompanyServiceStage.Growth });
+            for (int day = 1; day < 7; day++) game.AdvanceDay();
+            Assert.That(game.Company.Pending.TargetServiceId, Is.EqualTo("active"));
+            int customers = game.Company.Services[0].Customers;
+            Assert.That(game.ResolveRival(1), Is.True);
+            game = Reload(game);
+            Assert.That(game.Groups[0].DefenseServiceId, Is.EqualTo("active"));
+            game.Tasks[0].RequiredWork = 1;
+            for (int i = 0; i < 6 && !game.Groups[0].RewardClaimed; i++) game.AdvanceDay();
+            Assert.That(game.Groups[0].RewardClaimed, Is.True);
+            Assert.That(game.Company.SalesReport, Does.Contain("방어"));
+            Assert.That(game.Company.Services[0].Customers, Is.EqualTo(customers));
+        }
+
+        [Test]
+        public void DirectContractPaysOnDeliveryAndOpensReferrals()
+        {
+            var game = Startup(3);
+            game.Company.Clients[0] = 0;
+            int funds = game.Resources;
+            Assert.That(game.StartProspecting(0, 0), Is.True);
+            for (int i = 0; i < 10 && game.CanAdvanceDay; i++) game.AdvanceDay();
+            Assert.That(game.Company.Pending, Is.Not.Null);
+            int payment = game.QuotePrice(-1);
+            game.Company.RandomState = 1; // The next roll is 48.
+            Assert.That(game.SubmitQuote(-1), Is.True);
+            Assert.That(game.Groups.Count, Is.EqualTo(2));
+            Assert.That(game.Resources, Is.EqualTo(funds));
+            Assert.That(game.Groups[1].RewardCredits, Is.EqualTo(payment));
+            game.Company.NextOpportunityDay = 100;
+            foreach (var task in game.Tasks) if (task.GroupId == game.Groups[1].Id) task.RequiredWork = 1;
+            for (int i = 0; i < 16 && !game.Groups[1].RewardClaimed; i++) game.AdvanceDay();
+            Assert.That(game.Company.Clients[0], Is.EqualTo(1));
+            Assert.That(game.Resources, Is.EqualTo(funds + payment));
+            Assert.That(game.StartProspecting(0, 2), Is.True);
+        }
+
+        [TestCase(0, 4)]
+        [TestCase(1, 2)]
+        [TestCase(2, 2)]
+        public void RivalDefenseCostsMoneyOrActualWork(int response, int remaining)
+        {
+            var game = Startup(2);
+            game.Company.NextRivalDay = 7;
+            game.Company.Clients[0] = 4;
+            for (int i = 0; i < 6; i++) game.AdvanceDay();
+            game = Reload(game);
+            Assert.That(game.Company.Pending.Kind, Is.EqualTo(CompanyOpportunityKind.Rival));
+            Assert.That(game.DecideCompanyOpportunity(true), Is.False);
+            int funds = game.Resources;
+            Assert.That(game.ResolveRival(response), Is.True);
+            Assert.That(game.ResolveRival(response), Is.False);
+            if (response == 0) Assert.That(game.Resources, Is.EqualTo(funds - game.CompanyRules.MarketingCost));
+            if (response == 1)
+            {
+                Assert.That(game.Company.Clients[0], Is.EqualTo(4));
+                game = Reload(game);
+                game.Company.NextOpportunityDay = 100;
+                game.Tasks[0].RequiredWork = 100;
+                for (int i = 0; i < 11; i++) { game.ResolveAutomaticDecisions(); game.AdvanceDay(); }
+                Assert.That(game.Groups[0].State, Is.EqualTo(WorkState.Failed));
+            }
+            Assert.That(game.Company.Clients[0], Is.EqualTo(remaining));
+        }
+
         [Test]
         public void CompanyStartsWithFourEmployeesAndNoLegacyObjectives()
         {

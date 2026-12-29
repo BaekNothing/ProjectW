@@ -3,8 +3,8 @@ using System.Collections.Generic;
 
 namespace ProjectW.MilestonePrototype
 {
-    public enum CompanyOpportunityKind { Contract, Service, Research, Grant, Loan, Investment, Training, Maintenance }
-    public enum CompanyOpportunitySource { ExternalOffer, InternalPlan }
+    public enum CompanyOpportunityKind { Contract, Service, Research, Grant, Loan, Investment, Training, Maintenance, Prospecting, Rival, Defense }
+    public enum CompanyOpportunitySource { ExternalOffer, InternalPlan, Outbound }
     public enum CompanyServiceStage { Growth, Mature, Decline, Closed }
 
     [Serializable]
@@ -89,6 +89,9 @@ namespace ProjectW.MilestonePrototype
     {
         public string Id;
         public string SponsoredName;
+        public int BidChance;
+        public int ClientsAtRisk;
+        public string TargetServiceId;
         public string SponsorAttribution;
         public CompanyOpportunityKind Kind;
         public CompanyOpportunitySource Source;
@@ -134,6 +137,11 @@ namespace ProjectW.MilestonePrototype
     public sealed class CompanyState
     {
         public int RunId;
+        public bool ChoosingTeam;
+        public string FoundingStory;
+        public int[] Clients;
+        public int NextRivalDay;
+        public string SalesReport;
         public int Seed;
         public string Name = "W Studio";
         public int Office;
