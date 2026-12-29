@@ -2,7 +2,7 @@
 
 ## Document Control
 
-- Version: 10.1
+- Version: 10.2
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
@@ -1053,6 +1053,17 @@ Patch builds must include this file in the patch manifest. Hot-update runtime lo
 - Worker reports and question/reply items share one day-ordered messenger stream. Task records remain
   available in Task detail but are not rendered as a separate report section below conversation.
 
+## StudioUI palette
+
+- Keep the light workspace, panels, header and command bar white with black primary text.
+  Use a single teal key (#006D70) for primary actions, selected text and active progress.
+  Differentiate secondary controls and projections with near-neutral and light teal surfaces.
+- Use adjacent blue and green hues for ordinary states, charts, notes and outcome stamps to
+  keep routine activity visually quiet. Reserve warm red for critical alerts, hard deadlines,
+  destructive actions and errors. Retain text and symbols alongside state colors.
+- Keep the same roles with light foregrounds on dark surfaces in dark mode. Preserve the
+  existing animated outlines with subdued ink so they do not compete with the text.
+
 ## Gantt and Task Detail UI
 
 ### Request Planning Board
@@ -1110,14 +1121,14 @@ The Task application must present schedule information as a time-based Gantt vie
   into future worker-availability slots in Work-priority and dependency order.
 - Completed progress and projected remaining work use distinguishable portions of the same bar.
 - Highlight only the intersection of a Task bar and its assigned or reserved worker's approved
-  vacation, sick leave, or injury recovery in lavender. Preserve actual days paused on started
+  vacation, sick leave, or injury recovery in muted blue-gray. Preserve actual days paused on started
   Tasks in their records, including after return or reassignment. Do not infer earlier absences
   from current staff, color ordinary weekends, or change scheduling, completion, or hit targets.
 - The actual completion percentage is anchored at the right edge of each Task bar. Selecting the
   bar opens a movable, resizable, non-blocking Task detail popup with status, assignment, actual
   and remaining work, forecast, deadline, prerequisite, and recent output records.
-- The percentage uses dark navy text on a translucent light backing so it remains legible over both
-  filled blue bars and pale projected segments, including Tasks forecast to finish today.
+- The percentage uses black text on a translucent light backing so it remains legible over both
+  filled teal bars and pale projected segments, including Tasks forecast to finish today.
 - Every persisted daily output record appears over its campaign-day position as a compact result
   speech tag that is visibly smaller than the schedule bar. Great Success uses a dark-green `★`,
   Success uses a green `✓`, and Failure uses a red `!`. Selecting the tag opens a non-blocking
