@@ -26,6 +26,7 @@ namespace ProjectW.MilestonePrototype
         private const string SimulationPausedKey = "projectw.simulation.paused.v1";
 
         private UIDocument document;
+        private bool usingFallbackUi;
         private PanelSettings panelSettings;
         private VisualElement root;
         private VisualElement appRoot;
@@ -210,7 +211,8 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildDocument(VisualTreeAsset template)
         {
-            if (template == null)
+            usingFallbackUi = template == null;
+            if (usingFallbackUi)
                 template = Resources.Load<VisualTreeAsset>(PatchableUiCatalog.FallbackResource);
             if (template == null)
                 throw new InvalidOperationException("The patchable StudioUI and APK fallback UI are missing.");

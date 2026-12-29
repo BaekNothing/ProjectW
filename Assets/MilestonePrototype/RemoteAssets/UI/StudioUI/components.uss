@@ -381,3 +381,63 @@
 .reduce-motion .notification-panel {
     transition-duration: 0ms;
 }
+
+/* Rival bulletins retain the standard draggable title and fixed actions. */
+.modal-overlay.crisis-overlay { background-color: rgba(5, 15, 28, 0.74); }
+.crisis-overlay > .crisis-bulletin { padding: 16px 18px; }
+.crisis-bulletin > .section-title {
+    color: white;
+    background-color: rgb(169, 42, 28);
+    padding: 5px 12px;
+    font-size: 18px;
+    margin-bottom: 10px;
+}
+.crisis-art {
+    width: 100%;
+    height: 188px;
+    flex-shrink: 0;
+    background-color: rgb(12, 24, 37);
+    -unity-background-scale-mode: scale-to-fit;
+    margin-bottom: 12px;
+}
+.crisis-art.rival-price { background-image: url("rival-price.png"); }
+.crisis-art.rival-launch { background-image: url("rival-launch.png"); }
+.crisis-bulletin .crisis-headline { font-size: 26px; -unity-font-style: bold; }
+.crisis-bulletin .crisis-risk {
+    padding: 8px 12px;
+    color: var(--error);
+    background-color: var(--error-soft);
+    border-left-width: 4px;
+    border-left-color: var(--error);
+}
+.crisis-bulletin .popup-footer { padding-top: 4px; flex-wrap: nowrap; }
+.crisis-bulletin .popup-footer .ds-button {
+    min-width: 0;
+    font-size: 16px;
+    padding: 6px 2px;
+    margin: 2px;
+}
+
+.temporary-art { overflow: hidden; }
+.temporary-bands {
+    position: absolute;
+    left: -25%;
+    right: -25%;
+    top: -220px;
+    bottom: -220px;
+    justify-content: center;
+    rotate: -24deg;
+}
+.temporary-bands > .temporary-stripe {
+    height: 23px;
+    flex-shrink: 0;
+    margin: 16px 0;
+    padding: 0;
+    font-size: 14px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    overflow: hidden;
+    background-color: rgba(4, 16, 30, 0.17);
+    color: rgba(255, 255, 255, 0.35);
+}

@@ -45,6 +45,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f145f2c6c2da4f9abd830ec2c36570f3
+    m_Address: ui/studio/rival-price
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fc17a81354df4647873ad9068330ef78
+    m_Address: ui/studio/rival-launch
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 02c272a14322a3242aed66e20d189469, type: 2}
   m_SchemaSet:

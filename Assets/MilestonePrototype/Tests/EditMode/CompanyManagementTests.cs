@@ -50,6 +50,89 @@ namespace ProjectW.MilestonePrototype.Tests
             finally { Object.DestroyImmediate(host); }
         }
 
+        private sealed class BulletinWindow : EditorWindow { }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator TemporaryArtIsClippedAndAngled()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) yield break;
+            var window = ScriptableObject.CreateInstance<BulletinWindow>();
+            try
+            {
+                var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                window.ShowUtility();
+                window.rootVisualElement.Add(tree);
+                var art = new VisualElement();
+                art.AddToClassList("crisis-art");
+                art.AddToClassList("rival-price");
+                tree.Q<VisualElement>("app-root").Add(art);
+                typeof(ProjectWUiController).GetMethod("AddTemporaryArtMark",
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { art });
+                yield return null;
+                yield return null;
+                Assert.That(art.resolvedStyle.backgroundImage.texture, Is.Not.Null);
+                Assert.That(art.resolvedStyle.height, Is.EqualTo(188f).Within(1f));
+                Assert.That(System.IO.File.ReadAllText("Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/components.uss"),
+                    Does.Contain(".temporary-art { overflow: hidden; }"));
+                var bands = art.Q<VisualElement>(className: "temporary-bands");
+                Assert.That(bands.resolvedStyle.rotate.angle.value, Is.EqualTo(-24f).Within(.1f));
+                Assert.That(bands.Q<Label>().resolvedStyle.color.a, Is.InRange(.3f, .4f));
+            }
+            finally { window.Close(); }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RestoredRivalBulletinStopsTimeAndKeepsThreeActions(bool launch)
+        {
+            var host = new GameObject("Founding UI test");
+            try
+            {
+                var ui = host.AddComponent<ProjectWUiController>();
+                var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                var game = Startup(2);
+                game.Company.Pending = new CompanyOpportunity { Id = "rival-test", Industry = 0,
+                    Kind = CompanyOpportunityKind.Rival, ClientsAtRisk = 3,
+                    Cost = game.Resources + 1, TargetServiceId = launch ? "service" : null };
+                game = Reload(game);
+                int day = game.Day;
+                game.AdvanceDay();
+                Assert.That(game.Day, Is.EqualTo(day));
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var type = typeof(ProjectWUiController);
+                type.GetField("game", flags).SetValue(ui, game);
+                type.GetField("root", flags).SetValue(ui, tree);
+                type.GetField("appRoot", flags).SetValue(ui, tree.Q<VisualElement>("app-root"));
+                type.GetMethod("BindShell", flags).Invoke(ui, null);
+                tree.Q<VisualElement>("desktop-screen").style.display = DisplayStyle.Flex;
+                type.GetMethod("ShowBlockingModalIfNeeded", flags).Invoke(ui, null);
+                var dialog = tree.Q<VisualElement>(className: "crisis-bulletin");
+                Assert.That(dialog, Is.Not.Null);
+                string art = launch ? "rival-launch" : "rival-price";
+                var picture = dialog.Q<VisualElement>(className: art);
+                Assert.That(picture, Is.Not.Null);
+                var stripes = picture.Query<Label>(className: "temporary-stripe").ToList();
+                Assert.That(stripes.Count, Is.GreaterThan(1));
+                Assert.That(stripes[0].text, Does.Contain("TEMPORARY"));
+                Assert.That(stripes[0].pickingMode, Is.EqualTo(PickingMode.Ignore));
+                Assert.That(AssetDatabase.LoadAssetAtPath<Texture2D>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/" + art + ".png"), Is.Not.Null);
+                Assert.That(dialog.Q<Label>(className: "crisis-headline").text, Does.Contain(launch ? "무료" : "단가"));
+                Assert.That(dialog.Q<Label>(className: "crisis-risk").text, Does.Contain(launch ? "3명" : "3곳"));
+                var buttons = dialog.Q<VisualElement>(className: "popup-footer").Query<Button>().ToList();
+                Assert.That(buttons.Count, Is.EqualTo(3));
+                Assert.That(buttons[0].enabledSelf, Is.False);
+                Assert.That(buttons[1].text, Does.Contain("D11"));
+                Assert.That(game.ResolveRival(1), Is.True);
+                Assert.That(game.CanAdvanceDay, Is.True);
+                Assert.That(game.Groups[0].HardDeadline, Is.EqualTo(11));
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
         [Test]
         public void FoundersShareOneWorldAndKeepTheirTerms()
         {

@@ -196,6 +196,9 @@ namespace ProjectW.MilestonePrototype
             RecordCompanyEvent(result);
         }
 
+        public const int DefenseDays = 10;
+        public const int DefenseWork = 5;
+
         private void CheckRival()
         {
             if (IsLost || Company.Pending != null || Day < Company.NextRivalDay || Day % 7 != 0 ||
@@ -243,8 +246,8 @@ namespace ProjectW.MilestonePrototype
                 AddMarketTask(new WorkGroup { Id = offer.Id, CompanyIndustry = offer.Industry,
                     CompanyKind = CompanyOpportunityKind.Defense, DefenseServiceId = offer.TargetServiceId,
                     Name = CompanyRules.Industries[offer.Industry].Name + " · " + task,
-                    HardDeadline = Day + 10, ClientsAtRisk = offer.ClientsAtRisk, Urgent = true, Required = false },
-                    task, service ? 0 : 5, 5);
+                    HardDeadline = Day + DefenseDays, ClientsAtRisk = offer.ClientsAtRisk, Urgent = true, Required = false },
+                    task, service ? 0 : 5, DefenseWork);
             }
             else LoseClients(offer.Industry, offer.TargetServiceId, offer.ClientsAtRisk, name);
             return true;
@@ -359,22 +362,56 @@ namespace ProjectW.MilestonePrototype
             if (game.StartProspecting(field, channel)) SaveAndRefresh("schedule");
         }
 
+        private static void AddTemporaryArtMark(VisualElement art)
+        {
+            art.AddToClassList("temporary-art");
+            var bands = Box("temporary-bands");
+            bands.pickingMode = PickingMode.Ignore;
+            const string repeat = "TEMPORARY       TEMPORARY       TEMPORARY       TEMPORARY       ";
+            for (int i = 0; i < 11; i++)
+            {
+                var line = Text(repeat + repeat + repeat, "temporary-stripe");
+                line.pickingMode = PickingMode.Ignore;
+                bands.Add(line);
+            }
+            art.Add(bands);
+        }
+
         private void ShowMarketDecision(CompanyOpportunity offer, VisualElement overlay)
         {
             bool rival = offer.Kind == CompanyOpportunityKind.Rival;
-            var dialog = CreatePopupLayout(rival ? "경쟁사 난입" : "직접 영업 · 견적 제출",
-                game.CompanyOpportunityName(offer), out ScrollView scroll, out VisualElement footer);
+            var dialog = CreatePopupLayout(rival ? "긴급 속보   ·   D" + game.Day + "   /   일시정지" : "직접 영업 · 견적 제출",
+                rival ? null : game.CompanyOpportunityName(offer), out ScrollView scroll, out VisualElement footer);
             if (rival)
             {
-                bool service = !string.IsNullOrEmpty(offer.TargetServiceId);
-                scroll.Add(Text(service ? "경쟁사가 핵심 기능을 무료로 풀었습니다. 고객들이 이전을 검토하고 있습니다." :
-                    "경쟁사가 거래처에 더 낮은 단가를 제시했습니다. 다음 계약을 지켜야 합니다.", "body"));
-                scroll.Add(Text("이탈 위험 · " + (service ? "고객 " + offer.ClientsAtRisk + "명" :
-                    "거래처 " + offer.ClientsAtRisk + "곳"), "summary-title"));
-                scroll.Add(Text("프로모션은 즉시 이탈을 막습니다. 직접 대응은 5인일이 필요하며 기한을 넘기면 이탈합니다.", "body"));
-                CompanyAction(scroll, "프로모션 · " + MilestoneSimulation.Woon(offer.Cost), () => FinishRival(overlay, 0), game.Resources >= offer.Cost);
-                CompanyAction(scroll, (service ? "차별화 기능 개발" : "재계약 협상") + " · D" + (game.Day + 10) + "까지", () => FinishRival(overlay, 1));
-                CompanyAction(footer, "이탈 감수", () => FinishRival(overlay, 2));
+                overlay.AddToClassList("crisis-overlay");
+                dialog.AddToClassList("crisis-bulletin");
+                bool launch = !string.IsNullOrEmpty(offer.TargetServiceId);
+                CompanyIndustry field = game.CompanyRules.Industries[offer.Industry];
+                var illustration = Box("crisis-art");
+                illustration.AddToClassList(launch ? "rival-launch" : "rival-price");
+                if (!usingFallbackUi) AddTemporaryArtMark(illustration);
+                scroll.Add(illustration);
+
+                Label headline = Text(launch ? "경쟁사, 핵심 기능 무료로 공개" : "경쟁사, 재계약 앞두고 단가 인하", "summary-title");
+                headline.AddToClassList("crisis-headline");
+                scroll.Add(headline);
+                scroll.Add(Text(launch
+                    ? "경쟁사가 신제품 발표회에서 무료 서비스를 공개했습니다. " + field.Service + " 고객들이 이용료를 비교하며 이전을 검토하고 있습니다."
+                    : field.Name + " 분야 거래처에 더 낮은 견적서가 도착했습니다. 계약 갱신을 앞둔 담당자들이 우리 쪽에도 가격 조정을 요청했습니다.", "body"));
+
+                string atRisk = launch ? "고객 " + offer.ClientsAtRisk + "명" : "거래처 " + offer.ClientsAtRisk + "곳";
+                Label risk = Text("대응하지 않으면 " + atRisk + " 이탈", "summary-title");
+                risk.AddToClassList("crisis-risk");
+                scroll.Add(risk);
+                bool affordable = game.Resources >= offer.Cost;
+                scroll.Add(Text((affordable ? "프로모션으로 즉시 이탈을 막을 수 있습니다. " : "프로모션 자금이 부족합니다. ") +
+                    "직접 대응은 " + MilestoneSimulation.DefenseWork + "인일이 필요하며 기한을 넘기면 이탈합니다.", "muted"));
+
+                CompanyAction(footer, "프로모션\n" + MilestoneSimulation.Woon(offer.Cost), () => FinishRival(overlay, 0), affordable);
+                CompanyAction(footer, (launch ? "차별화 기능 개발" : "재계약 협상") + "\nD" +
+                    (game.Day + MilestoneSimulation.DefenseDays) + "까지", () => FinishRival(overlay, 1));
+                CompanyAction(footer, "이탈 감수\n" + atRisk, () => FinishRival(overlay, 2));
             }
             else
             {
