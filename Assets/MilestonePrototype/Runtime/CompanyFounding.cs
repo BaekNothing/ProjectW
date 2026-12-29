@@ -133,7 +133,7 @@ namespace ProjectW.MilestonePrototype
 
         public bool StartProspecting(int field, int channel)
         {
-            if (!IsCompany || IsLost || Company.ChoosingTeam || Company.Pending != null ||
+            if (!IsCompany || IsLost || Company.ChoosingTeam || HasPendingCriticalChoice || Company.Pending != null ||
                 field < 0 || field >= Company.Market.Length || channel < 0 || channel > 2 ||
                 MarketWorkActive(CompanyOpportunityKind.Prospecting)) return false;
             int cost = channel == 1 ? 2 : 0;
@@ -201,7 +201,7 @@ namespace ProjectW.MilestonePrototype
 
         private void CheckRival()
         {
-            if (IsLost || Company.Pending != null || Day < Company.NextRivalDay || Day % 7 != 0 ||
+            if (IsLost || HasPendingCriticalChoice || Company.Pending != null || Day < Company.NextRivalDay || Day % 7 != 0 ||
                 MarketWorkActive(CompanyOpportunityKind.Defense)) return;
             foreach (CompanyService service in Company.Services)
                 if (service.Stage != CompanyServiceStage.Closed && service.Customers >= 15 && Day - service.LaunchDay >= 28)

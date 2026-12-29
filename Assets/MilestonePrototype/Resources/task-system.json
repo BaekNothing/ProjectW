@@ -394,47 +394,47 @@
   "PerkDefinitions": [
     {
       "Name": "정밀 정비",
-      "Description": "작업 50%·100% 시점 돌발 확률 ×0.65",
+      "Description": "작업 피로 ×0.85",
       "IncidentStartMultiplier": 1,
       "IncidentHalfMultiplier": 0.65,
       "IncidentCompleteMultiplier": 0.65,
-      "FatigueCostMultiplier": 1,
+      "FatigueCostMultiplier": 0.85,
       "RestRecoveryMultiplier": 1,
       "WeekendRecoveryMultiplier": 1
     },
     {
       "Name": "안전 우선",
-      "Description": "모든 시점 돌발 확률 ×0.7, 작업 피로 ×1.1",
+      "Description": "작업 피로 ×1.1 · 휴식 회복 ×1.25",
       "IncidentStartMultiplier": 0.7,
       "IncidentHalfMultiplier": 0.7,
       "IncidentCompleteMultiplier": 0.7,
       "FatigueCostMultiplier": 1.1,
-      "RestRecoveryMultiplier": 1,
+      "RestRecoveryMultiplier": 1.25,
       "WeekendRecoveryMultiplier": 1
     },
     {
       "Name": "현장 분석",
-      "Description": "작업 0% 시점 돌발 확률 ×0.6",
+      "Description": "휴식 회복 ×1.2",
       "IncidentStartMultiplier": 0.6,
       "IncidentHalfMultiplier": 1,
       "IncidentCompleteMultiplier": 1,
       "FatigueCostMultiplier": 1,
-      "RestRecoveryMultiplier": 1,
+      "RestRecoveryMultiplier": 1.2,
       "WeekendRecoveryMultiplier": 1
     },
     {
       "Name": "위험 감지",
-      "Description": "작업 50%·100% 시점 돌발 확률 ×0.7",
+      "Description": "주말 회복 ×1.2",
       "IncidentStartMultiplier": 1,
       "IncidentHalfMultiplier": 0.7,
       "IncidentCompleteMultiplier": 0.7,
       "FatigueCostMultiplier": 1,
       "RestRecoveryMultiplier": 1,
-      "WeekendRecoveryMultiplier": 1
+      "WeekendRecoveryMultiplier": 1.2
     },
     {
       "Name": "일정 조율",
-      "Description": "일거리 생산 ×1.25, 모든 시점 돌발 확률 ×0.85, 작업 피로 ×0.85",
+      "Description": "작업 피로 ×0.85",
       "IncidentStartMultiplier": 0.85,
       "IncidentHalfMultiplier": 0.85,
       "IncidentCompleteMultiplier": 0.85,
@@ -444,7 +444,7 @@
     },
     {
       "Name": "신뢰 형성",
-      "Description": "일반 휴식 회복 ×1.25, 주말 회복 ×1.1",
+      "Description": "휴식 회복 ×1.25 · 주말 회복 ×1.1",
       "IncidentStartMultiplier": 1,
       "IncidentHalfMultiplier": 1,
       "IncidentCompleteMultiplier": 1,
@@ -454,7 +454,7 @@
     },
     {
       "Name": "환경 적응",
-      "Description": "작업 피로 ×0.75, 주말 회복 ×1.3",
+      "Description": "작업 피로 ×0.75 · 주말 회복 ×1.3",
       "IncidentStartMultiplier": 1,
       "IncidentHalfMultiplier": 1,
       "IncidentCompleteMultiplier": 1,
@@ -464,23 +464,143 @@
     },
     {
       "Name": "위기 대응",
-      "Description": "작업 50%·100% 시점 돌발 확률 ×0.8, 작업 피로 ×1.15",
+      "Description": "작업 피로 ×1.15 · 휴식 회복 ×1.35",
       "IncidentStartMultiplier": 1,
       "IncidentHalfMultiplier": 0.8,
       "IncidentCompleteMultiplier": 0.8,
       "FatigueCostMultiplier": 1.15,
-      "RestRecoveryMultiplier": 1,
+      "RestRecoveryMultiplier": 1.35,
       "WeekendRecoveryMultiplier": 1
     },
     {
       "Name": "서투름",
-      "Description": "작업 50%·100% 시점 돌발 확률 ×3, 작업 피로 ×1.15",
+      "Description": "작업 피로 ×1.15",
       "IncidentStartMultiplier": 1,
       "IncidentHalfMultiplier": 3,
       "IncidentCompleteMultiplier": 3,
       "FatigueCostMultiplier": 1.15,
       "RestRecoveryMultiplier": 1,
       "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "몰입형",
+      "Description": "작업 피로 ×1.2 · 휴식 회복 ×1.45 · 주말 회복 ×0.9",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 1.2,
+      "RestRecoveryMultiplier": 1.45,
+      "WeekendRecoveryMultiplier": 0.9
+    },
+    {
+      "Name": "짧은 낮잠",
+      "Description": "휴식 회복 ×1.35 · 주말 회복 ×0.85",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 1,
+      "RestRecoveryMultiplier": 1.35,
+      "WeekendRecoveryMultiplier": 0.85
+    },
+    {
+      "Name": "주말 캠퍼",
+      "Description": "휴식 회복 ×0.85 · 주말 회복 ×1.5",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 1,
+      "RestRecoveryMultiplier": 0.85,
+      "WeekendRecoveryMultiplier": 1.5
+    },
+    {
+      "Name": "루틴 설계",
+      "Description": "작업 피로 ×0.8 · 주말 회복 ×0.9",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 0.8,
+      "RestRecoveryMultiplier": 1,
+      "WeekendRecoveryMultiplier": 0.9
+    },
+    {
+      "Name": "야행성",
+      "Description": "작업 피로 ×1.15 · 휴식 회복 ×0.9 · 주말 회복 ×1.45",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 1.15,
+      "RestRecoveryMultiplier": 0.9,
+      "WeekendRecoveryMultiplier": 1.45
+    },
+    {
+      "Name": "철저한 분업",
+      "Description": "작업 피로 ×0.75 · 휴식 회복 ×0.75",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 0.75,
+      "RestRecoveryMultiplier": 0.75,
+      "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "산책 습관",
+      "Description": "작업 피로 ×0.9 · 휴식 회복 ×1.15",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 0.9,
+      "RestRecoveryMultiplier": 1.15,
+      "WeekendRecoveryMultiplier": 1
+    },
+    {
+      "Name": "휴일 공부",
+      "Description": "작업 피로 ×0.8 · 휴식 회복 ×1.2 · 주말 회복 ×0.7",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 0.8,
+      "RestRecoveryMultiplier": 1.2,
+      "WeekendRecoveryMultiplier": 0.7
+    },
+    {
+      "Name": "느린 예열",
+      "Description": "작업 피로 ×1.15 · 휴식 회복 ×1.15 · 주말 회복 ×1.2",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 1.15,
+      "RestRecoveryMultiplier": 1.15,
+      "WeekendRecoveryMultiplier": 1.2
+    },
+    {
+      "Name": "체력 관리",
+      "Description": "작업 피로 ×0.85 · 휴식 회복 ×1.1 · 주말 회복 ×1.1",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 0.85,
+      "RestRecoveryMultiplier": 1.1,
+      "WeekendRecoveryMultiplier": 1.1
+    },
+    {
+      "Name": "칼퇴주의",
+      "Description": "작업 피로 ×0.7 · 휴식 회복 ×0.9 · 주말 회복 ×0.8",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 0.7,
+      "RestRecoveryMultiplier": 0.9,
+      "WeekendRecoveryMultiplier": 0.8
+    },
+    {
+      "Name": "회복 탄력성",
+      "Description": "휴식 회복 ×1.2 · 주말 회복 ×1.25",
+      "IncidentStartMultiplier": 1,
+      "IncidentHalfMultiplier": 1,
+      "IncidentCompleteMultiplier": 1,
+      "FatigueCostMultiplier": 1,
+      "RestRecoveryMultiplier": 1.2,
+      "WeekendRecoveryMultiplier": 1.25
     }
   ],
   "PersonalityDefinitions": [
@@ -593,7 +713,8 @@
       "Memo": "소프트웨어 개발 담당 기술기업 직원",
       "Perks": [
         "정밀 정비",
-        "안전 우선"
+        "안전 우선",
+        "몰입형"
       ],
       "Specialty": 0,
       "Skill": 4,
@@ -621,7 +742,8 @@
       "Memo": "데이터 분석·연구 담당 기술기업 직원",
       "Perks": [
         "현장 분석",
-        "위험 감지"
+        "위험 감지",
+        "짧은 낮잠"
       ],
       "Specialty": 1,
       "Skill": 4,
@@ -649,7 +771,8 @@
       "Memo": "사업 기획·영업 담당 기술기업 직원",
       "Perks": [
         "일정 조율",
-        "신뢰 형성"
+        "신뢰 형성",
+        "주말 캠퍼"
       ],
       "Specialty": 2,
       "Skill": 4,
@@ -677,7 +800,8 @@
       "Memo": "디자인·운영 담당 기술기업 직원",
       "Perks": [
         "환경 적응",
-        "위기 대응"
+        "위기 대응",
+        "루틴 설계"
       ],
       "Specialty": 3,
       "Skill": 4,
@@ -704,7 +828,8 @@
       "Personality": "신중함",
       "Memo": "소프트웨어 개발 담당 기술기업 직원",
       "Perks": [
-        "정밀 정비"
+        "정밀 정비",
+        "야행성"
       ],
       "Specialty": 0,
       "Skill": 4,
@@ -731,7 +856,8 @@
       "Personality": "호기심",
       "Memo": "데이터 분석·연구 담당 기술기업 직원",
       "Perks": [
-        "현장 분석"
+        "현장 분석",
+        "철저한 분업"
       ],
       "Specialty": 1,
       "Skill": 4,
@@ -758,7 +884,8 @@
       "Personality": "현실적",
       "Memo": "사업 기획·영업 담당 기술기업 직원",
       "Perks": [
-        "일정 조율"
+        "일정 조율",
+        "산책 습관"
       ],
       "Specialty": 2,
       "Skill": 4,
@@ -785,7 +912,8 @@
       "Personality": "유연함",
       "Memo": "디자인·운영 담당 기술기업 직원",
       "Perks": [
-        "환경 적응"
+        "환경 적응",
+        "휴일 공부"
       ],
       "Specialty": 3,
       "Skill": 4,
@@ -812,7 +940,8 @@
       "Personality": "과감함",
       "Memo": "소프트웨어 개발 담당 기술기업 직원",
       "Perks": [
-        "위기 대응"
+        "위기 대응",
+        "느린 예열"
       ],
       "Specialty": 0,
       "Skill": 4,
@@ -839,7 +968,8 @@
       "Personality": "집요함",
       "Memo": "데이터 분석·연구 담당 기술기업 직원",
       "Perks": [
-        "위험 감지"
+        "위험 감지",
+        "체력 관리"
       ],
       "Specialty": 1,
       "Skill": 4,
@@ -866,7 +996,8 @@
       "Personality": "사교적",
       "Memo": "사업 기획·영업 담당 기술기업 직원",
       "Perks": [
-        "신뢰 형성"
+        "신뢰 형성",
+        "칼퇴주의"
       ],
       "Specialty": 2,
       "Skill": 4,
@@ -893,7 +1024,9 @@
       "Personality": "낙관적",
       "Memo": "디자인·운영 담당 기술기업 직원",
       "Perks": [
-        "안전 우선"
+        "안전 우선",
+        "회복 탄력성",
+        "서투름"
       ],
       "Specialty": 3,
       "Skill": 4,
@@ -911,14 +1044,927 @@
       "DailyOutput": 1
     }
   ],
-  "CriticalEvents": [],
+  "CriticalEvents": [
+    {
+      "Id": "demo",
+      "StartDay": 10,
+      "Condition": "Any",
+      "FateName": "무대 체질",
+      "FirstNodeId": "demo",
+      "Nodes": [
+        {
+          "Id": "demo",
+          "From": "창업센터",
+          "Subject": "발표자가 한 시간 전에 취소했다",
+          "Body": "빈 발표 순서에 우리 팀을 추천하겠답니다. 지금 시연을 준비하면 참가비와 강연료를 받을 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "demo-a",
+              "Text": "즉석 시연",
+              "Forecast": "+1,200,000 WN · 전원 피로 +9",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "발표를 마치고 강연료를 받았습니다.",
+                  "ResourceDelta": 12,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 9,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "demo-b",
+              "Text": "청중으로 참여",
+              "Forecast": "전원 피로 -3",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "다른 창업자들과 경험을 나눴습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -3,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "repair",
+      "StartDay": 10,
+      "Condition": "Any",
+      "FateName": "공구함 속 비상금",
+      "FirstNodeId": "repair",
+      "Nodes": [
+        {
+          "Id": "repair",
+          "From": "총무",
+          "Subject": "업무용 노트북이 켜지지 않는다",
+          "Body": "부품을 구하면 직접 고칠 수 있지만, 오늘 안에 복구하려면 전원이 작업을 나눠야 합니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "repair-a",
+              "Text": "전문점에 맡기기",
+              "Forecast": "-600,000 WN",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "수리 기사가 부품을 교체했습니다.",
+                  "ResourceDelta": -6,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 0,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "repair-b",
+              "Text": "직접 수리",
+              "Forecast": "-100,000 WN · 전원 피로 +7",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "팀이 예비 부품으로 복구했습니다.",
+                  "ResourceDelta": -1,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 7,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "clinic",
+      "StartDay": 10,
+      "Condition": "Any",
+      "FateName": "선배의 한마디",
+      "FirstNodeId": "clinic",
+      "Nodes": [
+        {
+          "Id": "clinic",
+          "From": "창업지원단",
+          "Subject": "실무 코칭에 한 자리가 났다",
+          "Body": "선배 창업자가 우리 팀의 작업 방식을 점검해 주겠다고 합니다. 밀린 일부터 정리할 수도 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "clinic-a",
+              "Text": "코칭 참가",
+              "Forecast": "-800,000 WN · 전원 피로 +3 · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "검토 절차를 개선했습니다.",
+                  "ResourceDelta": -8,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 3,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            },
+            {
+              "Id": "clinic-b",
+              "Text": "정리 시간 확보",
+              "Forecast": "전원 피로 -5",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "팀이 잠시 숨을 돌렸습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -5,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "weekend",
+      "StartDay": 15,
+      "Condition": "Team",
+      "FateName": "같이 걷는 길",
+      "FirstNodeId": "weekend",
+      "Nodes": [
+        {
+          "Id": "weekend",
+          "From": "인사",
+          "Subject": "첫 단체 휴식 제안",
+          "Body": "팀에서 하루만큼은 업무 연락을 끊자는 제안이 나왔습니다. 근교 숙소가 단체 할인을 제공합니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "weekend-a",
+              "Text": "숙소 예약",
+              "Forecast": "-900,000 WN · 전원 피로 -18",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "팀원들이 푹 쉬었습니다.",
+                  "ResourceDelta": -9,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -18,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "weekend-b",
+              "Text": "사내 휴식",
+              "Forecast": "전원 피로 -6",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "밀린 휴식을 챙겼습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -6,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "audit",
+      "StartDay": 18,
+      "Condition": "Work",
+      "FateName": "두 번째 눈",
+      "FirstNodeId": "audit",
+      "Nodes": [
+        {
+          "Id": "audit",
+          "From": "품질관리",
+          "Subject": "납품 전 검증 파트너 모집",
+          "Body": "테스트 업체에서 새 검증 도구를 공동 평가할 팀을 찾습니다. 오류 기록을 정리할 시간이 필요합니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "audit-a",
+              "Text": "공동 검증",
+              "Forecast": "전원 피로 +9 · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "결함을 일찍 발견하는 법을 익혔습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 9,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            },
+            {
+              "Id": "audit-b",
+              "Text": "검증 대행",
+              "Forecast": "-700,000 WN · 전원 피로 -4",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "외부 검증으로 여유가 생겼습니다.",
+                  "ResourceDelta": -7,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -4,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "rush",
+      "StartDay": 21,
+      "Condition": "Client",
+      "FateName": "단골의 긴급 전화",
+      "FirstNodeId": "rush",
+      "Nodes": [
+        {
+          "Id": "rush",
+          "From": "영업",
+          "Subject": "거래처가 야간 시연을 요청했다",
+          "Body": "담당자가 내일 아침 임원 보고에 쓸 시연 영상을 부탁합니다. 촬영까지 맡으면 추가 비용을 지급합니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "rush-a",
+              "Text": "야간 촬영",
+              "Forecast": "+2,000,000 WN · 전원 피로 +13",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "시연 영상과 함께 청구서를 보냈습니다.",
+                  "ResourceDelta": 20,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 13,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "rush-b",
+              "Text": "기존 자료만 제공",
+              "Forecast": "+300,000 WN · 전원 피로 +2",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "거래처가 직접 발표를 준비했습니다.",
+                  "ResourceDelta": 3,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 2,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "credit",
+      "StartDay": 25,
+      "Condition": "Debt",
+      "FateName": "은행 창구의 인연",
+      "FirstNodeId": "credit",
+      "Nodes": [
+        {
+          "Id": "credit",
+          "From": "거래은행",
+          "Subject": "대출 기업 대상 회계 교육",
+          "Body": "은행이 정산 사례를 공유할 기업에 사례비를 지급합니다. 회계 자료를 정리할지 교육만 받을지 결정하세요.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "credit-a",
+              "Text": "사례 발표",
+              "Forecast": "+1,500,000 WN · 전원 피로 +8",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "사례비가 입금됐습니다.",
+                  "ResourceDelta": 15,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 8,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "credit-b",
+              "Text": "무료 상담",
+              "Forecast": "전원 피로 -4",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "자금 계획에 대한 걱정을 덜었습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -4,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "rain",
+      "StartDay": 28,
+      "Condition": "Any",
+      "FateName": "비상 연락망",
+      "FirstNodeId": "rain",
+      "Nodes": [
+        {
+          "Id": "rain",
+          "From": "시설관리",
+          "Subject": "폭우로 작업실에 물이 샌다",
+          "Body": "천장 아래 장비를 급히 옮겼습니다. 임시 공간을 빌리거나 팀이 직접 방수 작업을 해야 합니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "rain-a",
+              "Text": "임시 공간 대여",
+              "Forecast": "-1,000,000 WN",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "장비를 안전한 장소로 옮겼습니다.",
+                  "ResourceDelta": -10,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 0,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "rain-b",
+              "Text": "직접 방수",
+              "Forecast": "-200,000 WN · 전원 피로 +8",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "누수를 막고 장비를 정리했습니다.",
+                  "ResourceDelta": -2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 8,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "license",
+      "StartDay": 32,
+      "Condition": "Tech",
+      "FateName": "공동 연구 제안",
+      "FirstNodeId": "license",
+      "Nodes": [
+        {
+          "Id": "license",
+          "From": "산학협력단",
+          "Subject": "연구팀이 기술 시연을 의뢰했다",
+          "Body": "지역 대학이 보유 기술을 수업에 소개하고 싶어 합니다. 교안을 팔거나 함께 실습을 설계할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "license-a",
+              "Text": "교안 판매",
+              "Forecast": "+1,800,000 WN · 전원 피로 +6",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "교재 사용료를 받았습니다.",
+                  "ResourceDelta": 18,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 6,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "license-b",
+              "Text": "공동 실습",
+              "Forecast": "전원 피로 +7 · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "실험 절차를 업무에 도입했습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 7,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "fair",
+      "StartDay": 36,
+      "Condition": "Client",
+      "FateName": "부스 한 칸",
+      "FirstNodeId": "fair",
+      "Nodes": [
+        {
+          "Id": "fair",
+          "From": "전시 사무국",
+          "Subject": "마지막 전시 부스가 남았다",
+          "Body": "거래처가 공동 부스를 제안했습니다. 우리가 진행을 맡으면 운영비를 받지만 준비가 만만치 않습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "fair-a",
+              "Text": "부스 진행",
+              "Forecast": "+2,200,000 WN · 전원 피로 +14",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "행사 운영비가 정산됐습니다.",
+                  "ResourceDelta": 22,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 14,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "fair-b",
+              "Text": "자료만 전달",
+              "Forecast": "+200,000 WN · 전원 피로 +1",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "인쇄물 제작비를 받았습니다.",
+                  "ResourceDelta": 2,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 1,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "outage",
+      "StartDay": 42,
+      "Condition": "Service",
+      "FateName": "새벽의 복구팀",
+      "FirstNodeId": "outage",
+      "Nodes": [
+        {
+          "Id": "outage",
+          "From": "서비스 운영",
+          "Subject": "서버 지연으로 문의 폭주",
+          "Body": "일부 고객 화면이 느려졌습니다. 긴급 용량을 구매하거나 로그를 분석해 직접 대응할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "outage-a",
+              "Text": "용량 임대",
+              "Forecast": "-1,500,000 WN",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "대기열이 해소됐습니다.",
+                  "ResourceDelta": -15,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 0,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "outage-b",
+              "Text": "직접 최적화",
+              "Forecast": "전원 피로 +12 · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "병목을 제거하고 점검표를 개선했습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 12,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "scout",
+      "StartDay": 48,
+      "Condition": "Team",
+      "FateName": "동료의 추천서",
+      "FirstNodeId": "scout",
+      "Nodes": [
+        {
+          "Id": "scout",
+          "From": "인사",
+          "Subject": "경쟁사가 채용 설명회를 연다",
+          "Body": "팀원들이 우리 회사의 성장 경로를 묻습니다. 외부 강사를 초빙하거나 직접 경력 상담을 진행할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "scout-a",
+              "Text": "외부 멘토 초빙",
+              "Forecast": "-1,400,000 WN · 전원 피로 -8 · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "팀이 새 업무 기법을 배웠습니다.",
+                  "ResourceDelta": -14,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -8,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            },
+            {
+              "Id": "scout-b",
+              "Text": "내부 상담",
+              "Forecast": "전원 피로 +3",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "각자의 성장 목표를 정리했습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 3,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "press",
+      "StartDay": 54,
+      "Condition": "Service",
+      "FateName": "뜻밖의 입소문",
+      "FirstNodeId": "press",
+      "Nodes": [
+        {
+          "Id": "press",
+          "From": "홍보",
+          "Subject": "영상 하나로 서비스가 화제다",
+          "Body": "인기 채널이 서비스를 소개했습니다. 지금 유료 설명회를 열거나 무료 안내서를 제작할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "press-a",
+              "Text": "유료 설명회",
+              "Forecast": "+2,400,000 WN · 전원 피로 +12",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "참가비를 정산했습니다.",
+                  "ResourceDelta": 24,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 12,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "press-b",
+              "Text": "안내서 제작",
+              "Forecast": "-400,000 WN · 전원 피로 +4 · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "자주 묻는 질문을 표준화했습니다.",
+                  "ResourceDelta": -4,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 4,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "lease",
+      "StartDay": 60,
+      "Condition": "Office",
+      "FateName": "이웃 사무실",
+      "FirstNodeId": "lease",
+      "Nodes": [
+        {
+          "Id": "lease",
+          "From": "시설관리",
+          "Subject": "옆 사무실이 이사를 간다",
+          "Body": "사무용 장비를 저렴하게 인수할 기회입니다. 필요한 장비를 고르거나 이사 지원을 맡을 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "lease-a",
+              "Text": "장비 매입",
+              "Forecast": "-1,200,000 WN · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "새 장비로 작업 실수를 줄였습니다.",
+                  "ResourceDelta": -12,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 0,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            },
+            {
+              "Id": "lease-b",
+              "Text": "철거 지원",
+              "Forecast": "+1,000,000 WN · 전원 피로 +9",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "장비 정리 비용을 받았습니다.",
+                  "ResourceDelta": 10,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 9,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "summit",
+      "StartDay": 68,
+      "Condition": "Tech",
+      "FateName": "공개 세미나",
+      "FirstNodeId": "summit",
+      "Nodes": [
+        {
+          "Id": "summit",
+          "From": "연구개발",
+          "Subject": "기술 컨퍼런스 발표 요청",
+          "Body": "자체 기술을 주제로 발표 요청이 들어왔습니다. 연사로 나서거나 심화 워크숍에 참여할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "summit-a",
+              "Text": "발표 수락",
+              "Forecast": "+2,600,000 WN · 전원 피로 +15",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "연사료를 받았습니다.",
+                  "ResourceDelta": 26,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 15,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "summit-b",
+              "Text": "심화 워크숍",
+              "Forecast": "-1,000,000 WN · 전원 피로 +2 · 회차 작업 실패율 −2%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "전문가의 검증법을 도입했습니다.",
+                  "ResourceDelta": -10,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 2,
+                  "SuccessChanceDelta": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "burnout",
+      "StartDay": 75,
+      "Condition": "Tired",
+      "FateName": "멈출 용기",
+      "FirstNodeId": "burnout",
+      "Nodes": [
+        {
+          "Id": "burnout",
+          "From": "인사",
+          "Subject": "회의 중 졸기 시작한 동료",
+          "Body": "피로가 누적된 직원이 있습니다. 외부 지원을 받아 팀 전체를 쉬게 할지 짧은 휴식으로 버틸지 결정하세요.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "burnout-a",
+              "Text": "지원 인력 투입",
+              "Forecast": "-1,800,000 WN · 전원 피로 -28",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "팀 전체가 회복 시간을 얻었습니다.",
+                  "ResourceDelta": -18,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -28,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "burnout-b",
+              "Text": "짧은 휴식",
+              "Forecast": "전원 피로 -9",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "일단 급한 피로를 덜었습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -9,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "merger",
+      "StartDay": 85,
+      "Condition": "Client",
+      "FateName": "새 담당자",
+      "FirstNodeId": "merger",
+      "Nodes": [
+        {
+          "Id": "merger",
+          "From": "영업",
+          "Subject": "거래처 합병으로 시스템 통합 요청",
+          "Body": "합병한 거래처의 업무 양식이 바뀝니다. 초기 변환을 맡으면 작업비를 받을 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "merger-a",
+              "Text": "변환 대행",
+              "Forecast": "+3,200,000 WN · 전원 피로 +18",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "변환 대금을 받았습니다.",
+                  "ResourceDelta": 32,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 18,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "merger-b",
+              "Text": "양식 교육",
+              "Forecast": "+600,000 WN · 전원 피로 +4",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "담당자에게 사용법을 안내했습니다.",
+                  "ResourceDelta": 6,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 4,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "security",
+      "StartDay": 95,
+      "Condition": "Service",
+      "FateName": "모의 훈련",
+      "FirstNodeId": "security",
+      "Nodes": [
+        {
+          "Id": "security",
+          "From": "운영",
+          "Subject": "보안 인증 갱신을 앞둔 서비스",
+          "Body": "심사 준비를 전문 업체에 맡기거나 팀이 점검 절차를 새로 만들 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "security-a",
+              "Text": "심사 준비 대행",
+              "Forecast": "-2,000,000 WN · 전원 피로 -5",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "심사 서류를 전달했습니다.",
+                  "ResourceDelta": -20,
+                  "CrewIndex": -1,
+                  "FatigueDelta": -5,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            },
+            {
+              "Id": "security-b",
+              "Text": "자체 점검",
+              "Forecast": "전원 피로 +16 · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "정기 점검 절차를 정착시켰습니다.",
+                  "ResourceDelta": 0,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 16,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "archive",
+      "StartDay": 105,
+      "Condition": "Any",
+      "FateName": "기록의 가치",
+      "FirstNodeId": "archive",
+      "Nodes": [
+        {
+          "Id": "archive",
+          "From": "출판사",
+          "Subject": "우리 회사의 창업 이야기를 책으로",
+          "Body": "출판사가 창업 사례집 원고를 요청합니다. 처음부터 기록을 정리하거나 짧은 인터뷰만 할 수 있습니다.",
+          "Risk": 1,
+          "Choices": [
+            {
+              "Id": "archive-a",
+              "Text": "원고 집필",
+              "Forecast": "+3,000,000 WN · 전원 피로 +15 · 회차 작업 실패율 −1%p",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "원고료를 받고 시행착오를 매뉴얼로 남겼습니다.",
+                  "ResourceDelta": 30,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 15,
+                  "SuccessChanceDelta": 1
+                }
+              ]
+            },
+            {
+              "Id": "archive-b",
+              "Text": "인터뷰만 참여",
+              "Forecast": "+500,000 WN · 전원 피로 +2",
+              "Outcomes": [
+                {
+                  "Weight": 1,
+                  "Text": "인터뷰 사례비를 받았습니다.",
+                  "ResourceDelta": 5,
+                  "CrewIndex": -1,
+                  "FatigueDelta": 2,
+                  "SuccessChanceDelta": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "Mail": [],
   "Codex": [
     {
       "Id": "company-start",
       "Category": "기업 경영",
       "Name": "기업 창업",
-      "Description": "차고에서 4명의 직원과 초기 자본으로 기업을 창업합니다. 외주 계약, 기술 연구, 자체 서비스를 통해 성장합니다."
+      "Description": "차고에서 1~3인 팀을 골라 창업합니다. 외주 계약, 기술 연구, 자체 서비스를 통해 성장합니다."
     },
     {
       "Id": "company-finance",

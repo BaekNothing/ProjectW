@@ -441,3 +441,4 @@
     background-color: rgba(4, 16, 30, 0.17);
     color: rgba(255, 255, 255, 0.35);
 }
+.crisis-art.story-office { background-image: url("studio-office.png"); }

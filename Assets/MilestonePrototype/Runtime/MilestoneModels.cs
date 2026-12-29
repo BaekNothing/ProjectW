@@ -637,6 +637,8 @@ namespace ProjectW.MilestonePrototype
         public string Id;
         public int StartDay;
         public string FirstNodeId;
+        public string Condition;
+        public string FateName;
         public CriticalEventNode[] Nodes;
     }
 

@@ -294,6 +294,7 @@ namespace ProjectW.MilestonePrototype.Tests
 
             data.Balance.PersonnelFirstDay = 1000;
             data.Balance.FirstRegularCheckupDay = 1000;
+            data.CriticalEvents = new CriticalEventDefinition[0]; // isolate fixed payroll and rent
             var game = new MilestoneSimulation(data);
             game.Company.NextOpportunityDay = 1000;
             game.SetAutomaticOperations(true);
@@ -527,6 +528,8 @@ namespace ProjectW.MilestonePrototype.Tests
             {
                 if (first.Company.Pending != null) first.DecideCompanyOpportunity(false);
                 if (second.Company.Pending != null) second.DecideCompanyOpportunity(false);
+                if (first.HasPendingCriticalChoice) first.ChooseCriticalEvent(first.ActiveCriticalNode().Choices[0].Id);
+                if (second.HasPendingCriticalChoice) second.ChooseCriticalEvent(second.ActiveCriticalNode().Choices[0].Id);
                 first.AdvanceDay();
                 second.AdvanceDay();
             }
@@ -636,6 +639,107 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(restored.SetCompanyPrimaryIndustry(-1), Is.True);
             Assert.That(restored.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer),
                 Is.EqualTo(secondBase));
+        }
+
+        [Test]
+        public void CompanyCatalogHasTwentyOnePerCategoryAndEveryPerkHasAnOwner()
+        {
+            var data = TaskSystemDataLoader.LoadProduction();
+            Assert.That(data.CriticalEvents.Length + 2, Is.EqualTo(21)); // two competitive threats
+            Assert.That(data.PerkDefinitions.Length, Is.EqualTo(21));
+            foreach (var perk in data.PerkDefinitions)
+            {
+                Assert.That(System.Array.Exists(data.Crew, m => System.Array.IndexOf(m.Perks, perk.Name) >= 0), Is.True, perk.Name);
+                Assert.That(perk.FatigueCostMultiplier != 1 || perk.RestRecoveryMultiplier != 1 ||
+                    perk.WeekendRecoveryMultiplier != 1, Is.True, perk.Name);
+            }
+            var names = new System.Collections.Generic.HashSet<string> { "첫 거래처", "연구실의 인연" };
+            foreach (var story in data.CriticalEvents)
+            {
+                Assert.That(story.FateName, Is.Not.Null.And.Not.Empty);
+                Assert.That(names.Add(story.FateName), Is.True);
+                Assert.That(story.Nodes[0].Choices.Length, Is.GreaterThanOrEqualTo(2));
+            }
+            Assert.That(names.Count, Is.EqualTo(21));
+        }
+
+        [Test]
+        public void NaturalStoryStopsTimeAndUnlocksItsFateForAnotherRun()
+        {
+            var game = Startup(1);
+            for (int day = 1; day < 10; day++) game.AdvanceDay();
+            Assert.That(game.Day, Is.EqualTo(10));
+            Assert.That(game.HasPendingCriticalChoice, Is.True);
+            string id = game.ActiveCriticalEventId;
+            game = Reload(game);
+            game.AdvanceDay();
+            Assert.That(game.Day, Is.EqualTo(10));
+            var story = System.Array.Find(game.CompanyStories, item => item.Id == id);
+            var meta = new CompanyMetaProfile();
+            Assert.That(meta.DiscoverStories(game), Is.False);
+            Assert.That(game.ChooseCriticalEvent(game.ActiveCriticalNode().Choices[0].Id), Is.True);
+            Assert.That(meta.DiscoverStories(game), Is.True);
+            meta = JsonUtility.FromJson<CompanyMetaProfile>(JsonUtility.ToJson(meta));
+            Assert.That(meta.KnowsStory(id), Is.True);
+            Assert.That(game.TriggerFate(story.FateName), Is.False);
+            var next = Startup(2);
+            Assert.That(new CompanyMetaProfile().CanInvoke(next, story.FateName), Is.False);
+            Assert.That(meta.CanInvoke(next, story.FateName), Is.True);
+            Assert.That(next.TriggerFate(story.FateName), Is.True);
+            Assert.That(next.ActiveCriticalEventId, Is.EqualTo(id));
+            Assert.That(next.TriggerFate("첫 거래처"), Is.False);
+            Assert.That(Reload(next).HasPendingCriticalChoice, Is.True);
+        }
+
+        [Test]
+        public void AllCompanyStoryChoicesApplyTheirAdvertisedEffectsOnce()
+        {
+            foreach (var story in TaskSystemDataLoader.LoadProduction().CriticalEvents)
+            foreach (var choice in story.Nodes[0].Choices)
+            {
+                var game = Startup(3);
+                game.Company.Clients[0] = 1;
+                game.Company.Technology[0] = 1;
+                game.Company.Office = 1;
+                game.Company.Debt = 1;
+                game.Company.Services.Add(new CompanyService { Id = "test", Customers = 15 });
+                game.Crew[0].Fatigue = 60;
+                game.Groups.Add(new WorkGroup { State = WorkState.Available });
+                int funds = game.Resources;
+                Assert.That(game.TriggerFate(story.FateName), Is.True, story.Id);
+                Assert.That(game.ChooseCriticalEvent(choice.Id), Is.True, choice.Id);
+                var effect = choice.Outcomes[0];
+                Assert.That(game.Resources, Is.EqualTo(funds + effect.ResourceDelta));
+                Assert.That(game.Crew[0].Fatigue, Is.EqualTo(60 + effect.FatigueDelta));
+                Assert.That(game.TaskSuccessChanceModifier, Is.EqualTo(effect.SuccessChanceDelta));
+                Assert.That(game.ChooseCriticalEvent(choice.Id), Is.False);
+                Assert.That(game.TriggerFate(story.FateName), Is.False);
+            }
+        }
+
+        [Test]
+        public void RecruitmentReachesEveryCompanyPerkAcrossSeeds()
+        {
+            var data = TaskSystemDataLoader.LoadProduction();
+            var reachable = new System.Collections.Generic.HashSet<string>();
+            for (int run = 1; run <= 120; run++)
+            {
+                var game = new MilestoneSimulation(data, run * 731, 1);
+                Assert.That(game.StartRecruitment(), Is.True);
+                foreach (string perk in data.Crew[game.Recruitments[0].BaselineCrewIndex].Perks)
+                    reachable.Add(perk);
+            }
+            Assert.That(reachable.Count, Is.EqualTo(21));
+        }
+
+        [Test]
+        public void MissingServiceDoesNotConsumeStoryFate()
+        {
+            var game = Startup(2);
+            Assert.That(game.TriggerFate("새벽의 복구팀"), Is.False);
+            Assert.That(game.Company.UsedCard, Is.Null.Or.Empty);
+            game.Company.Services.Add(new CompanyService { Id = "service", Customers = 3 });
+            Assert.That(game.TriggerFate("새벽의 복구팀"), Is.True);
         }
 
         [Test]

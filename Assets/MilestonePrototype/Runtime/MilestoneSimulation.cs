@@ -130,7 +130,7 @@ namespace ProjectW.MilestonePrototype
         public int CriticalResponseDeadlineDay =>
             ActiveCriticalNodeArrivalDay + CriticalResponseWindowDays - 1;
         public bool MustResolveCriticalChoice =>
-            HasPendingCriticalChoice && Day >= CriticalResponseDeadlineDay;
+            HasPendingCriticalChoice && (IsCompany || Day >= CriticalResponseDeadlineDay);
         public bool CanForceCriticalEvent => !IsLost && !HasActiveCriticalEvent && criticalEvents.Length > 0;
 
         private sealed class DailyCrewTaskResult
@@ -2056,7 +2056,7 @@ namespace ProjectW.MilestonePrototype
             int minimum = Math.Max(1, balance.RecruitmentMinimumDays);
             int maximum = Math.Max(minimum, balance.RecruitmentMaximumDays);
             WorkRole specialty = former != null ? former.Specialty : (WorkRole)random.Next(0, 4);
-            int baselineIndex = FindBaselineCrewIndex(specialty);
+            int baselineIndex = IsCompany ? SelectCompanyTemplate(specialty) : FindBaselineCrewIndex(specialty);
             var request = new RecruitmentRequest
             {
                 Id = $"recruitment-{Day}-{Recruitments.Length + 1}",
@@ -2659,6 +2659,7 @@ namespace ProjectW.MilestonePrototype
             }
 
             ApplyCriticalOutcome(selected);
+            if (IsCompany) RecordCompanyEvent(node.Subject + " · " + choice.Text + " · " + selected.Text);
             MailEvent currentMail = Mail.FirstOrDefault(mail => mail.IsCritical &&
                 mail.CriticalEventId == ActiveCriticalEventId &&
                 mail.CriticalNodeId == ActiveCriticalNodeId && !mail.Resolved);
@@ -2687,7 +2688,7 @@ namespace ProjectW.MilestonePrototype
 
         private void ApplyCriticalOutcome(CriticalEventOutcome outcome)
         {
-            ChangeFunds(outcome.ResourceDelta, "중요 사건");
+            if (outcome.ResourceDelta != 0) ChangeFunds(outcome.ResourceDelta, "중요 사건");
             if (outcome.CrewIndex >= 0 && outcome.CrewIndex < Crew.Count)
             {
                 CrewMember member = Crew[outcome.CrewIndex];
@@ -2696,7 +2697,7 @@ namespace ProjectW.MilestonePrototype
             else if (outcome.FatigueDelta != 0)
             {
                 foreach (CrewMember member in Crew)
-                    member.Fatigue = Math.Max(0, Math.Min(100, member.Fatigue + outcome.FatigueDelta));
+                    if (!member.Departed) member.Fatigue = Math.Max(0, Math.Min(100, member.Fatigue + outcome.FatigueDelta));
             }
             TaskSuccessChanceModifier = Math.Max(-50,
                 Math.Min(50, TaskSuccessChanceModifier + outcome.SuccessChanceDelta));
@@ -2705,6 +2706,7 @@ namespace ProjectW.MilestonePrototype
         private void TriggerCriticalEvent()
         {
             if (IsLost || HasActiveCriticalEvent) return;
+            if (IsCompany) { ScheduleCompanyStory(); return; }
             CriticalEventDefinition definition = null;
             foreach (CriticalEventDefinition candidate in criticalEvents)
             {
@@ -2760,7 +2762,7 @@ namespace ProjectW.MilestonePrototype
                 From = node.From,
                 Subject = $"[!중요!] {node.Subject}",
                 Body = node.Body,
-                Instruction = $"DAY {CriticalResponseDeadlineDay}까지 회신해야 합니다.",
+                Instruction = IsCompany ? "결정 전까지 시간이 멈춥니다." : $"DAY {CriticalResponseDeadlineDay}까지 회신해야 합니다.",
                 Risk = node.Risk,
                 IsCritical = true,
                 CriticalEventId = ActiveCriticalEventId,
@@ -4409,7 +4411,16 @@ namespace ProjectW.MilestonePrototype
                 ActiveCriticalNodeArrivalDay = Day;
             DeliverScheduledCriticalMail();
             DeliverWeeklyFieldReport();
-            if (!HasActiveCriticalEvent) TriggerCriticalEvent();
+            // Loading cannot roll a new event. A removed override must not lock the clock.
+            if (IsCompany && HasActiveCriticalEvent && ActiveCriticalNode() == null)
+            {
+                foreach (MailEvent mail in Mail)
+                    if (mail.IsCritical && mail.CriticalEventId == ActiveCriticalEventId) mail.Resolved = true;
+                ActiveCriticalEventId = null;
+                ActiveCriticalNodeId = null;
+                ActiveCriticalNodeArrivalDay = 0;
+            }
+            if (!IsCompany && !HasActiveCriticalEvent) TriggerCriticalEvent();
             return true;
         }
 

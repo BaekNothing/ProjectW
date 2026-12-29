@@ -18,6 +18,7 @@ namespace ProjectW.MilestonePrototype
         {
             if (!game.IsCompany) return;
             companyProfile = ProjectWSaveStore.LoadCompanyMeta();
+            RememberStoryFates();
             companyPlayClock = Time.unscaledTime;
             if (companyProfile.PendingRunId > 0)
             {
@@ -147,6 +148,7 @@ namespace ProjectW.MilestonePrototype
             var shortcuts = Box("management-actions");
             CompanyAction(shortcuts, "자금 일정", () => { financeView = 0; OpenManagement("finance"); });
             CompanyAction(shortcuts, "사업 운영", () => OpenManagement("operations"));
+            CompanyAction(shortcuts, "운명 도감", ShowFateCollection);
             cash.Add(shortcuts);
             desk.Add(cash);
             desk.Add(BuildDecisionNote());
@@ -769,7 +771,7 @@ namespace ProjectW.MilestonePrototype
             string current = string.IsNullOrEmpty(game.Company.UsedCard) ? "없음" : game.Company.UsedCard;
             var dialog = CreatePopupLayout("운명", $"이번 회차 발동: {current} · 각 운명 회차당 {MilestoneSimulation.FateUsesPerRun}회",
                 out ScrollView scroll, out VisualElement footer);
-            scroll.Add(Text("발견한 운명은 영구 해금됩니다. 기업 운영 중 원하는 시점에 직접 발동하며 새 회차에서 사용 횟수가 충전됩니다.", "body"));
+            scroll.Add(Text("사건을 해결하면 다음 회차부터 해당 사건을 앞당길 수 있습니다. 이미 발생한 사건은 다시 부를 수 없습니다.", "body"));
 
             var firstClient = Box("summary-row");
             firstClient.Add(Text("첫 거래처", "summary-title"));
@@ -778,16 +780,19 @@ namespace ProjectW.MilestonePrototype
             firstClient.Add(Text("현재 기회 슬롯이 비어 있을 때 외부 계약 제안을 즉시 발생시킵니다.", "muted"));
             CompanyAction(firstClient, "발동", () => TriggerFate("첫 거래처", overlay),
                 firstClientUnlocked && game.CanTriggerFate("첫 거래처"));
+            if (!firstClientUnlocked) firstClient.Add(Text("중단 없이 한 회차 종료", "muted"));
             scroll.Add(firstClient);
 
             var laboratory = Box("summary-row");
-            laboratory.Add(Text("연구실의 운명", "summary-title"));
+            laboratory.Add(Text("연구실의 인연", "summary-title"));
             bool researchUnlocked = companyProfile.ResearchCards > 0;
             laboratory.Add(Badge(researchUnlocked ? $"{game.Company.ResearchFateUses}/{MilestoneSimulation.FateUsesPerRun}회 사용" : "미해금", researchUnlocked ? "success" : "neutral"));
             laboratory.Add(Text("현재 회차의 커머스 기술을 즉시 1단계 높입니다.", "muted"));
             CompanyAction(laboratory, "발동", () => TriggerFate("연구실의 인연", overlay),
                 researchUnlocked && game.CanTriggerFate("연구실의 인연"));
+            if (!researchUnlocked) laboratory.Add(Text("기술을 보유한 채 중단 없이 회차 종료", "muted"));
             scroll.Add(laboratory);
+            AddStoryFates(scroll, overlay);
 
             CompanyAction(footer, "닫기", () => ClosePopup(overlay));
             ShowModal(overlay, dialog);
@@ -795,7 +800,7 @@ namespace ProjectW.MilestonePrototype
 
         private void TriggerFate(string fate, VisualElement overlay)
         {
-            if (!game.TriggerFate(fate)) return;
+            if (!companyProfile.CanInvoke(game, fate) || !game.TriggerFate(fate)) return;
             ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot());
             ClosePopup(overlay);
             SaveAndRefresh(activePage);

@@ -1375,7 +1375,12 @@ namespace ProjectW.MilestonePrototype
 
             var profile = Section("인사 프로필", "전문 영역과 보유 특성");
             profile.Add(Text($"전문 영역  {RoleLabel(crew.Specialty)} · 숙련도 {crew.Skill}", "body"));
-            profile.Add(Text("특성  " + CrewPerksText(crew), "body"));
+            if (game.IsCompany && crew.Perks != null && crew.Perks.Length > 0)
+            {
+                foreach (string perk in crew.Perks)
+                    profile.Add(Text(perk + " · " + game.PerkDescription(perk), "muted"));
+            }
+            else profile.Add(Text("특성  " + CrewPerksText(crew), "body"));
             profile.Add(Text(CrewStatsText(crew), "caption"));
             detailGrid.Add(profile);
 
@@ -2919,6 +2924,7 @@ namespace ProjectW.MilestonePrototype
                 ShowGameOverModal();
                 return;
             }
+            if (game.IsCompany && game.HasPendingCriticalChoice) { ShowCompanyStory(); return; }
             ShowIncidentModalIfNeeded();
         }
 

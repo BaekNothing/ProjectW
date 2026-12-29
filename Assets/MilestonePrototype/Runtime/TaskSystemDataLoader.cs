@@ -374,12 +374,26 @@ namespace ProjectW.MilestonePrototype
             }
             if (data.CriticalEvents != null)
             {
-                foreach (CriticalEventDefinition definition in data.CriticalEvents)
+                for (int index = 0; index < data.CriticalEvents.Length; index++)
                 {
+                    CriticalEventDefinition definition = data.CriticalEvents[index];
                     if (definition == null || string.IsNullOrWhiteSpace(definition.Id) ||
                         definition.StartDay <= 0 || string.IsNullOrWhiteSpace(definition.FirstNodeId) ||
                         definition.Nodes == null || definition.Nodes.Length == 0)
                         throw new InvalidOperationException("Every critical event requires an id, start day, first node, and nodes.");
+                    if (data.Company != null)
+                    {
+                        if (MilestoneSimulation.StoryConditionLabel(definition.Condition) == null ||
+                            definition.FateName == "첫 거래처" || definition.FateName == "연구실의 인연")
+                            throw new InvalidOperationException("Invalid company event condition or reserved fate name.");
+                        for (int prior = 0; prior < index; prior++)
+                        {
+                            CriticalEventDefinition previous = data.CriticalEvents[prior];
+                            if (previous.Id == definition.Id || !string.IsNullOrEmpty(definition.FateName) &&
+                                previous.FateName == definition.FateName)
+                                throw new InvalidOperationException("Duplicate company event ID or fate name.");
+                        }
+                    }
                     bool hasFirstNode = false;
                     foreach (CriticalEventNode node in definition.Nodes)
                     {

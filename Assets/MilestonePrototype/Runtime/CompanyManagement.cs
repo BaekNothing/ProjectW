@@ -211,13 +211,14 @@ namespace ProjectW.MilestonePrototype
     }
 
     [Serializable]
-    public sealed class CompanyMetaProfile
+    public sealed partial class CompanyMetaProfile
     {
         public int NextRunId = 1;
         public int Currency;
         public float LifetimePlaySeconds;
         public int FirstClientCards;
         public int ResearchCards;
+        public string[] DiscoveredEventIds;
         public int PendingRunId;
         public string PendingCard;
         public List<CompanyRunRecord> Records = new List<CompanyRunRecord>();

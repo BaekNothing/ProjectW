@@ -349,6 +349,8 @@ namespace ProjectW.MilestonePrototype
             {
                 if (!events.Include(row, "EventId")) continue;
                 string id = events.Get(row, "EventId"), item = "{"; bool p = true; AddText(ref item, ref p, "Id", id); AddNumber(ref item, ref p, "StartDay", events, row); AddText(ref item, ref p, "FirstNodeId", events.Get(row, "FirstNodeId"));
+                AddText(ref item, ref p, "Condition", events.Get(row, "Condition"));
+                AddText(ref item, ref p, "FateName", events.Get(row, "FateName"));
                 Add(ref item, ref p, "Nodes", EventNodes(nodes, choices, outcomes, id)); AppendItem(ref json, ref first, item + "}");
             }
             TaskSystemData transfer = TaskSystemDataLoader.ParseUnchecked(json + "]}"); data.CriticalEvents = transfer.CriticalEvents;

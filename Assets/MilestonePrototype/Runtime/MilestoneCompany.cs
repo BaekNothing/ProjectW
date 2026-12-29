@@ -202,7 +202,7 @@ namespace ProjectW.MilestonePrototype
 
         private void GenerateCompanyOpportunity()
         {
-            if (Company.Pending != null || Day < Company.NextOpportunityDay || IsLost) return;
+            if (Company.Pending != null || HasPendingCriticalChoice || Day < Company.NextOpportunityDay || IsLost) return;
             long marketTotal = 0;
             for (int i = 0; i < Company.Market.Length; i++) marketTotal += Company.Market[i];
             int averageMarket = (int)Math.Min(int.MaxValue,
@@ -342,12 +342,13 @@ namespace ProjectW.MilestonePrototype
 
         public bool CanTriggerFate(string fate)
         {
-            if (!IsCompany || IsLost || Company.Ended || Company.ChoosingTeam) return false;
+            if (!IsCompany || IsLost || Company.Ended || Company.ChoosingTeam || HasActiveCriticalEvent) return false;
             if (fate == "첫 거래처")
                 return Company.FirstClientFateUses < FateUsesPerRun && Company.Pending == null;
             if (fate == "연구실의 인연")
                 return Company.ResearchFateUses < FateUsesPerRun && Company.Technology.Length > 0;
-            return false;
+            CriticalEventDefinition story = FindStoryFate(fate);
+            return story != null && StoryAvailable(story);
         }
 
         public bool TriggerFate(string fate)
@@ -370,7 +371,10 @@ namespace ProjectW.MilestonePrototype
                 RecordCompanyEvent("운명 발동 · 연구실의 인연");
                 return true;
             }
-            return false;
+            if (!StartCompanyStory(FindStoryFate(fate))) return false;
+            AppendUsedFate(fate);
+            RecordCompanyEvent("운명 발동 · " + fate);
+            return true;
         }
 
         private void AppendUsedFate(string fate)
