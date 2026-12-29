@@ -44,6 +44,45 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(bar[1].Q<Label>().text, Is.EqualTo("부상"));
         }
 
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator StudioPaletteKeepsPrimaryActionsLegibleAcrossThemes()
+        {
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+            var root = tree.Q<VisualElement>("app-root");
+            var action = root.Q<Button>("next-day-button");
+            Assert.That(action.ClassListContains("button-primary"), Is.True);
+            if (UnityEngine.SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                yield break;
+
+            var window = UnityEngine.ScriptableObject.CreateInstance<PopupTestWindow>();
+            try
+            {
+                window.ShowUtility();
+                window.rootVisualElement.Add(tree);
+                var copy = new Label("업무 일정");
+                copy.AddToClassList("body");
+                root.Add(copy);
+                yield return null;
+                yield return null;
+                Assert.That(root.resolvedStyle.backgroundColor, Is.EqualTo(UnityEngine.Color.white));
+                Assert.That(copy.resolvedStyle.color, Is.EqualTo(UnityEngine.Color.black));
+                Assert.That(root.Q<VisualElement>(className: "topbar").resolvedStyle.backgroundColor,
+                    Is.EqualTo(UnityEngine.Color.white));
+                Assert.That(action.resolvedStyle.backgroundColor.g, Is.EqualTo(109f / 255f).Within(.005f));
+                Assert.That(action.resolvedStyle.color, Is.EqualTo(UnityEngine.Color.white));
+
+                root.RemoveFromClassList("theme-light");
+                root.AddToClassList("theme-dark");
+                yield return null;
+                yield return null;
+                Assert.That(root.resolvedStyle.backgroundColor.grayscale, Is.LessThan(.25f));
+                Assert.That(copy.resolvedStyle.color.grayscale, Is.GreaterThan(.85f));
+                Assert.That(action.resolvedStyle.color.grayscale, Is.LessThan(.25f));
+            }
+            finally { window.Close(); }
+        }
+
         private sealed class PopupTestWindow : EditorWindow { }
 
         [UnityEngine.TestTools.UnityTest]

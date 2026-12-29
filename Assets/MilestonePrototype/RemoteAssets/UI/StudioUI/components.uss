@@ -19,8 +19,8 @@
     border-width: 2px;
     border-color: var(--focus-ring);
 }
-.button-primary { background-color: var(--text-primary); color: var(--surface-panel); }
-.button-primary:hover { background-color: var(--accent); color: var(--surface-panel); }
+.button-primary { background-color: var(--accent); color: var(--surface-panel); }
+.button-primary:hover { background-color: var(--accent-hover); color: var(--surface-panel); }
 .button-secondary { background-color: var(--surface-pressed); color: var(--text-primary); }
 .button-secondary:hover { background-color: var(--accent-soft); }
 .button-danger { background-color: var(--error-soft); color: var(--error); }
@@ -135,14 +135,14 @@
     height: 600px;
     background-image: url("catalog-segment.png");
     -unity-background-scale-mode: stretch-to-fill;
-    -unity-background-image-tint-color: rgba(96, 108, 128, 0.72);
+    -unity-background-image-tint-color: rgba(79, 102, 105, 0.72);
     transition-property: -unity-background-image-tint-color, opacity, scale;
     transition-duration: 120ms, 120ms, 70ms;
 }
-.catalog-segment.is-on > .catalog-segment-sprite { -unity-background-image-tint-color: rgba(36, 116, 245, 0.88); }
+.catalog-segment.is-on > .catalog-segment-sprite { -unity-background-image-tint-color: rgba(0, 109, 112, 0.88); }
 .catalog-segment.is-off > .catalog-segment-sprite { opacity: 0.48; }
-.catalog-segment.needs-worker > .catalog-segment-sprite { -unity-background-image-tint-color: rgba(220, 150, 30, 0.9); }
-.catalog-segment.has-risk > .catalog-segment-sprite { -unity-background-image-tint-color: rgba(215, 62, 76, 0.92); }
+.catalog-segment.needs-worker > .catalog-segment-sprite { -unity-background-image-tint-color: rgba(58, 99, 124, 0.9); }
+.catalog-segment.has-risk > .catalog-segment-sprite { -unity-background-image-tint-color: rgba(166, 54, 42, 0.92); }
 .segment-rotation-0 { rotate: 0deg; }
 .segment-rotation-1 { rotate: 60deg; }
 .segment-rotation-2 { rotate: 120deg; }
@@ -155,7 +155,7 @@
     min-height: 150px;
     padding: 8px;
     border-radius: 13px;
-    background-color: rgba(18, 25, 38, 0.62);
+    background-color: rgba(11, 35, 38, 0.62);
 }
 .segment-controls-0 { left: 330px; top: 78px; }
 .segment-controls-1 { left: 610px; top: 225px; }
@@ -241,7 +241,7 @@
     left: 0; top: 0; right: 0; bottom: 0;
     align-items: center;
     justify-content: center;
-    background-color: rgba(6, 10, 18, 0.68);
+    background-color: rgba(9, 31, 33, 0.46);
     transition-property: opacity;
     transition-duration: 150ms;
     transition-timing-function: ease-out;
@@ -259,10 +259,10 @@
 .popup-drag-region {
     position: absolute;
     left: -18px; right: -18px; top: -24px; bottom: -6px;
-    background-color: rgba(48, 132, 255, 0);
+    background-color: rgba(0, 109, 112, 0);
 }
 .popup-drag-region:hover, .popup-drag-region.is-active {
-    background-color: rgba(48, 132, 255, 0.14);
+    background-color: rgba(0, 109, 112, 0.14);
 }
 .popup-window > .section-title {
     flex-shrink: 0;
@@ -337,8 +337,8 @@
     padding: 8px 10px;
     -unity-text-align: middle-left;
 }
-.popup-resize-border { position: absolute; background-color: rgba(48, 132, 255, 0); }
-.popup-resize-border:hover { background-color: rgba(48, 132, 255, 0.18); }
+.popup-resize-border { position: absolute; background-color: rgba(0, 109, 112, 0); }
+.popup-resize-border:hover { background-color: rgba(0, 109, 112, 0.18); }
 .popup-resize-border.is-left { left: -8px; top: 42px; bottom: 8px; width: 16px; }
 .popup-resize-border.is-right { right: -8px; top: 42px; bottom: 8px; width: 16px; }
 .popup-resize-border.is-bottom { left: 8px; right: 8px; bottom: -8px; height: 16px; }
@@ -360,7 +360,7 @@
 .modal-overlay.motion-modal-enter > .section-card { opacity: 0; scale: 0.97 0.97; translate: 0 14px; }
 .modal-overlay.motion-modal-exit { opacity: 0; transition-duration: 130ms; }
 .modal-overlay.motion-modal-exit > .section-card { scale: 0.985 0.985; translate: 0 6px; transition-duration: 130ms; }
-.popup-window > .boiling-line-frame { color: var(--text-primary); }
+.popup-window > .boiling-line-frame { color: var(--boiling-line); }
 .popup-window > .boiling-line-popup { left: -6px; right: -6px; top: -6px; bottom: -6px; color: var(--accent); }
 
 .reduce-motion .ds-button,
