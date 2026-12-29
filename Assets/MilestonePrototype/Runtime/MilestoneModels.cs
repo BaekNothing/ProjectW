@@ -17,7 +17,7 @@ namespace ProjectW.MilestonePrototype
     public enum BossPreference { Stability, Growth, Efficiency }
     public enum CrewOperatingMode { Starter, Support, Recovery, Emergency }
     public enum OperationsStyle { Continuity, Balanced, Deadline, Growth }
-    public enum PersonnelRequestKind { None, JobChange, Illness, Vacation, SalaryIncrease }
+    public enum PersonnelRequestKind { None, JobChange, Illness, Vacation, SalaryIncrease, FamilyEvent }
     public enum RecruitmentQuality { None, Developing, Standard, Exceptional }
 
     [Serializable]
@@ -139,6 +139,9 @@ namespace ProjectW.MilestonePrototype
         public int PersonalLeaveDays;
         public PersonnelRequestKind ActiveAbsenceKind;
         public int PlannedLeaveStartDay;
+        public int PlannedLeaveDays;
+        public int AnnualLeaveYear;
+        public int AnnualLeaveUsed;
         public int SalaryAdjustment;
         public int LastPersonnelEventDay;
         public int RecruitmentCompletionDay;
@@ -149,8 +152,8 @@ namespace ProjectW.MilestonePrototype
         public List<string> History = new List<string>();
 
         public bool Available => !Departed && InjuryDays <= 0 && PersonalLeaveDays <= 0 && !RestScheduled;
-        public string Condition => Departed ? "퇴사" : PersonalLeaveDays > 0 ? $"휴가 {PersonalLeaveDays}일" :
-            InjuryDays > 0 ? $"부상 {InjuryDays}일" : Fatigue >= 80 ? "소진" :
+        public string Condition => Departed ? "퇴사" : PersonalLeaveDays > 0 ? $"{MilestoneSimulation.AbsenceLabel(ActiveAbsenceKind)} {PersonalLeaveDays}일" :
+            InjuryDays > 0 ? $"건강 회복 {InjuryDays}일" : Fatigue >= 80 ? "소진" :
             Fatigue >= 55 ? "과로" : Fatigue >= 30 ? "피로" : "정상";
 
         public static string CompetencyGrade(int value)

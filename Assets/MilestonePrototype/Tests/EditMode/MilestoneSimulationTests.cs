@@ -245,7 +245,7 @@ namespace ProjectW.MilestonePrototype.Tests
 
             member.Fatigue = 55;
             Assert.That(game.PersonnelTriggerFor(member, out _),
-                Is.EqualTo(PersonnelRequestKind.Vacation));
+                Is.EqualTo(game.IsCompany ? PersonnelRequestKind.None : PersonnelRequestKind.Vacation));
 
             member.Fatigue = 0;
             member.Experience = 30;

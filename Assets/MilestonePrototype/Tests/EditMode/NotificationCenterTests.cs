@@ -5,6 +5,26 @@ namespace ProjectW.MilestonePrototype.Tests
     public sealed class NotificationCenterTests
     {
         [Test]
+        public void AnnualLeaveNoticeWaitsBehindImportantAlerts()
+        {
+            const string notice = "DAY 31  연차 사용: 민수 · D33부터 1근무일";
+            var center = new NotificationCenter(50, 6f);
+            center.Add("활동", "퇴사", "퇴사", 31, 0f, true);
+            center.Add("활동", notice, notice, 31, 0f, true, false);
+            Assert.That(NotificationCenter.IsAnnualLeaveNotice(notice), Is.True);
+            Assert.That(center.LatestNotice.Important, Is.False);
+            Assert.That(center.LatestImportant.Title, Is.EqualTo("퇴사"));
+
+            var motion = new DeskMotionState();
+            motion.QueueNotice();
+            motion.QueueAlert();
+            Assert.That(motion.PresentAlerts(0f, false, 6f), Is.True);
+            Assert.That(motion.ShowingNotice, Is.False);
+            Assert.That(motion.PresentAlerts(1f, false, 6f), Is.False);
+            Assert.That(motion.PresentAlerts(6f, false, 6f), Is.True);
+            Assert.That(motion.ShowingNotice, Is.True);
+        }
+        [Test]
         public void RoutineHistoryDoesNotDisplaceAnInjuryCard()
         {
             const string injury = "DAY 03  사고: 민수가 2일 부상";
@@ -52,6 +72,7 @@ namespace ProjectW.MilestonePrototype.Tests
 
         [TestCase(PersonnelRequestKind.JobChange, true)]
         [TestCase(PersonnelRequestKind.Illness, true)]
+        [TestCase(PersonnelRequestKind.FamilyEvent, true)]
         [TestCase(PersonnelRequestKind.Vacation, false)]
         [TestCase(PersonnelRequestKind.SalaryIncrease, false)]
         public void OnlySeriousPersonnelRequestsGenerateNotifications(PersonnelRequestKind kind, bool expected)

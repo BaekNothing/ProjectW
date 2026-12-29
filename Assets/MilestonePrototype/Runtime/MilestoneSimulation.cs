@@ -1005,6 +1005,9 @@ namespace ProjectW.MilestonePrototype
                 PersonalLeaveDays = source.PersonalLeaveDays,
                 ActiveAbsenceKind = source.ActiveAbsenceKind,
                 PlannedLeaveStartDay = source.PlannedLeaveStartDay,
+                PlannedLeaveDays = source.PlannedLeaveDays,
+                AnnualLeaveYear = source.AnnualLeaveYear,
+                AnnualLeaveUsed = source.AnnualLeaveUsed,
                 SalaryAdjustment = source.SalaryAdjustment,
                 LastPersonnelEventDay = source.LastPersonnelEventDay,
                 RecruitmentCompletionDay = source.RecruitmentCompletionDay,
@@ -1305,7 +1308,7 @@ namespace ProjectW.MilestonePrototype
             CrewMember member = Crew[crewIndex];
             if (!member.Available) return member.Departed ? "퇴사" :
                 member.PersonalLeaveDays > 0 ? "휴가·병가 중" :
-                member.InjuryDays > 0 ? "부상 중" : "휴식 예정";
+                member.InjuryDays > 0 ? "건강 회복 중" : "휴식 예정";
             return string.Empty;
         }
 
@@ -1905,6 +1908,11 @@ namespace ProjectW.MilestonePrototype
                     member.Trust += 8;
                     member.Dissatisfaction -= 15;
                     break;
+                case PersonnelRequestKind.FamilyEvent:
+                    member.PersonalLeaveDays = Math.Max(member.PersonalLeaveDays, 3);
+                    member.ActiveAbsenceKind = PersonnelRequestKind.FamilyEvent;
+                    member.Trust += 8;
+                    break;
                 case PersonnelRequestKind.SalaryIncrease:
                     member.SalaryAdjustment += balance.PersonnelSalaryIncrease;
                     member.Trust += 10;
@@ -1932,9 +1940,10 @@ namespace ProjectW.MilestonePrototype
                     member.Trust -= 12;
                     member.Dissatisfaction += 15;
                     member.Mental -= 10;
-                    Log($"질병 악화: {member.Name} · {member.InjuryDays}일 부상");
+                    Log($"질병 악화: {member.Name} · {member.InjuryDays}일 건강 회복 필요");
                     break;
                 case PersonnelRequestKind.Vacation:
+                case PersonnelRequestKind.FamilyEvent:
                     member.Trust -= 10;
                     member.Dissatisfaction += 20;
                     member.Mental -= 8;
@@ -2157,6 +2166,57 @@ namespace ProjectW.MilestonePrototype
             return Math.Max(0, end - start + 1);
         }
 
+        public int AnnualLeaveEntitlement(CrewMember member)
+        {
+            if (member == null) return 0;
+            int elapsed = Math.Max(0, CrewTenureDays(member) - 1);
+            int years = elapsed / 365;
+            return years == 0 ? Math.Min(11, elapsed / 30) : Math.Min(25, 15 + (years - 1) / 2);
+        }
+
+        public int AnnualLeaveRemaining(CrewMember member)
+        {
+            if (member == null || member.Departed) return 0;
+            int year = Math.Max(0, CrewTenureDays(member) - 1) / 365;
+            int used = member.AnnualLeaveYear == year ? member.AnnualLeaveUsed : 0;
+            return Math.Max(0, AnnualLeaveEntitlement(member) - Math.Max(0, used));
+        }
+
+        private static bool CanScheduleLeave(CrewMember member) => !member.Departed &&
+            member.PersonalLeaveDays <= 0 && member.InjuryDays <= 0 && member.PlannedLeaveStartDay <= 0;
+
+        private static bool CanRequestSpecialLeave(CrewMember member) => !member.Departed &&
+            member.PersonalLeaveDays <= 0 && member.InjuryDays <= 0;
+
+        public bool TryScheduleAnnualLeave(int crewIndex)
+        {
+            if (!IsCompany || crewIndex < 0 || crewIndex >= Crew.Count) return false;
+            CrewMember member = Crew[crewIndex];
+            if (!CanScheduleLeave(member)) return false;
+            int days = Math.Min(balance.PersonnelVacationDays, AnnualLeaveRemaining(member));
+            if (days <= 0) return false;
+            int year = Math.Max(0, CrewTenureDays(member) - 1) / 365;
+            if (member.AnnualLeaveYear != year) member.AnnualLeaveUsed = 0;
+            member.AnnualLeaveYear = year;
+            member.AnnualLeaveUsed += days;
+            member.PlannedLeaveDays = days;
+            int start = Day + Math.Max(1, balance.PersonnelVacationLeadDays);
+            while (IsWeekendDay(start)) start++;
+            member.PlannedLeaveStartDay = start;
+            string notice = $"연차 사용: {member.Name} · D{start:00}부터 {days}근무일 · 잔여 {AnnualLeaveRemaining(member)}일";
+            member.History.Add($"DAY {Day}: {notice}");
+            Log(notice);
+            return true;
+        }
+
+        public static string AbsenceLabel(PersonnelRequestKind kind)
+        {
+            if (kind == PersonnelRequestKind.Illness) return "병가";
+            if (kind == PersonnelRequestKind.FamilyEvent) return "경조사";
+            if (kind == PersonnelRequestKind.Vacation) return "연차";
+            return "휴가";
+        }
+
         public static RecruitmentQuality RecruitmentQualityFromRoll(int roll)
         {
             int normalized = Math.Max(0, Math.Min(99, roll));
@@ -2183,6 +2243,7 @@ namespace ProjectW.MilestonePrototype
                 case PersonnelRequestKind.JobChange: return "이직·잔류 협의";
                 case PersonnelRequestKind.Illness: return "질병 치료·병가";
                 case PersonnelRequestKind.Vacation: return "휴가 계획";
+                case PersonnelRequestKind.FamilyEvent: return "경조사 휴가";
                 case PersonnelRequestKind.SalaryIncrease: return "연봉 인상";
                 default: return "인사 요청";
             }
@@ -2745,7 +2806,7 @@ namespace ProjectW.MilestonePrototype
             string relationship = $"담당자 신뢰도는 {member.Trust}%입니다. {TrustDescription(member.Trust)} ";
             string reply;
             if (member.InjuryDays > 0)
-                reply = $"지금은 부상 회복 중입니다. 복귀까지 {member.InjuryDays}일 남았습니다.";
+                reply = $"지금은 건강 회복 중입니다. 복귀까지 {member.InjuryDays}일 남았습니다.";
             else if (member.RestScheduled)
                 reply = "오늘은 휴식이 예정되어 있습니다. 회복 후 다시 보고드리겠습니다.";
             else if (member.Fatigue >= 80)
@@ -2836,10 +2897,11 @@ namespace ProjectW.MilestonePrototype
                 if (member.InjuryDays > 0) member.InjuryDays--;
                 if (member.PersonalLeaveDays > 0)
                 {
-                    member.PersonalLeaveDays--;
+                    if (!IsCompany || member.ActiveAbsenceKind != PersonnelRequestKind.Vacation || !weekendRest)
+                        member.PersonalLeaveDays--;
                     member.Fatigue = Math.Max(0, member.Fatigue - balance.RestRecovery);
                     member.Mental = Math.Min(100, member.Mental + balance.WeekendMentalRecovery);
-                    report.Lines.Add($"{member.Name}: 승인된 휴가·병가 · 남은 {member.PersonalLeaveDays}일");
+                    report.Lines.Add($"{member.Name}: {AbsenceLabel(member.ActiveAbsenceKind)} · 남은 {member.PersonalLeaveDays}일");
                     if (member.PersonalLeaveDays <= 0)
                         member.ActiveAbsenceKind = PersonnelRequestKind.None;
                     continue;
@@ -2896,8 +2958,9 @@ namespace ProjectW.MilestonePrototype
                     FatigueAtStart = startingFatigue[worker]
                 };
                 if (task.StartedDay > 0 && dailyResult.Paused &&
+                    (!IsCompany || !weekendRest || dailyResult.AbsenceKind != PersonnelRequestKind.Vacation) &&
                     (dailyResult.Injury || dailyResult.AbsenceKind == PersonnelRequestKind.Illness ||
-                     dailyResult.AbsenceKind == PersonnelRequestKind.Vacation))
+                     dailyResult.AbsenceKind == PersonnelRequestKind.Vacation || dailyResult.AbsenceKind == PersonnelRequestKind.FamilyEvent))
                     AddRecord(task, member.Name, RecordKind.Absence, AbsenceReason(dailyResult), worker);
                 ProcessTask(task, report, pausedCrew[worker], pausedConditions[worker],
                     !HasAllOutAssignment(worker) &&
@@ -2920,6 +2983,7 @@ namespace ProjectW.MilestonePrototype
             DeliverWeeklyFieldReport();
             DeliverMedicalResults();
             GeneratePersonnelChallenge(report);
+            if (IsCompany) GenerateCompanyAnnualLeave();
             RefreshStates();
             ApplyDeadlineResults(report);
             if (!IsCompany) ApplyMidpointReview(report);
@@ -2939,12 +3003,15 @@ namespace ProjectW.MilestonePrototype
             {
                 if (member.Departed || member.PlannedLeaveStartDay <= 0 ||
                     member.PlannedLeaveStartDay > Day) continue;
+                if (IsCompany && (IsWeekendDay(Day) || member.PersonalLeaveDays > 0 || member.InjuryDays > 0)) continue;
                 member.PersonalLeaveDays = Math.Max(member.PersonalLeaveDays,
-                    balance.PersonnelVacationDays);
+                    member.PlannedLeaveDays > 0 ? member.PlannedLeaveDays : balance.PersonnelVacationDays);
                 member.ActiveAbsenceKind = PersonnelRequestKind.Vacation;
                 member.PlannedLeaveStartDay = 0;
-                member.History.Add($"DAY {Day}: 승인된 휴가 시작");
-                report.Lines.Add($"{member.Name}: 승인된 휴가 시작 · {member.PersonalLeaveDays}일");
+                member.PlannedLeaveDays = 0;
+                string leaveStart = IsCompany ? "연차 시작" : "승인된 휴가 시작";
+                member.History.Add($"DAY {Day}: {leaveStart}");
+                report.Lines.Add($"{member.Name}: {leaveStart} · {member.PersonalLeaveDays}일");
             }
         }
 
@@ -3001,6 +3068,9 @@ namespace ProjectW.MilestonePrototype
                 member.PersonalLeaveDays = 0;
                 member.ActiveAbsenceKind = PersonnelRequestKind.None;
                 member.PlannedLeaveStartDay = 0;
+                member.PlannedLeaveDays = 0;
+                member.AnnualLeaveYear = 0;
+                member.AnnualLeaveUsed = 0;
                 member.SalaryAdjustment = 0;
                 member.LastPersonnelEventDay = Day;
                 member.Departed = false;
@@ -3056,6 +3126,7 @@ namespace ProjectW.MilestonePrototype
                     Day - candidate.LastPersonnelEventDay <
                     balance.PersonnelWorkerCooldownDays) continue;
                 PersonnelRequestKind candidateKind = PersonnelTriggerFor(candidate, out int severity);
+                if (IsCompany && candidateKind == PersonnelRequestKind.Vacation) continue;
                 if (candidateKind == PersonnelRequestKind.None || severity < selectedSeverity) continue;
                 if (severity > selectedSeverity)
                 {
@@ -3072,30 +3143,73 @@ namespace ProjectW.MilestonePrototype
                     kind = candidateKind;
                 }
             }
-            if (crewIndex < 0) return;
-            int chance = balance.PersonnelDailyTriggerChancePercent >= 100
-                ? 100
-                : Math.Min(60, balance.PersonnelDailyTriggerChancePercent + selectedSeverity);
-            if (random.Next(100) >= chance) return;
+            if (crewIndex < 0)
+            {
+                if (!IsCompany || Crew.Count == 0 || balance.PersonnelDailyTriggerChancePercent <= 0) return;
+                // Family occasions can arise independently of employee condition.
+                if (random.Next(100) >= 2) return;
+                kind = PersonnelRequestKind.FamilyEvent;
+                int first = random.Next(Crew.Count);
+                for (int offset = 0; offset < Crew.Count; offset++)
+                {
+                    int candidateIndex = (first + offset) % Crew.Count;
+                    CrewMember candidate = Crew[candidateIndex];
+                    if (!CanRequestSpecialLeave(candidate) || candidate.LastPersonnelEventDay > 0 &&
+                        Day - candidate.LastPersonnelEventDay < balance.PersonnelWorkerCooldownDays) continue;
+                    crewIndex = candidateIndex;
+                    break;
+                }
+                if (crewIndex < 0) return;
+            }
+            else
+            {
+                int chance = balance.PersonnelDailyTriggerChancePercent >= 100
+                    ? 100
+                    : Math.Min(60, balance.PersonnelDailyTriggerChancePercent + selectedSeverity);
+                if (random.Next(100) >= chance) return;
+            }
+            QueuePersonnelRequest(crewIndex, kind, Day, report);
+        }
+
+        private void GenerateCompanyAnnualLeave()
+        {
+            if (balance.PersonnelDailyTriggerChancePercent <= 0) return;
+            MailEvent pending = PendingPersonnelRequest;
+            for (int index = 0; index < Crew.Count; index++)
+            {
+                CrewMember member = Crew[index];
+                if (!CanScheduleLeave(member) || AnnualLeaveRemaining(member) <= 0 ||
+                    pending != null && pending.PersonnelCrewIndex == index) continue;
+                PersonnelRequestKind kind = PersonnelTriggerFor(member, out _);
+                if (kind == PersonnelRequestKind.JobChange || kind == PersonnelRequestKind.Illness) continue;
+                int chance = kind == PersonnelRequestKind.Vacation ? 25 : 5;
+                if (random.Next(100) < chance) TryScheduleAnnualLeave(index);
+            }
+        }
+
+        private void QueuePersonnelRequest(int crewIndex, PersonnelRequestKind kind, int arrivalDay, DayReport report)
+        {
             CrewMember member = Crew[crewIndex];
-            member.LastPersonnelEventDay = Day;
+            member.LastPersonnelEventDay = arrivalDay;
             string requestName = PersonnelRequestName(kind);
+            bool leaveApproval = IsCompany && (kind == PersonnelRequestKind.Illness || kind == PersonnelRequestKind.FamilyEvent);
             Mail.Add(new MailEvent
             {
-                Id = $"personnel-{Day}-{crewIndex}-{Mail.Count}",
-                ArrivalDay = Day,
+                Id = $"personnel-{arrivalDay}-{crewIndex}-{Mail.Count}",
+                ArrivalDay = arrivalDay,
                 From = member.Name,
-                Subject = $"[면담 요청] {member.Name} · {requestName}",
+                Subject = $"[{(leaveApproval ? "휴가 승인" : "면담 요청")}] {member.Name} · {requestName}",
                 Body = PersonnelRequestBody(member, kind),
-                Instruction = "면담을 연 뒤 승인 또는 거절하세요. 결정 전에는 시간이 멈춥니다.",
+                Instruction = leaveApproval ? "승인 또는 거절하세요. 결정 전에는 시간이 멈춥니다." : "면담을 연 뒤 승인 또는 거절하세요. 결정 전에는 시간이 멈춥니다.",
                 Risk = kind == PersonnelRequestKind.JobChange ? RiskLevel.High : RiskLevel.Medium,
                 IsPersonnelRequest = true,
                 PersonnelKind = kind,
-                PersonnelCrewIndex = crewIndex
+                PersonnelCrewIndex = crewIndex,
+                PersonnelInterviewOpened = leaveApproval
             });
             member.History.Add($"DAY {Day}: {requestName} 면담 요청");
             report?.Lines.Add($"면담 요청: {member.Name} · {requestName}");
-            nextPersonnelChallengeDay = Day + balance.PersonnelGlobalCooldownDays;
+            nextPersonnelChallengeDay = arrivalDay + balance.PersonnelGlobalCooldownDays;
         }
 
         public PersonnelRequestKind PersonnelTriggerFor(CrewMember member, out int severity)
@@ -3113,8 +3227,8 @@ namespace ProjectW.MilestonePrototype
                 kind = PersonnelRequestKind.JobChange;
             }
 
-            if (member.Fatigue >= balance.PersonnelIllnessFatigue ||
-                member.Mental <= balance.PersonnelIllnessMental)
+            if ((!IsCompany || CanRequestSpecialLeave(member)) && (member.Fatigue >= balance.PersonnelIllnessFatigue ||
+                member.Mental <= balance.PersonnelIllnessMental))
             {
                 int illnessSeverity = 10 + Math.Max(
                     member.Fatigue - balance.PersonnelIllnessFatigue,
@@ -3126,8 +3240,7 @@ namespace ProjectW.MilestonePrototype
                 }
             }
 
-            bool leaveFree = member.PersonalLeaveDays <= 0 && member.InjuryDays <= 0 &&
-                member.PlannedLeaveStartDay <= 0;
+            bool leaveFree = CanScheduleLeave(member) && (!IsCompany || AnnualLeaveRemaining(member) > 0);
             if (kind == PersonnelRequestKind.None && leaveFree &&
                 (member.Fatigue >= balance.PersonnelVacationFatigue ||
                 member.Mental <= balance.PersonnelVacationMental))
@@ -3170,6 +3283,8 @@ namespace ProjectW.MilestonePrototype
                 case PersonnelRequestKind.Vacation:
                     return $"{member.Name}이 사전에 휴가 일정을 협의하고 싶어 합니다. " +
                            "승인하면 며칠 뒤 계획된 휴가가 시작됩니다.";
+                case PersonnelRequestKind.FamilyEvent:
+                    return $"{member.Name}이 가족 경조사(결혼·상례 등)로 3일의 특별휴가를 요청했습니다. 연차 잔여분은 차감하지 않습니다.";
                 default:
                     return $"{member.Name}이 성과와 책임 범위를 근거로 연봉 인상을 요청했습니다. " +
                            "승인한 인상분은 다음 급여부터 반영됩니다.";
@@ -4276,6 +4391,16 @@ namespace ProjectW.MilestonePrototype
             if (snapshot.Log != null) SystemLog.AddRange(snapshot.Log);
             if (!IsCompany) MigrateLegacyGeneratedSideMissions();
             NormalizeLoadedData();
+            if (IsCompany)
+                foreach (MailEvent mail in Mail)
+                {
+                    if (!mail.IsPersonnelRequest || mail.Resolved || mail.PersonnelKind != PersonnelRequestKind.Vacation) continue;
+                    bool scheduled = TryScheduleAnnualLeave(mail.PersonnelCrewIndex);
+                    mail.Resolved = true;
+                    mail.Read = true;
+                    mail.PersonnelDecisionApproved = scheduled;
+                    mail.Instruction = scheduled ? "잔여 연차에서 자동 예약 완료" : "잔여 연차 또는 예약 가능일 부족으로 요청 종료";
+                }
             RefreshStates();
             if (HasActiveCriticalEvent && ActiveCriticalNodeArrivalDay <= 0)
                 ActiveCriticalNodeArrivalDay = Day;
@@ -4455,13 +4580,13 @@ namespace ProjectW.MilestonePrototype
         private static bool IsRelationshipAbsence(DailyCrewTaskResult result) =>
             result.Paused && (result.Injury || result.MedicalLeave ||
                               result.AbsenceKind == PersonnelRequestKind.Illness ||
-                              result.AbsenceKind == PersonnelRequestKind.Vacation);
+                              result.AbsenceKind == PersonnelRequestKind.Vacation || result.AbsenceKind == PersonnelRequestKind.FamilyEvent);
 
-        private static string AbsenceReason(DailyCrewTaskResult result)
+        private string AbsenceReason(DailyCrewTaskResult result)
         {
-            if (result.Injury) return "부상";
-            if (result.AbsenceKind == PersonnelRequestKind.Illness) return "병가";
-            if (result.AbsenceKind == PersonnelRequestKind.Vacation) return "휴가";
+            if (result.Injury) return IsCompany ? "건강 회복" : "부상";
+            if (result.AbsenceKind == PersonnelRequestKind.Vacation && !IsCompany) return "휴가";
+            if (result.AbsenceKind != PersonnelRequestKind.None) return AbsenceLabel(result.AbsenceKind);
             return "검진";
         }
 
@@ -4619,14 +4744,22 @@ namespace ProjectW.MilestonePrototype
                 ? balance.HighFatigueAccidentChance
                 : member.Fatigue >= 55 ? balance.MediumFatigueAccidentChance : 0;
             if (!matched) accidentChance += balance.MismatchAccidentChance;
-            if (random.Next(100) < accidentChance)
+            if (random.Next(100) < accidentChance && (!IsCompany ||
+                balance.PersonnelDailyTriggerChancePercent > 0 && Day + 1 >= nextPersonnelChallengeDay &&
+                CanRequestSpecialLeave(member) && !HasPendingPersonnelDecision))
             {
-                member.InjuryDays = random.Next(2, 5);
                 task.Progress = Math.Max(0f, task.Progress - .5f);
-                report.Lines.Add(
-                    $"사고: {member.Name}가 {member.InjuryDays}일 부상, 담당 유지 · 작업 일부 손실.");
-                AddRecord(task, member.Name, RecordKind.Issue, $"{member.InjuryDays}일 부상",
-                    task.AssignedCharacter);
+                if (IsCompany)
+                {
+                    QueuePersonnelRequest(task.AssignedCharacter, PersonnelRequestKind.Illness, Day + 1, report);
+                    AddRecord(task, member.Name, RecordKind.Issue, "건강 이상 · 병가 요청", task.AssignedCharacter);
+                }
+                else
+                {
+                    member.InjuryDays = random.Next(2, 5);
+                    report.Lines.Add($"사고: {member.Name}가 {member.InjuryDays}일 부상, 담당 유지 · 작업 일부 손실.");
+                    AddRecord(task, member.Name, RecordKind.Issue, $"{member.InjuryDays}일 부상", task.AssignedCharacter);
+                }
             }
             else if (task.Progress + .001f >= task.EffectiveRequiredWork)
             {

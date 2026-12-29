@@ -125,7 +125,101 @@ namespace ProjectW.MilestonePrototype.Tests
             game.AdvanceDay();
             Assert.That(game.Crew[0].PersonalLeaveDays, Is.Zero);
             Assert.That(task.Records.Exists(record => record.Kind == RecordKind.Absence &&
-                record.Day == today && record.Text == "휴가" && record.CrewIndex == 0), Is.True);
+                record.Day == today && record.Text == "연차" && record.CrewIndex == 0), Is.True);
+        }
+
+        [TestCase(1, 0)]
+        [TestCase(31, 1)]
+        [TestCase(361, 11)]
+        [TestCase(366, 15)]
+        [TestCase(1096, 16)]
+        [TestCase(7666, 25)]
+        public void AnnualLeaveEntitlementGrowsWithEmploymentTenure(int day, int entitlement)
+        {
+            var game = new MilestoneSimulation(513);
+            CampaignSnapshot snapshot = game.CreateSnapshot();
+            snapshot.Day = day;
+            Assert.That(game.Restore(snapshot), Is.True);
+            Assert.That(game.AnnualLeaveEntitlement(game.Crew[0]), Is.EqualTo(entitlement));
+        }
+
+        [Test]
+        public void AnnualLeaveSchedulesWithoutApprovalAndSurvivesSaveAcrossWeekend()
+        {
+            TaskSystemData data = TaskSystemDataLoader.LoadProduction();
+            data.Balance.PersonnelDailyTriggerChancePercent = 0;
+            data.Balance.PersonnelFirstDay = 1000;
+            data.Balance.FirstRegularCheckupDay = 1000;
+            var game = new MilestoneSimulation(data, 513);
+            CampaignSnapshot snapshot = game.CreateSnapshot();
+            snapshot.Day = 94;
+            snapshot.Company.NextOpportunityDay = 1000;
+            Assert.That(game.Restore(snapshot), Is.True);
+            Assert.That(game.AnnualLeaveRemaining(game.Crew[0]), Is.EqualTo(3));
+            Assert.That(game.TryScheduleAnnualLeave(0), Is.True);
+            Assert.That(game.TryScheduleAnnualLeave(0), Is.False);
+            Assert.That(game.HasPendingPersonnelDecision, Is.False);
+            Assert.That(game.AnnualLeaveRemaining(game.Crew[0]), Is.Zero);
+            Assert.That(game.SystemLog.Exists(log => NotificationCenter.IsAnnualLeaveNotice(log)), Is.True);
+
+            string json = JsonUtility.ToJson(game.CreateSnapshot());
+            var restored = new MilestoneSimulation(data, 513);
+            Assert.That(restored.Restore(JsonUtility.FromJson<CampaignSnapshot>(json)), Is.True);
+            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[0]), Is.Zero);
+            Assert.That(restored.Crew[0].PlannedLeaveDays, Is.EqualTo(3));
+            Assert.That(restored.Crew[0].PlannedLeaveStartDay, Is.EqualTo(96));
+            for (int day = 94; day <= 98; day++)
+            {
+                Assert.That(restored.CanAdvanceDay, Is.True);
+                restored.AdvanceDay();
+            }
+            Assert.That(restored.Crew[0].PersonalLeaveDays, Is.EqualTo(2));
+            restored.AdvanceDay();
+            restored.AdvanceDay();
+            Assert.That(restored.Crew[0].PersonalLeaveDays, Is.Zero);
+            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[0]), Is.Zero);
+            CampaignSnapshot anniversary = restored.CreateSnapshot();
+            anniversary.Day = 366;
+            Assert.That(restored.Restore(anniversary), Is.True);
+            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[0]), Is.EqualTo(15));
+        }
+
+        [TestCase(PersonnelRequestKind.Illness)]
+        [TestCase(PersonnelRequestKind.FamilyEvent)]
+        public void SpecialLeaveRequiresApprovalAndDoesNotConsumeAnnualLeave(PersonnelRequestKind kind)
+        {
+            var game = new MilestoneSimulation(513);
+            game.Mail.Add(new MailEvent { Id = "special-leave", ArrivalDay = game.Day,
+                IsPersonnelRequest = true, PersonnelKind = kind, PersonnelCrewIndex = 0 });
+            Assert.That(game.CanAdvanceDay, Is.False);
+            Assert.That(game.OpenPersonnelInterview("special-leave"), Is.True);
+            Assert.That(game.ResolvePersonnelRequest("special-leave", true), Is.True);
+            Assert.That(game.Crew[0].PersonalLeaveDays, Is.GreaterThan(0));
+            Assert.That(game.Crew[0].ActiveAbsenceKind, Is.EqualTo(kind));
+            Assert.That(game.Crew[0].AnnualLeaveUsed, Is.Zero);
+            Assert.That(game.CanAdvanceDay, Is.True);
+        }
+
+        [Test]
+        public void CompanyWorkHealthEventRequestsSickLeaveInsteadOfInjury()
+        {
+            TaskSystemData data = TaskSystemDataLoader.LoadProduction();
+            data.Balance.PersonnelFirstDay = 2;
+            data.Balance.HighFatigueAccidentChance = 100;
+            data.Balance.MediumFatigueAccidentChance = 100;
+            var game = new MilestoneSimulation(data, 513);
+            game.GrantFirstClientOpportunity();
+            Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            game.Company.NextOpportunityDay = 1000;
+            game.Crew[0].Fatigue = 80;
+            game.AdjustCrewFatigueLimit(0, 100);
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.Crew[0].InjuryDays, Is.Zero);
+            Assert.That(game.PendingPersonnelRequest, Is.Not.Null);
+            Assert.That(game.PendingPersonnelRequest.PersonnelKind, Is.EqualTo(PersonnelRequestKind.Illness));
+            Assert.That(game.PendingPersonnelRequest.PersonnelInterviewOpened, Is.True);
+            Assert.That(game.CanAdvanceDay, Is.False);
         }
 
         [Test]

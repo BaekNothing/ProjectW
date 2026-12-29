@@ -541,10 +541,12 @@ namespace ProjectW.MilestonePrototype
             for (int index = firstNewLog; index < game.SystemLog.Count; index++)
             {
                 string log = game.SystemLog[index];
-                if (!NotificationCenter.IsImportantActivityLog(log)) continue;
+                bool annualNotice = NotificationCenter.IsAnnualLeaveNotice(log);
+                if (!annualNotice && !NotificationCenter.IsImportantActivityLog(log)) continue;
                 bool important = NotificationCenter.ShowActivityCard(log);
-                notifications.Add("활동", log, log, game.Day, now, important);
+                notifications.Add("활동", log, log, game.Day, now, important || annualNotice, important);
                 if (important) motion.QueueAlert();
+                else if (annualNotice) motion.QueueNotice();
                 added = true;
             }
             lastKnownSystemLog = game.SystemLog.Count == 0
@@ -987,7 +989,7 @@ namespace ProjectW.MilestonePrototype
             CrewMember worker = terminalDay == 0 && task.State != TaskState.Complete &&
                 task.State != TaskState.Failed && ownerIndex >= 0 && ownerIndex < game.Crew.Count
                 ? game.Crew[ownerIndex] : null;
-            AddGanttAbsences(bar, projection, task, worker, game.Day, game.VacationDays);
+            AddGanttAbsences(bar, projection, task, worker, game.Day, game.VacationDays, game.IsCompany);
             bar.Add(Text($"{projection.Progress01 * 100f:0}%", "gantt-bar-text"));
             if (terminalDay == 0 || task.StartedDay > 0 || task.CompletedDay > 0) row.Add(bar);
             if (task.Records != null) AddOutcomeChips(row, task, startDay, timelineDays);
@@ -995,7 +997,7 @@ namespace ProjectW.MilestonePrototype
         }
 
         public static void AddGanttAbsences(VisualElement bar, GanttBarProjection span, WorkTask task,
-            CrewMember worker, int today, int vacationDays)
+            CrewMember worker, int today, int vacationDays, bool companyLeave = false)
         {
             // Records are chronological. Merge adjacent days across the history/forecast boundary.
             int recordIndex = 0;
@@ -1012,16 +1014,20 @@ namespace ProjectW.MilestonePrototype
                         if (record != null && record.Day > day) break;
                         recordIndex++;
                         if (record != null && record.Day == day && record.Kind == RecordKind.Absence)
-                            reason = record.Text;
+                            reason = companyLeave && record.Text == "부상" ? "건강 회복" : record.Text;
                     }
                 }
                 else if (day < span.EndDayExclusive && day >= today && worker != null && !worker.Departed)
                 {
-                    if (day - today < worker.InjuryDays) reason = "부상";
-                    else if (day - today < worker.PersonalLeaveDays)
-                        reason = worker.ActiveAbsenceKind == PersonnelRequestKind.Illness ? "병가" : "휴가";
+                    bool annual = companyLeave && worker.ActiveAbsenceKind == PersonnelRequestKind.Vacation;
+                    if (day - today < worker.InjuryDays) reason = companyLeave ? "건강 회복" : "부상";
+                    else if (annual ? IsAnnualLeaveDay(today, worker.PersonalLeaveDays, day) : day - today < worker.PersonalLeaveDays)
+                        reason = worker.ActiveAbsenceKind == PersonnelRequestKind.Vacation && !companyLeave
+                            ? "휴가" : MilestoneSimulation.AbsenceLabel(worker.ActiveAbsenceKind);
                     else if (worker.PlannedLeaveStartDay > 0 && day >= worker.PlannedLeaveStartDay &&
-                        day - worker.PlannedLeaveStartDay < vacationDays) reason = "휴가";
+                        (companyLeave ? IsAnnualLeaveDay(worker.PlannedLeaveStartDay,
+                            worker.PlannedLeaveDays > 0 ? worker.PlannedLeaveDays : vacationDays, day)
+                            : day - worker.PlannedLeaveStartDay < vacationDays)) reason = companyLeave ? "연차" : "휴가";
                 }
                 if (reason == previous) continue;
                 if (previous != null)
@@ -1044,6 +1050,14 @@ namespace ProjectW.MilestonePrototype
                 start = day;
                 previous = reason;
             }
+        }
+
+        private static bool IsAnnualLeaveDay(int startDay, int leaveDays, int day)
+        {
+            if (day < startDay || MilestoneSimulation.IsWeekendDay(day)) return false;
+            for (int date = startDay; date < day && leaveDays > 0; date++)
+                if (!MilestoneSimulation.IsWeekendDay(date)) leaveDays--;
+            return leaveDays > 0;
         }
 
         private void AddTaskInspector(WorkTask task, TaskScheduleEstimate estimate)
@@ -1346,9 +1360,11 @@ namespace ProjectW.MilestonePrototype
             condition.Add(Progress("불만", crew.Dissatisfaction));
             condition.Add(Progress("신뢰", crew.Trust));
             condition.Add(Progress("멘탈", crew.Mental));
+            if (game.IsCompany && !crew.Departed)
+                condition.Add(Text($"연차 잔여 {game.AnnualLeaveRemaining(crew)} / {game.AnnualLeaveEntitlement(crew)}일", "summary-title"));
             condition.Add(Text(crew.PlannedLeaveStartDay > 0
-                ? $"D{crew.PlannedLeaveStartDay:00} 계획 휴가 · 현재 잔여 휴가 {crew.PersonalLeaveDays}일"
-                : crew.PersonalLeaveDays > 0 ? $"현재 휴가 중 · {crew.PersonalLeaveDays}일 남음" : "예정된 휴가 없음", "caption"));
+                ? $"D{crew.PlannedLeaveStartDay:00} 계획 {(game.IsCompany ? "연차" : "휴가")} · {Math.Max(1, crew.PlannedLeaveDays > 0 ? crew.PlannedLeaveDays : game.VacationDays)}일"
+                : crew.PersonalLeaveDays > 0 ? $"현재 {MilestoneSimulation.AbsenceLabel(crew.ActiveAbsenceKind)} 중 · {crew.PersonalLeaveDays}일 남음" : "예정된 휴가 없음", "caption"));
             personnel.Add(condition);
             card.Add(personnel);
 
@@ -2960,7 +2976,9 @@ namespace ProjectW.MilestonePrototype
             CrewMember crew = game.Crew[request.PersonnelCrewIndex];
             var overlay = Box("modal-overlay");
             overlay.name = popupName;
-            var dialog = CreatePopupLayout("인사 면담", crew.Name + " · " +
+            bool leaveApproval = game.IsCompany && (request.PersonnelKind == PersonnelRequestKind.Illness || request.PersonnelKind == PersonnelRequestKind.FamilyEvent);
+            if (leaveApproval && !request.PersonnelInterviewOpened) game.OpenPersonnelInterview(request.Id);
+            var dialog = CreatePopupLayout(leaveApproval ? "휴가 승인" : "인사 면담", crew.Name + " · " +
                 MilestoneSimulation.PersonnelRequestName(request.PersonnelKind),
                 out ScrollView scroll, out VisualElement footer);
             scroll.Add(Badge("자동 진행 일시정지", request.PersonnelKind == PersonnelRequestKind.JobChange
@@ -3021,6 +3039,8 @@ namespace ProjectW.MilestonePrototype
                     return "승인 · 치료비 지출, 즉시 병가, 피로와 관계 회복";
                 case PersonnelRequestKind.Vacation:
                     return "승인 · 며칠 뒤 계획 휴가, 신뢰와 만족 회복";
+                case PersonnelRequestKind.FamilyEvent:
+                    return "승인 · 경조사 휴가 3일, 연차 차감 없음, 신뢰 회복";
                 default:
                     return "승인 · 다음 급여부터 인상분 반영, 신뢰와 만족 회복";
             }
@@ -3036,6 +3056,8 @@ namespace ProjectW.MilestonePrototype
                     return "거절 · 건강 악화로 더 긴 업무 공백, 신뢰·멘탈 하락";
                 case PersonnelRequestKind.Vacation:
                     return "거절 · 휴가는 취소되지만 불만과 이직 위험 상승";
+                case PersonnelRequestKind.FamilyEvent:
+                    return "거절 · 휴가는 취소되고 신뢰와 만족이 하락";
                 default:
                     return "거절 · 급여는 유지되지만 불만과 이직 위험 상승";
             }

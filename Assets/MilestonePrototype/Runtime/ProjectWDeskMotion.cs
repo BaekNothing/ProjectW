@@ -11,7 +11,9 @@ namespace ProjectW.MilestonePrototype
         public int CashChange { get; private set; }
         public float CashUntil { get; private set; }
         public int WaitingAlerts { get; private set; }
+        public int WaitingNotices { get; private set; }
         public int ShowingAlerts { get; private set; }
+        public bool ShowingNotice { get; private set; }
         public float BannerUntil { get; private set; }
         private int cash;
         private float nextStamp;
@@ -27,24 +29,38 @@ namespace ProjectW.MilestonePrototype
 
         public void ClearAlerts()
         {
-            WaitingAlerts = ShowingAlerts = 0;
+            WaitingAlerts = WaitingNotices = ShowingAlerts = 0;
+            ShowingNotice = false;
             BannerUntil = 0f;
         }
 
         public void QueueAlert() => WaitingAlerts = Math.Min(50, WaitingAlerts + 1);
+        public void QueueNotice() => WaitingNotices = Math.Min(50, WaitingNotices + 1);
 
         public void DismissBanner()
         {
             ShowingAlerts = 0;
+            ShowingNotice = false;
             BannerUntil = 0f;
         }
 
         public bool PresentAlerts(float now, bool covered, float seconds)
         {
             if (covered || now >= BannerUntil) DismissBanner();
-            if (covered || WaitingAlerts == 0) return false;
-            ShowingAlerts = Math.Min(50, ShowingAlerts + WaitingAlerts);
-            WaitingAlerts = 0;
+            if (covered) return false;
+            if (WaitingAlerts > 0)
+            {
+                ShowingAlerts = Math.Min(50, (ShowingNotice ? 0 : ShowingAlerts) + WaitingAlerts);
+                WaitingAlerts = 0;
+                ShowingNotice = false;
+            }
+            else if (WaitingNotices > 0 && (ShowingAlerts == 0 || ShowingNotice))
+            {
+                ShowingAlerts = Math.Min(50, ShowingAlerts + WaitingNotices);
+                WaitingNotices = 0;
+                ShowingNotice = true;
+            }
+            else return false;
             BannerUntil = now + seconds;
             return true;
         }
@@ -187,7 +203,7 @@ namespace ProjectW.MilestonePrototype
                 notificationToastHost.Clear();
                 clearToastAt = float.MaxValue;
             }
-            if (!bannerVisible && motion.WaitingAlerts == 0) return;
+            if (!bannerVisible && motion.WaitingAlerts == 0 && motion.WaitingNotices == 0) return;
             bool covered = HasOpenPopup() || notificationPanel.style.display == DisplayStyle.Flex ||
                 desktopScreen.style.display != DisplayStyle.Flex;
             if (motion.PresentAlerts(now, covered, NotificationBannerSeconds))
@@ -211,7 +227,7 @@ namespace ProjectW.MilestonePrototype
 
         private void PresentBanner()
         {
-            NotificationEntry newest = notifications.LatestImportant;
+            NotificationEntry newest = motion.ShowingNotice ? notifications.LatestNotice : notifications.LatestImportant;
             if (newest == null) return;
             int count = motion.ShowingAlerts;
             clearToastAt = float.MaxValue;
@@ -219,10 +235,10 @@ namespace ProjectW.MilestonePrototype
             notificationToastHost.Clear();
             var toast = Box("section-card");
             toast.AddToClassList("desk-note");
-            toast.Add(Badge("!!중요!!", "error"));
+            toast.Add(Badge(motion.ShowingNotice ? "연차" : "!!중요!!", motion.ShowingNotice ? "neutral" : "error"));
             var banner = new Button();
             banner.AddToClassList("alert-letter");
-            banner.text = count > 1 ? $"중요 알림 {count}건 · 이력 보기" : newest.Title;
+            banner.text = count > 1 ? $"{(motion.ShowingNotice ? "연차 알림" : "중요 알림")} {count}건 · 이력 보기" : newest.Title;
             banner.clicked += () =>
             {
                 HideBanner(true);

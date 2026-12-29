@@ -30,6 +30,14 @@ namespace ProjectW.MilestonePrototype
 
         public int Count => count;
         public NotificationEntry LatestImportant { get; private set; }
+        public NotificationEntry LatestNotice { get; private set; }
+
+        public static bool IsAnnualLeaveNotice(string log)
+        {
+            if (string.IsNullOrEmpty(log)) return false;
+            int separator = log.IndexOf("  ", StringComparison.Ordinal);
+            return separator >= 0 && log.IndexOf("연차 사용:", separator + 2, StringComparison.Ordinal) == separator + 2;
+        }
 
         // History is broader than the subset that may interrupt the user's view.
         public static bool ShowMailCard(MailEvent mail) =>
@@ -78,7 +86,7 @@ namespace ProjectW.MilestonePrototype
             if (mail.IsCritical) return true;
             if (mail.IsPersonnelRequest)
                 return mail.PersonnelKind == PersonnelRequestKind.JobChange ||
-                    mail.PersonnelKind == PersonnelRequestKind.Illness;
+                    mail.PersonnelKind == PersonnelRequestKind.Illness || mail.PersonnelKind == PersonnelRequestKind.FamilyEvent;
             if (mail.IsBossRequest) return mail.Risk == RiskLevel.High;
             if (mail.IsWeeklyFieldReport && mail.WeeklyFieldItems != null)
             {
@@ -105,6 +113,12 @@ namespace ProjectW.MilestonePrototype
         public void Add(string category, string title, string message, int day, float now,
             bool showBanner)
         {
+            Add(category, title, message, day, now, showBanner, showBanner);
+        }
+
+        public void Add(string category, string title, string message, int day, float now,
+            bool showBanner, bool important)
+        {
             int last = Math.Min(count, history.Length - 1);
             for (int index = last; index > 0; index--)
                 history[index] = history[index - 1];
@@ -115,10 +129,11 @@ namespace ProjectW.MilestonePrototype
                 Title = title ?? string.Empty,
                 Message = message ?? string.Empty,
                 Day = day,
-                Important = showBanner,
+                Important = important,
                 ExpiresAt = showBanner ? now + bannerDurationSeconds : now
             };
-            if (showBanner) LatestImportant = history[0];
+            if (showBanner && important) LatestImportant = history[0];
+            else if (showBanner) LatestNotice = history[0];
             if (count < history.Length) count++;
         }
 
@@ -156,6 +171,7 @@ namespace ProjectW.MilestonePrototype
         {
             Array.Clear(history, 0, history.Length);
             LatestImportant = null;
+            LatestNotice = null;
             count = 0;
         }
     }
