@@ -983,10 +983,67 @@ namespace ProjectW.MilestonePrototype
             var progress = Box("gantt-bar-progress");
             progress.style.width = Length.Percent(projection.Elapsed01 * 100f);
             bar.Add(progress);
+            int ownerIndex = task.AssignedCharacter >= 0 ? task.AssignedCharacter : task.ScheduledWorker;
+            CrewMember worker = terminalDay == 0 && task.State != TaskState.Complete &&
+                task.State != TaskState.Failed && ownerIndex >= 0 && ownerIndex < game.Crew.Count
+                ? game.Crew[ownerIndex] : null;
+            AddGanttAbsences(bar, projection, task, worker, game.Day, game.VacationDays);
             bar.Add(Text($"{projection.Progress01 * 100f:0}%", "gantt-bar-text"));
             if (terminalDay == 0 || task.StartedDay > 0 || task.CompletedDay > 0) row.Add(bar);
             if (task.Records != null) AddOutcomeChips(row, task, startDay, timelineDays);
             timeline.Add(row);
+        }
+
+        public static void AddGanttAbsences(VisualElement bar, GanttBarProjection span, WorkTask task,
+            CrewMember worker, int today, int vacationDays)
+        {
+            // Records are chronological. Merge adjacent days across the history/forecast boundary.
+            int recordIndex = 0;
+            int start = span.StartDay;
+            string previous = null;
+            for (int day = start; day <= span.EndDayExclusive; day++)
+            {
+                string reason = null;
+                if (day < span.EndDayExclusive && day < today && task.Records != null)
+                {
+                    while (recordIndex < task.Records.Count)
+                    {
+                        TaskRecord record = task.Records[recordIndex];
+                        if (record != null && record.Day > day) break;
+                        recordIndex++;
+                        if (record != null && record.Day == day && record.Kind == RecordKind.Absence)
+                            reason = record.Text;
+                    }
+                }
+                else if (day < span.EndDayExclusive && day >= today && worker != null && !worker.Departed)
+                {
+                    if (day - today < worker.InjuryDays) reason = "부상";
+                    else if (day - today < worker.PersonalLeaveDays)
+                        reason = worker.ActiveAbsenceKind == PersonnelRequestKind.Illness ? "병가" : "휴가";
+                    else if (worker.PlannedLeaveStartDay > 0 && day >= worker.PlannedLeaveStartDay &&
+                        day - worker.PlannedLeaveStartDay < vacationDays) reason = "휴가";
+                }
+                if (reason == previous) continue;
+                if (previous != null)
+                {
+                    // Account for the bar's 5px inset and 1px border at each end.
+                    float left = Math.Max(0f, (start - span.StartDay) * DayWidth - 6f);
+                    float right = (day - span.StartDay) * DayWidth - (day == span.EndDayExclusive ? 12f : 6f);
+                    var segment = Box("gantt-absence");
+                    segment.pickingMode = PickingMode.Ignore;
+                    segment.style.left = left;
+                    segment.style.width = right - left;
+                    if (day < span.EndDayExclusive || day - start > 1)
+                    {
+                        var caption = Text(previous, "gantt-absence-label");
+                        caption.pickingMode = PickingMode.Ignore;
+                        segment.Add(caption);
+                    }
+                    bar.Add(segment);
+                }
+                start = day;
+                previous = reason;
+            }
         }
 
         private void AddTaskInspector(WorkTask task, TaskScheduleEstimate estimate)

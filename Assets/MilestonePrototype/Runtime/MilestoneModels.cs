@@ -9,7 +9,7 @@ namespace ProjectW.MilestonePrototype
     public enum WorkState { Locked, Available, InProgress, Complete, Failed }
     public enum RiskLevel { Low, Medium, High }
     public enum ImportanceLevel { Low, Medium, High }
-    public enum RecordKind { Output, Note, Issue }
+    public enum RecordKind { Output, Note, Issue, Absence }
     public enum TaskOutcome { None, Failure, Success, GreatSuccess }
     public enum Weekday { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday }
     public enum ProposalStage { None, Draft, Question, Accepted, Declined }

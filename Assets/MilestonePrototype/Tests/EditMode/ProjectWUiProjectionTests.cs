@@ -6,6 +6,44 @@ namespace ProjectW.MilestonePrototype.Tests
 {
     public sealed class ProjectWUiProjectionTests
     {
+        [Test]
+        public void GanttClipsLeaveAndMergesActualDaysWithRemainingAbsence()
+        {
+            var bar = new Button();
+            var task = new WorkTask();
+            var worker = new CrewMember { PlannedLeaveStartDay = 11 };
+            var span = new GanttBarProjection(10, 15, .4f, .5f);
+            ProjectWUiController.AddGanttAbsences(bar, span, task, worker, 10, 3);
+            Assert.That(bar.childCount, Is.EqualTo(1));
+            Assert.That(bar[0].style.left.value.value, Is.EqualTo(58f));
+            Assert.That(bar[0].style.width.value.value, Is.EqualTo(192f));
+            Assert.That(bar[0].Q<Label>().text, Is.EqualTo("휴가"));
+            Assert.That(bar[0].pickingMode, Is.EqualTo(PickingMode.Ignore));
+            bar.Clear();
+            worker.PlannedLeaveStartDay = 15;
+            ProjectWUiController.AddGanttAbsences(bar, span, task, worker, 10, 3);
+            Assert.That(bar.childCount, Is.Zero);
+
+            task.Records = new System.Collections.Generic.List<TaskRecord>
+            {
+                new TaskRecord { Day = 10, Kind = RecordKind.Absence, Text = "병가" }
+            };
+            worker.ActiveAbsenceKind = PersonnelRequestKind.Illness;
+            worker.PersonalLeaveDays = 1;
+            ProjectWUiController.AddGanttAbsences(bar, span, task, worker, 11, 3);
+            Assert.That(bar.childCount, Is.EqualTo(1));
+            Assert.That(bar[0].style.left.value.value, Is.Zero);
+            Assert.That(bar[0].style.width.value.value, Is.EqualTo(122f));
+            Assert.That(bar[0].Q<Label>().text, Is.EqualTo("병가"));
+            bar.Clear();
+            worker.PersonalLeaveDays = 0;
+            worker.InjuryDays = 4;
+            ProjectWUiController.AddGanttAbsences(bar, span, task, worker, 13, 3);
+            Assert.That(bar.childCount, Is.EqualTo(2));
+            Assert.That(bar[1].style.width.value.value, Is.EqualTo(122f));
+            Assert.That(bar[1].Q<Label>().text, Is.EqualTo("부상"));
+        }
+
         private sealed class PopupTestWindow : EditorWindow { }
 
         [UnityEngine.TestTools.UnityTest]

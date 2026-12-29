@@ -111,6 +111,24 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void GanttKeepsActualLeaveAfterWorkerReturns()
+        {
+            var game = new MilestoneSimulation(513);
+            game.GrantFirstClientOpportunity();
+            Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            var task = game.Tasks[0];
+            task.StartedDay = game.Day;
+            game.Crew[0].PersonalLeaveDays = 1;
+            game.Crew[0].ActiveAbsenceKind = PersonnelRequestKind.Vacation;
+            int today = game.Day;
+            game.AdvanceDay();
+            Assert.That(game.Crew[0].PersonalLeaveDays, Is.Zero);
+            Assert.That(task.Records.Exists(record => record.Kind == RecordKind.Absence &&
+                record.Day == today && record.Text == "휴가" && record.CrewIndex == 0), Is.True);
+        }
+
+        [Test]
         public void EmployeeReferencesAndRandomStreamsSurviveSaveRestore()
         {
             var game = new MilestoneSimulation(513);

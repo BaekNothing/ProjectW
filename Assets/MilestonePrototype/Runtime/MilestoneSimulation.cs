@@ -53,6 +53,7 @@ namespace ProjectW.MilestonePrototype
         public int RegenerationPersonalityRetentionWeight =>
             balance.RegenerationPersonalityRetentionWeight;
         public int InitialBaseSalary => balance.BaseSalary;
+        public int VacationDays => balance.PersonnelVacationDays;
         public int PayrollIntervalDays => balance.PayrollIntervalDays;
         public int NextPayrollDay => ((Day - 1) / balance.PayrollIntervalDays + 1) *
                                      balance.PayrollIntervalDays;
@@ -2894,6 +2895,10 @@ namespace ProjectW.MilestonePrototype
                     MedicalLeave = pausedMedicalLeave[worker],
                     FatigueAtStart = startingFatigue[worker]
                 };
+                if (task.StartedDay > 0 && dailyResult.Paused &&
+                    (dailyResult.Injury || dailyResult.AbsenceKind == PersonnelRequestKind.Illness ||
+                     dailyResult.AbsenceKind == PersonnelRequestKind.Vacation))
+                    AddRecord(task, member.Name, RecordKind.Absence, AbsenceReason(dailyResult), worker);
                 ProcessTask(task, report, pausedCrew[worker], pausedConditions[worker],
                     !HasAllOutAssignment(worker) &&
                     (regularFridayCheckup || member.MedicalHalfDay == Day) ? .5f : 1f);
