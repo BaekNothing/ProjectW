@@ -203,9 +203,9 @@ Completion immediately refreshes dependent states. A newly unlocked Task can be 
 ## Day and Assignment Rules
 
 - One turn advances the calendar by one day.
-- Real-time operation advances one day every 15 unscaled seconds at `1×`. With AUTO selected, the
+- Real-time operation advances one day every 4 unscaled seconds at `1×`. With AUTO selected, the
   next-day button cycles `1× → 2× → 4× → 8× → pause → 1×`; the resulting running day durations
-  are 15, 7.5, 3.75, and 1.875 seconds. Enabling AUTO always starts at `1×` and zero day progress.
+  are 4, 2, 1, and 0.5 seconds. Enabling AUTO always starts at `1×` and zero day progress.
 - Save the selected speed and user pause state when changed and restore them on application re-entry.
   Speed changes preserve the fraction of the current day already elapsed. Each automatic day
   advancement starts a fresh day clock; background time, frame gaps over two seconds, and time
