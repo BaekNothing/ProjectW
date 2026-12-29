@@ -2,7 +2,7 @@
 
 ## Document Control
 
-- Version: 10.0
+- Version: 10.1
 - Status: Approved for implementation
 - Action: Update
 - SSOT Change: Yes
@@ -1109,6 +1109,10 @@ The Task application must present schedule information as a time-based Gantt vie
   assignment. The projected segments reserve current assignees first, then place unassigned Tasks
   into future worker-availability slots in Work-priority and dependency order.
 - Completed progress and projected remaining work use distinguishable portions of the same bar.
+- Highlight only the intersection of a Task bar and its assigned or reserved worker's approved
+  vacation, sick leave, or injury recovery in lavender. Preserve actual days paused on started
+  Tasks in their records, including after return or reassignment. Do not infer earlier absences
+  from current staff, color ordinary weekends, or change scheduling, completion, or hit targets.
 - The actual completion percentage is anchored at the right edge of each Task bar. Selecting the
   bar opens a movable, resizable, non-blocking Task detail popup with status, assignment, actual
   and remaining work, forecast, deadline, prerequisite, and recent output records.
