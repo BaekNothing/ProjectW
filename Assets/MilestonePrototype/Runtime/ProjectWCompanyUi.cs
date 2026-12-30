@@ -31,6 +31,7 @@ namespace ProjectW.MilestonePrototype
                 game.Company.RunId = companyProfile.NextRunId++;
                 game.Company.Seed = game.Company.RunId * 731;
                 game.Company.RandomState = game.Company.Seed;
+                game.Company.CalendarOffset = GameCalendar.StartOffset(game.Company.Seed);
                 ProjectWSaveStore.SaveCompanyMeta(companyProfile);
                 ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot());
             }
@@ -145,7 +146,7 @@ namespace ProjectW.MilestonePrototype
             cash.AddToClassList("studio-office");
             cash.Add(Box("studio-skyline"));
             cash.Add(Text(MilestoneSimulation.Woon(game.Resources), "metric-value"));
-            cash.Add(Text($"D{game.NextPayrollDay} 급여 · {MilestoneSimulation.Woon(game.TotalPayroll())}", "body"));
+            cash.Add(Text($"{game.Date(game.NextPayrollDay)} 급여 · {MilestoneSimulation.Woon(game.TotalPayroll())}", "body"));
             var shortcuts = Box("management-actions");
             CompanyAction(shortcuts, "자금 일정", () => { financeView = 0; OpenManagement("finance"); });
             CompanyAction(shortcuts, "연구 포트폴리오", () => Navigate("codex"));
@@ -180,7 +181,7 @@ namespace ProjectW.MilestonePrototype
             int activeServices = 0;
             foreach (CompanyService service in company.Services) if (service.Stage != CompanyServiceStage.Closed) activeServices++;
             capacity.Add(Text($"{game.CompanyRules.Offices[company.Office].Name} · 운영 서비스 {activeServices}개", "summary-title"));
-            capacity.Add(Text(company.MovingTo >= 0 ? $"D{company.MoveCompleteDay} 사업장 이전 완료 예정" : "진행 중인 사업장 이전 없음", "muted"));
+            capacity.Add(Text(company.MovingTo >= 0 ? $"{game.Date(company.MoveCompleteDay)} 사업장 이전 완료 예정" : "진행 중인 사업장 이전 없음", "muted"));
             panels.Add(capacity);
             pageContent.Add(panels);
         }
@@ -205,7 +206,7 @@ namespace ProjectW.MilestonePrototype
             note.AddToClassList("desk-note");
             if (company.Pending != null)
             {
-                note.Add(Badge($"D{company.Pending.Expires} 응답 마감", "warning"));
+                note.Add(Badge($"{game.Date(company.Pending.Expires)} 응답 마감", "warning"));
                 AddClientMark(note, company.Pending.ClientId);
                 note.Add(Text(game.CompanyOpportunityName(company.Pending), "body"));
                 CompanyAction(note, "기회 검토", ShowCompanyOpportunity);
@@ -224,15 +225,15 @@ namespace ProjectW.MilestonePrototype
             }
             else if (nearest != null)
             {
-                note.Add(Badge($"D{nearest.HardDeadline} 업무 마감", DeadlineIntent(nearest)));
+                note.Add(Badge($"{game.Date(nearest.HardDeadline)} 업무 마감", DeadlineIntent(nearest)));
                 AddClientMark(note, nearest.ClientId);
                 note.Add(Text(nearest.Name, "body"));
                 CompanyAction(note, "일정 확인", () => Navigate("schedule"));
             }
             else
             {
-                note.Add(Text($"D{game.NextPayrollDay} 급여 지급 예정", "body"));
-                note.Add(Text($"D{Math.Max(game.Day, company.NextOpportunityDay)} 이후 시장 기회 판정 · 발생 미확정", "muted"));
+                note.Add(Text($"{game.Date(game.NextPayrollDay)} 급여 지급 예정", "body"));
+                note.Add(Text($"{game.Date(Math.Max(game.Day, company.NextOpportunityDay))} 이후 시장 기회 판정 · 발생 미확정", "muted"));
                 CompanyAction(note, "주력 분야 검토", () => Navigate("codex"));
             }
             return note;
@@ -253,11 +254,11 @@ namespace ProjectW.MilestonePrototype
 
             var forecast = Section("향후 30일 자금 일정", "확정 지출과 미확정 유입을 구분한 단순 전망입니다.");
             var timeline = Box("forecast-grid");
-            timeline.Add(ForecastCard("현재", $"D{game.Day}", MilestoneSimulation.Woon(game.Resources), "보유 현금", "accent"));
-            timeline.Add(ForecastCard("급여 지급", $"D{nextPayrollDay}", "-" + MilestoneSimulation.Woon(payroll), $"재직 {game.ActiveEmployees}명", "error"));
-            timeline.Add(ForecastCard("임대료 · 이자", $"D{nextRentDay}", "-" + MilestoneSimulation.Woon(rent + interest), $"임대료 {MilestoneSimulation.Woon(rent)} · 이자 {MilestoneSimulation.Woon(interest)}", "warning"));
+            timeline.Add(ForecastCard("현재", $"{game.Date(game.Day)}", MilestoneSimulation.Woon(game.Resources), "보유 현금", "accent"));
+            timeline.Add(ForecastCard("급여 지급", $"{game.Date(nextPayrollDay)}", "-" + MilestoneSimulation.Woon(payroll), $"재직 {game.ActiveEmployees}명", "error"));
+            timeline.Add(ForecastCard("임대료 · 이자", $"{game.Date(nextRentDay)}", "-" + MilestoneSimulation.Woon(rent + interest), $"임대료 {MilestoneSimulation.Woon(rent)} · 이자 {MilestoneSimulation.Woon(interest)}", "warning"));
             if (outlook.Principal > 0)
-                timeline.Add(ForecastCard("대출 원금", "D" + company.LoanDates[0], MilestoneSimulation.Woon(outlook.Principal), "30일 내 만기 합계", "warning"));
+                timeline.Add(ForecastCard("대출 원금", game.Date(company.LoanDates[0]), MilestoneSimulation.Woon(outlook.Principal), "30일 내 만기 합계", "warning"));
             timeline.Add(ForecastCard("확정비용 반영 후", "30일 전망", MilestoneSimulation.Woon(cashAfterFixedCosts), "신규 매출 제외", cashAfterFixedCosts >= 0 ? "neutral" : "error"));
             timeline.Add(ForecastCard("영업 전망 반영 후", "미확정", MilestoneSimulation.Woon(outlook.Balance + expectedBalance),
                 "잔금 " + MilestoneSimulation.Woon(expectedBalance) + " · 서비스 순수입 " + MilestoneSimulation.Woon(outlook.ServiceNet),
@@ -266,15 +267,15 @@ namespace ProjectW.MilestonePrototype
 
             var upcoming = Box("upcoming-list");
             if (company.Pending != null)
-                upcoming.Add(UpcomingRow($"D{company.Pending.Expires}", "사업 기회 응답 기한", game.CompanyOpportunityName(company.Pending), "warning"));
+                upcoming.Add(UpcomingRow($"{game.Date(company.Pending.Expires)}", "사업 기회 응답 기한", game.CompanyOpportunityName(company.Pending), "warning"));
             if (company.MovingTo >= 0)
-                upcoming.Add(UpcomingRow($"D{company.MoveCompleteDay}", "사업장 이전 완료", game.CompanyRules.Offices[company.MovingTo].Name, "accent"));
+                upcoming.Add(UpcomingRow($"{game.Date(company.MoveCompleteDay)}", "사업장 이전 완료", game.CompanyRules.Offices[company.MovingTo].Name, "accent"));
 
             WorkGroup nearest = ProjectWUiProjection.NearestCompanyWork(game);
             if (nearest != null)
-                upcoming.Add(UpcomingRow($"D{nearest.HardDeadline}", "가장 가까운 업무 마감", nearest.Name + " · 잔금 " + MilestoneSimulation.Woon(Math.Max(0, nearest.RewardCredits)), "neutral"));
+                upcoming.Add(UpcomingRow($"{game.Date(nearest.HardDeadline)}", "가장 가까운 업무 마감", nearest.Name + " · 잔금 " + MilestoneSimulation.Woon(Math.Max(0, nearest.RewardCredits)), "neutral"));
 
-            upcoming.Add(UpcomingRow($"D{Math.Max(game.Day, company.NextOpportunityDay)} 이후", "시장 기회 판정", "조건 충족 시 신규 제안 · 발생 보장 없음", "neutral"));
+            upcoming.Add(UpcomingRow($"{game.Date(Math.Max(game.Day, company.NextOpportunityDay))} 이후", "시장 기회 판정", "조건 충족 시 신규 제안 · 발생 보장 없음", "neutral"));
             forecast.Add(Text("다가오는 운영 일정", "eyebrow"));
             forecast.Add(upcoming);
             return forecast;
@@ -325,7 +326,7 @@ namespace ProjectW.MilestonePrototype
                 " · 90일 만기 일시상환 · 30일마다 잔여 원금의 5% 이자 · 만기 미납은 미지급 전환", "body"));
             for (int slot = 0; slot < 3; slot++)
                 if (company.LoanDates[slot] > 0)
-                    funding.Add(Text("D" + company.LoanDates[slot] + " 만기 · " + MilestoneSimulation.Woon(company.LoanBalances[slot]), "body"));
+                    funding.Add(Text(game.Date(company.LoanDates[slot]) + " 만기 · " + MilestoneSimulation.Woon(company.LoanBalances[slot]), "body"));
             CompanyAction(actions, "대출 조달", () => { if (game.CompanyLoan()) SaveAndRefresh("overview"); }, game.LoanAvailable);
             CompanyAction(actions, "대출 상환", () => { if (game.RepayCompanyLoan()) SaveAndRefresh("overview"); }, company.Debt > 0 && game.Resources > 0);
             funding.Add(actions);
@@ -351,7 +352,7 @@ namespace ProjectW.MilestonePrototype
             {
                 CompanyLedgerEntry entry = company.Ledger[i];
                 var row = Box("ledger-row");
-                Label description = Text($"D{entry.Day} · {entry.Category}", "body");
+                Label description = Text($"{game.Date(entry.Day)} · {entry.Category}", "body");
                 Label amount = Text((entry.Amount > 0 ? "+" : string.Empty) + MilestoneSimulation.Woon(entry.Amount), entry.Amount >= 0 ? "success-text" : "error-text");
                 Label balance = Text(MilestoneSimulation.Woon(entry.Cash), "body");
                 description.AddToClassList("ledger-description");
@@ -387,7 +388,7 @@ namespace ProjectW.MilestonePrototype
                 copy.Add(Text(definition.Name, "summary-title"));
                 copy.Add(Text($"수용 {definition.Capacity}명 · 월세 {MilestoneSimulation.Woon(definition.Rent)} · 이전비 {MilestoneSimulation.Woon(definition.MoveCost)} · {definition.MoveDays}일", "muted"));
                 row.Add(copy);
-                Button move = ActionButton(i == company.Office ? "현재 사업장" : company.MovingTo == i ? $"D{company.MoveCompleteDay} 이전 예정" : "이전하기", i == company.Office ? "primary" : "secondary");
+                Button move = ActionButton(i == company.Office ? "현재 사업장" : company.MovingTo == i ? $"{game.Date(company.MoveCompleteDay)} 이전 예정" : "이전하기", i == company.Office ? "primary" : "secondary");
                 move.SetEnabled(i != company.Office && company.MovingTo < 0 && game.Resources >= definition.MoveCost && game.ActiveEmployees <= definition.Capacity);
                 move.clicked += () => { if (game.MoveCompanyOffice(target)) SaveAndRefresh("overview"); };
                 row.Add(move);
@@ -426,10 +427,10 @@ namespace ProjectW.MilestonePrototype
                 CompanyService selected = service;
                 CompanyIndustry industry = game.CompanyRules.Industries[service.Industry];
                 int nextWeeklyDay = game.Day % 7 == 0 ? game.Day + 7 : (game.Day / 7 + 1) * 7;
-                string stageForecast = service.Stage == CompanyServiceStage.Growth ? $"D{service.LaunchDay + 60} 이후 성숙 검토" :
-                    service.Stage == CompanyServiceStage.Mature ? $"D{service.LaunchDay + 180} 이후 쇠퇴 검토" :
+                string stageForecast = service.Stage == CompanyServiceStage.Growth ? $"{game.Date(service.LaunchDay + 60)} 이후 성숙 검토" :
+                    service.Stage == CompanyServiceStage.Mature ? $"{game.Date(service.LaunchDay + 180)} 이후 쇠퇴 검토" :
                     service.Stage == CompanyServiceStage.Decline ? "쇠퇴 · 종료 또는 개선 판단 필요" : "운영 종료";
-                var card = Section(industry.Service, $"{industry.BusinessModel} · {service.Stage} · 다음 결산 D{nextWeeklyDay}");
+                var card = Section(industry.Service, $"{industry.BusinessModel} · {service.Stage} · 다음 결산 {game.Date(nextWeeklyDay)}");
                 card.Add(Text($"고객 {service.Customers} · 이탈 {service.Churn} · 품질 {service.Quality}% · 브랜드 {service.Brand}", "body"));
                 card.Add(Text($"주간 매출 {MilestoneSimulation.Woon(service.Revenue)} · 비용 {MilestoneSimulation.Woon(service.Costs)} · 손익 {MilestoneSimulation.Woon(service.Revenue - service.Costs)}", "summary-title"));
                 card.Add(Text(stageForecast, "muted"));
@@ -452,7 +453,7 @@ namespace ProjectW.MilestonePrototype
             for (int i = company.History.Count - 1; i >= Math.Max(0, company.History.Count - 8); i--)
             {
                 CompanyHistoryEntry entry = company.History[i];
-                history.Add(Text($"D{entry.Day} · {entry.Description} · {MilestoneSimulation.Woon(entry.Value)} · {entry.Employees}명", "body"));
+                history.Add(Text($"{game.Date(entry.Day)} · {entry.Description} · {MilestoneSimulation.Woon(entry.Value)} · {entry.Employees}명", "body"));
             }
             var ending = Section("회차 종료", "매각 또는 청산을 확정하면 현재 기업 운영이 끝납니다.");
             ending.AddToClassList("desk-note");
@@ -511,7 +512,7 @@ namespace ProjectW.MilestonePrototype
                 var values = Box("finance-line-value-column");
                 values.Add(Text(MilestoneSimulation.Woon(revenue[i]), "finance-value-success"));
                 values.Add(Text(MilestoneSimulation.Woon(costs[i]), "finance-value-warning"));
-                values.Add(Text($"D{start}–{end}", "finance-axis-label"));
+                values.Add(Text($"{game.Date(start)}–{game.Date(end)}", "finance-axis-label"));
                 flowValues.Add(values);
             }
             chart.Add(flowValues);
@@ -534,7 +535,7 @@ namespace ProjectW.MilestonePrototype
                 int end = Math.Min(game.Day, start + 6);
                 var column = Box("finance-line-value-column");
                 column.Add(Text(MilestoneSimulation.Woon(closingCash[i]), "finance-cash-value"));
-                column.Add(Text($"D{start}–{end}", "finance-axis-label"));
+                column.Add(Text($"{game.Date(start)}–{game.Date(end)}", "finance-axis-label"));
                 cashValues.Add(column);
             }
             chart.Add(cashValues);
@@ -554,8 +555,8 @@ namespace ProjectW.MilestonePrototype
             CompanyFinanceSnapshot(out int income, out int spending, out int fixedCost, out int expectedBalance);
 
             var metrics = Box("metric-grid");
-            metrics.Add(Metric("이번 달 확정 수입", MilestoneSimulation.Woon(income), $"D{monthStart}–{game.Day}"));
-            metrics.Add(Metric("이번 달 발생 비용", MilestoneSimulation.Woon(spending), $"D{monthStart}–{game.Day}"));
+            metrics.Add(Metric("이번 달 확정 수입", MilestoneSimulation.Woon(income), $"{game.Date(monthStart)}–{game.Date(game.Day)}"));
+            metrics.Add(Metric("이번 달 발생 비용", MilestoneSimulation.Woon(spending), $"{game.Date(monthStart)}–{game.Date(game.Day)}"));
             metrics.Add(Metric("월 고정비", MilestoneSimulation.Woon(fixedCost), "급여 + 임대료 + 이자"));
             metrics.Add(Metric("이번 달 예상 잔금", MilestoneSimulation.Woon(expectedBalance), "진행 중 계약 · 미확정"));
             finance.Add(metrics);
@@ -634,9 +635,9 @@ namespace ProjectW.MilestonePrototype
             BuildResearchDesk();
             BuildSalesDesk();
             var timing = Section("기회 일정", "기회는 시장·경쟁·기업 역량 조건을 다시 판정하므로 발생이 보장되지 않습니다.");
-            timing.Add(UpcomingRow($"D{Math.Max(game.Day, company.NextOpportunityDay)} 이후", "다음 시장 기회 판정", company.Pending == null ? "신규 제안 조건 확인 예정" : "현재 제안 응답 후 다음 판정", "neutral"));
+            timing.Add(UpcomingRow($"{game.Date(Math.Max(game.Day, company.NextOpportunityDay))} 이후", "다음 시장 기회 판정", company.Pending == null ? "신규 제안 조건 확인 예정" : "현재 제안 응답 후 다음 판정", "neutral"));
             if (company.Pending != null)
-                timing.Add(UpcomingRow($"D{company.Pending.Expires}", "현재 제안 응답 기한", game.CompanyOpportunityName(company.Pending) + " · 예상 " + MilestoneSimulation.Woon(company.Pending.Reward), "warning"));
+                timing.Add(UpcomingRow($"{game.Date(company.Pending.Expires)}", "현재 제안 응답 기한", game.CompanyOpportunityName(company.Pending) + " · 예상 " + MilestoneSimulation.Woon(company.Pending.Reward), "warning"));
             timing.AddToClassList("desk-note");
             var marketActions = Box("management-actions");
             CompanyAction(marketActions, "가용 자금 확인", () => { financeView = 0; OpenManagement("finance"); });
@@ -692,7 +693,7 @@ namespace ProjectW.MilestonePrototype
                 Title = company.Name + " #" + company.RunId, Days = game.Day, EndReason = company.EndReason,
                 Value = game.CompanyValue, Cash = game.Resources, Debt = company.Debt + company.Payable,
                 ExitProceeds = company.ExitProceeds, FounderShare = company.FounderShare, PeakEmployees = company.PeakEmployees,
-                Seed = company.Seed, UsedCard = company.UsedCard, History = company.History };
+                Seed = company.Seed, CalendarOffset = company.CalendarOffset, UsedCard = company.UsedCard, History = company.History };
             record.PlaySeconds = company.PlaySeconds;
             companyProfile.Records.Add(record);
             companyProfile.LifetimePlaySeconds += record.PlaySeconds;
@@ -784,7 +785,7 @@ namespace ProjectW.MilestonePrototype
                     });
                 }
                 foreach (CompanyHistoryEntry entry in record.History)
-                    if (record.Displayed) scroll.Add(Text($"D{entry.Day} · {entry.Description} · 현금 {MilestoneSimulation.Woon(entry.Cash)} · 매출 {MilestoneSimulation.Woon(entry.Revenue)} · 비용 {MilestoneSimulation.Woon(entry.Costs)} · {entry.Employees}명", "muted"));
+                    if (record.Displayed) scroll.Add(Text($"{GameCalendar.Date(entry.Day, record.CalendarOffset)} · {entry.Description} · 현금 {MilestoneSimulation.Woon(entry.Cash)} · 매출 {MilestoneSimulation.Woon(entry.Revenue)} · 비용 {MilestoneSimulation.Woon(entry.Costs)} · {entry.Employees}명", "muted"));
             }
             CompanyAction(footer, "닫기", () => ClosePopup(overlay));
             ShowModal(overlay, dialog);

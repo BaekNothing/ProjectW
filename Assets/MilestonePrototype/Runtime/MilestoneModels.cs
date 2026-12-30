@@ -73,6 +73,11 @@ namespace ProjectW.MilestonePrototype
         public float LastOutput;
         public TaskOutcome LastOutcome;
         public int StageOpenDay;
+        public string ForecastEmployeeId;
+        public float ForecastOutput;
+        public int ReservedThrough;
+        public int ForecastStart;
+        public int ForecastEnd;
         public int StageTargetDay;
         public int ScheduledDay;
         public int ScheduledWorker = -1;
@@ -450,6 +455,8 @@ namespace ProjectW.MilestonePrototype
         public int DurationDays;
         public int StartDay;
         public int CompletionDay;
+        public int SuccessorStart => Math.Max(CompletionDay, ReservedThrough) + 1;
+        public int ReservedThrough;
         public bool RollingStart;
         public string StartReason;
     }

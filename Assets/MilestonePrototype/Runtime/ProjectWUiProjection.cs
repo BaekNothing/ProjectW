@@ -145,12 +145,11 @@ namespace ProjectW.MilestonePrototype
             return new GanttBarProjection(start, end, task.Completion, elapsed);
         }
 
-        public static string WorkDeadlineLabel(WorkGroup work, int today)
+        public static string WorkDeadlineLabel(WorkGroup work, int calendarOffset)
         {
             if (work == null) return string.Empty;
             if (work.Id == MilestoneSimulation.PlanningWorkId) return "상시";
-            int remaining = work.HardDeadline - today;
-            return remaining >= 0 ? $"D-{remaining}" : $"D+{-remaining}";
+            return GameCalendar.Date(work.HardDeadline, calendarOffset);
         }
 
         public static DashboardProjection Dashboard(MilestoneSimulation game)

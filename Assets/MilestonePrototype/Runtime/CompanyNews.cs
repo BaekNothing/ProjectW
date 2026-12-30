@@ -133,7 +133,7 @@ namespace ProjectW.MilestonePrototype
             if (end <= 0 || end % 30 != 0 || Company.LastClose >= end) return;
             PeriodResults(end - 29, end, out int revenue, out int costs);
             int profit = revenue - costs;
-            string details = "D" + (end - 29) + "–" + end + " · 매출 " + Woon(revenue) + " · 영업손익 " + Woon(profit);
+            string details = Date(end - 29) + "–" + Date(end) + " · 매출 " + Woon(revenue) + " · 영업손익 " + Woon(profit);
             if (profit > 0 && Company.LastProfit < 0) PublishNews("드디어 흑자 전환", details);
             if (profit > Company.BestProfit)
             {
@@ -165,10 +165,10 @@ namespace ProjectW.MilestonePrototype
                 if ((Company.FinancialRisks & bit) == 0) PublishNews(title, detail, true);
             }
             Warn(1, Company.Payable > 0, "부도 유예 진입", "미지급 " + Woon(Company.Payable) +
-                " · D" + (Company.InsolventSince + CompanyRules.InsolvencyGraceDays) + "까지 해소 필요");
+                " · " + Date(Company.InsolventSince + CompanyRules.InsolvencyGraceDays) + "까지 해소 필요");
             Warn(2, forecast.DebtGap > 0, "만기 원금 상환 위기", "예상 부족액 " + Woon(forecast.DebtGap));
-            Warn(4, forecast.PayrollGap > 0, "급여 지급에 비상", "D" + NextPayrollDay + " 예상 부족액 " + Woon(forecast.PayrollGap));
-            Warn(8, forecast.ShortfallDay > 0, "30일 내 자금 고갈 예상", "미확정 잔금 제외 시 D" + forecast.ShortfallDay + " 현금 소진");
+            Warn(4, forecast.PayrollGap > 0, "급여 지급에 비상", Date(NextPayrollDay) + " 예상 부족액 " + Woon(forecast.PayrollGap));
+            Warn(8, forecast.ShortfallDay > 0, "30일 내 자금 고갈 예상", "미확정 잔금 제외 시 " + Date(forecast.ShortfallDay) + " 현금 소진");
             Warn(16, forecast.Profit < 0 && -forecast.Profit * 10 >= Resources * 3, "심각한 적자 예상",
                 "예상 잔금을 포함해도 향후 30일 손실 " + Woon(-forecast.Profit));
             Company.FinancialRisks = flags;

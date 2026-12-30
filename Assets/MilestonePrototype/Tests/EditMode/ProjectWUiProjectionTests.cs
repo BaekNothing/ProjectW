@@ -374,13 +374,13 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(projection.Elapsed01, Is.EqualTo(.875f));
         }
 
-        [TestCase(20, 15, "D-5")]
-        [TestCase(20, 20, "D-0")]
-        [TestCase(20, 23, "D+3")]
-        public void DeadlineLabelShowsBeforeTodayAndOverdue(int deadline, int today, string expected)
+        [TestCase(20, 0, "01/24")]
+        [TestCase(20, -4, "01/20")]
+        [TestCase(20, 345, "01/04")]
+        public void DeadlineLabelUsesSessionCalendar(int deadline, int offset, string expected)
         {
             Assert.That(ProjectWUiProjection.WorkDeadlineLabel(
-                new WorkGroup { HardDeadline = deadline }, today), Is.EqualTo(expected));
+                new WorkGroup { HardDeadline = deadline }, offset), Is.EqualTo(expected));
         }
 
         [TestCase(1, 4f)]

@@ -75,7 +75,7 @@ namespace ProjectW.MilestonePrototype
                     if (!game.CanPitch(i))
                         card.Add(Text(asset.FundedRevision == asset.Revision ? "후속 투자에는 새 연구 성과가 필요합니다." :
                             game.Company.FounderShare <= 5 ? "창업자 지분 부족" :
-                            asset.Hype < 15 ? "기대감 15 이상 필요" : "다음 투자 심사 D" + game.Company.FundingDay + " 이후", "caption"));
+                            asset.Hype < 15 ? "기대감 15 이상 필요" : "다음 투자 심사 " + game.Date(game.Company.FundingDay) + " 이후", "caption"));
                     CompanyAction(card, "자체 서비스 기획", () => { if (game.PlanService(field)) SaveAndRefresh("codex"); }, game.ServiceReady(i));
                     if (!game.ServiceReady(i)) card.Add(Text("상용화 연구 또는 산업 경험·기술 필요 · 분야별 하나만 운영", "caption"));
                 }
@@ -116,7 +116,7 @@ namespace ProjectW.MilestonePrototype
             {
                 CompanyHistoryEntry entry = game.Company.History[i];
                 if (string.IsNullOrEmpty(entry.Headline)) continue;
-                scroll.Add(Badge("D" + entry.Day + " · " + entry.Headline, entry.NewsRisk ? "error" : "success"));
+                scroll.Add(Badge(game.Date(entry.Day) + " · " + entry.Headline, entry.NewsRisk ? "error" : "success"));
                 scroll.Add(Text(entry.NewsDetail, "body"));
                 count++;
             }
@@ -131,7 +131,7 @@ namespace ProjectW.MilestonePrototype
             var overlay = Box("modal-overlay");
             overlay.name = "business-news";
             overlay.AddToClassList("crisis-overlay");
-            var dialog = CreatePopupLayout("경제 속보   ·   D" + game.Day + "   /   일시정지", game.Company.Name,
+            var dialog = CreatePopupLayout("경제 속보   ·   " + game.Date(game.Day) + "   /   일시정지", game.Company.Name,
                 out ScrollView scroll, out VisualElement footer);
             dialog.AddToClassList("crisis-bulletin");
             bool risk = game.Company.BulletinRisk;

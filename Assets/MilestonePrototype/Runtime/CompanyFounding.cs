@@ -236,7 +236,7 @@ namespace ProjectW.MilestonePrototype
 
         private void CheckRival()
         {
-            if (IsLost || HasPendingCriticalChoice || Company.Pending != null || Day < Company.NextRivalDay || Day % 7 != 0 ||
+            if (IsLost || HasPendingCriticalChoice || HasPendingPersonnelDecision || Company.Pending != null || Day < Company.NextRivalDay || !StoryDue || !MajorDue ||
                 MarketWorkActive(CompanyOpportunityKind.Defense)) return;
             foreach (CompanyService service in Company.Services)
                 if (service.Stage != CompanyServiceStage.Closed && service.Customers >= 15 && Day - service.LaunchDay >= 28)
@@ -258,6 +258,7 @@ namespace ProjectW.MilestonePrototype
                 Kind = CompanyOpportunityKind.Rival, Industry = field, Expires = Day + 5,
                 TargetServiceId = serviceId, ClientsAtRisk = risk, Cost = CompanyRules.MarketingCost };
             if (string.IsNullOrEmpty(serviceId)) Company.Pending.RiskClientIds = ActiveClients(field, risk);
+            Company.LastStoryDay = Company.LastMajorDay = Day;
             Company.NextRivalDay = Day + 56;
             RecordCompanyEvent(CompanyOpportunityName(Company.Pending));
         }
@@ -467,8 +468,8 @@ namespace ProjectW.MilestonePrototype
             CompanyState company = game.Company;
             var desk = Section("직접 영업", "아래 산업에서 주력 분야를 바꾸면 영업 대상도 바뀝니다.");
             if (company.SalesMode > 1)
-                desk.Add(Text(SalesTiming(company.SalesMode) + " · 다음 자동 영업 D" +
-                    Math.Max(company.NextSalesDay, game.Day) + " 이후 · " + Targets[company.SalesTarget], "body"));
+                desk.Add(Text(SalesTiming(company.SalesMode) + " · 다음 자동 영업 " +
+                    game.Date(Math.Max(company.NextSalesDay, game.Day)) + " 이후 · " + Targets[company.SalesTarget], "body"));
             if (!string.IsNullOrEmpty(company.FoundingStory)) desk.Add(Text(company.FoundingStory, "muted"));
             if (!string.IsNullOrEmpty(company.SalesReport)) desk.Add(Text(company.SalesReport, "muted"));
             int field = company.PrimaryIndustry - 1;
@@ -517,7 +518,7 @@ namespace ProjectW.MilestonePrototype
         private void ShowMarketDecision(CompanyOpportunity offer, VisualElement overlay)
         {
             bool rival = offer.Kind == CompanyOpportunityKind.Rival;
-            var dialog = CreatePopupLayout(rival ? "긴급 속보   ·   D" + game.Day + "   /   일시정지" : "직접 영업 · 견적 제출",
+            var dialog = CreatePopupLayout(rival ? "긴급 속보   ·   " + game.Date(game.Day) + "   /   일시정지" : "직접 영업 · 견적 제출",
                 rival ? null : game.CompanyOpportunityName(offer), out ScrollView scroll, out VisualElement footer);
             AddClientBadge(scroll, offer.ClientId);
             if (rival)
@@ -549,8 +550,8 @@ namespace ProjectW.MilestonePrototype
                     "직접 대응은 " + MilestoneSimulation.DefenseWork + "인일이 필요하며 기한을 넘기면 이탈합니다.", "muted"));
 
                 CompanyAction(footer, "프로모션\n" + MilestoneSimulation.Woon(offer.Cost), () => FinishRival(overlay, 0), affordable);
-                CompanyAction(footer, (launch ? "차별화 기능 개발" : "재계약 협상") + "\nD" +
-                    (game.Day + MilestoneSimulation.DefenseDays) + "까지", () => FinishRival(overlay, 1));
+                CompanyAction(footer, (launch ? "차별화 기능 개발" : "재계약 협상") + "\n" +
+                    game.Date(game.Day + MilestoneSimulation.DefenseDays) + "까지", () => FinishRival(overlay, 1));
                 CompanyAction(footer, "이탈 감수\n" + atRisk, () => FinishRival(overlay, 2));
             }
             else

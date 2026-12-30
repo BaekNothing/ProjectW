@@ -108,7 +108,11 @@ namespace ProjectW.MilestonePrototype
         public bool MidpointReviewIssued { get; private set; }
         public bool CompetencyAutoAssignment { get; private set; }
         public StaffingPlan StaffingPlan { get; private set; }
-        public Weekday CurrentWeekday => (Weekday)((Day - 1) % 7);
+        public int CalendarOffset => Company?.CalendarOffset ?? 0;
+        public string Date(int day) => GameCalendar.Date(day, CalendarOffset);
+        public Weekday WeekdayOn(int day) => GameCalendar.WeekdayAt(day, CalendarOffset);
+        public Weekday CurrentWeekday => WeekdayOn(Day);
+        public bool IsDayOff(int day) => IsCompany ? GameCalendar.IsDayOff(day, CalendarOffset) : IsWeekendDay(day);
         public int UnscheduledCheckupResourceCost => balance.UnscheduledCheckupResourceCost;
         public MedicalResult[] PendingMedicalResults { get; private set; } = new MedicalResult[0];
         public string ActiveCriticalEventId { get; private set; }
@@ -700,8 +704,8 @@ namespace ProjectW.MilestonePrototype
 
         public bool IsRegularCheckupDay(int day) =>
             day >= balance.FirstRegularCheckupDay &&
-            (day - balance.FirstRegularCheckupDay) % balance.RegularCheckupIntervalDays == 0 &&
-            (Weekday)((day - 1) % 7) == Weekday.Friday;
+            (day - balance.FirstRegularCheckupDay) % balance.RegularCheckupIntervalDays < 7 &&
+            WeekdayOn(day) == Weekday.Friday;
 
         public int PreviewAutomaticAssignee(string taskId, out string source)
         {
@@ -711,7 +715,7 @@ namespace ProjectW.MilestonePrototype
             if (!string.IsNullOrEmpty(task.StakeholderRequestId)) return -1;
             if (task.ScheduledDay > 0 && task.ScheduledWorker >= 0 && task.ScheduledWorker < Crew.Count)
             {
-                source = $"예약 D{task.ScheduledDay:00}";
+                source = $"예약 {Date(task.ScheduledDay)}";
                 return task.ScheduledWorker;
             }
             if (task.State != TaskState.Available || !AutomaticDependenciesComplete(task)) return -1;
@@ -1369,9 +1373,9 @@ namespace ProjectW.MilestonePrototype
                 requestId, state.PendingPlanReviewDay);
             state.LastPlanProjectedFit = StakeholderPlanProjectedFit(requestId);
             state.LastPlanReviewMessage =
-                $"계획 검토 중 · D{state.PendingPlanReviewDay:00} 답변 예정 ({reviewDays}일 소요)";
+                $"계획 검토 중 · {Date(state.PendingPlanReviewDay)} 답변 예정 ({reviewDays}일 소요)";
             Log($"요청 계획 제출: {definition.Stakeholder} · " +
-                $"D{state.PendingPlanReviewDay:00} 검토 예정");
+                $"{Date(state.PendingPlanReviewDay)} 검토 예정");
             return true;
         }
 
@@ -1563,7 +1567,7 @@ namespace ProjectW.MilestonePrototype
                 if (clarification.Id != clarificationId) continue;
                 state.PendingClarificationId = clarification.Id;
                 state.PendingClarificationDay = Day + clarification.LeadDays;
-                Log($"{definition.Stakeholder} {clarification.Name} 예약: DAY {state.PendingClarificationDay}");
+                Log($"{definition.Stakeholder} {clarification.Name} 예약: {Date(state.PendingClarificationDay)}");
                 return true;
             }
             return false;
@@ -1616,9 +1620,9 @@ namespace ProjectW.MilestonePrototype
 
                 state.PlanRejectionCount++;
                 state.LastPlanReviewMessage = !scheduleAccepted && !intentAccepted
-                    ? $"예상 완료 D{state.LastPlanProjectedCompletionDay:00}가 소프트 마감 D{group.SoftDeadline:00}을 넘고 요청 내용에도 이견이 있습니다."
+                    ? $"예상 완료 {Date(state.LastPlanProjectedCompletionDay)}가 소프트 마감 {Date(group.SoftDeadline)}을 넘고 요청 내용에도 이견이 있습니다."
                     : !scheduleAccepted
-                        ? $"예상 완료 D{state.LastPlanProjectedCompletionDay:00}가 소프트 마감 D{group.SoftDeadline:00}을 넘습니다."
+                        ? $"예상 완료 {Date(state.LastPlanProjectedCompletionDay)}가 소프트 마감 {Date(group.SoftDeadline)}을 넘습니다."
                         : "요청에서 중시한 내용과 계획 사이에 이견이 있습니다.";
                 if (state.PlanRejectionCount >= definition.MaxPlanRejections)
                     FailStakeholderPlan(state, group);
@@ -1707,8 +1711,8 @@ namespace ProjectW.MilestonePrototype
                 Detach(task, true);
             task.ScheduledDay = day;
             task.ScheduledWorker = crewIndex;
-            AddRecord(task, Crew[crewIndex].Name, RecordKind.Note, $"D{day:00} 작업 시작 예약");
-            Log($"{task.Name} 시작 예약: {Crew[crewIndex].Name}, DAY {day}");
+            AddRecord(task, Crew[crewIndex].Name, RecordKind.Note, $"{Date(day)} 작업 시작 예약");
+            Log($"{task.Name} 시작 예약: {Crew[crewIndex].Name}, {Date(day)}");
             RefreshStates();
             return true;
         }
@@ -1728,7 +1732,7 @@ namespace ProjectW.MilestonePrototype
             if (crewIndex < 0 || crewIndex >= Crew.Count ||
                 !Crew[crewIndex].Available) return false;
             Crew[crewIndex].RestScheduled = true;
-            Crew[crewIndex].History.Add($"DAY {Day}: 휴식 예약");
+            Crew[crewIndex].History.Add($"{Date(Day)}: 휴식 예약");
             Log($"{Crew[crewIndex].Name} 휴식 예약");
             RefreshStates();
             return true;
@@ -1775,7 +1779,7 @@ namespace ProjectW.MilestonePrototype
             string inheritance = inheritAbilities && inheritPerks
                 ? "능력·퍽 인계"
                 : inheritAbilities ? "능력 인계" : inheritPerks ? "퍽 인계" : "인계 없음";
-            member.History.Add($"DAY {Day}: 재생 시술 · {inheritance} · 성격 {member.Personality}");
+            member.History.Add($"{Date(Day)}: 재생 시술 · {inheritance} · 성격 {member.Personality}");
             Log($"{member.Name} 재생 시술, {inheritance} · 경력 0 · 기본급 {CurrentBaseSalary(member)} · 자원 -{cost}");
             RefreshStates();
             return true;
@@ -1823,7 +1827,7 @@ namespace ProjectW.MilestonePrototype
                         member.MedicalFileFatigue = result.Fatigue;
                         member.MedicalFileMental = result.Mental;
                         member.MedicalFileTrust = result.Trust;
-                        member.History.Add($"DAY {Day}: 검진 파일 갱신");
+                        member.History.Add($"{Date(Day)}: 검진 파일 갱신");
                     }
                 mail.Resolved = true;
                 Log($"검진 파일 다운로드: {mail.Subject}");
@@ -1846,7 +1850,7 @@ namespace ProjectW.MilestonePrototype
             mail.Read = true;
             mail.PersonnelInterviewOpened = true;
             Crew[mail.PersonnelCrewIndex].History.Add(
-                $"DAY {Day}: {PersonnelRequestName(mail.PersonnelKind)} 면담");
+                $"{Date(Day)}: {PersonnelRequestName(mail.PersonnelKind)} 면담");
             Log($"인사 면담 시작: {Crew[mail.PersonnelCrewIndex].Name} · " +
                 PersonnelRequestName(mail.PersonnelKind));
             return true;
@@ -1882,7 +1886,7 @@ namespace ProjectW.MilestonePrototype
             mail.Resolved = true;
             mail.Read = true;
             mail.Instruction = approve ? "면담 결과: 요청 승인" : "면담 결과: 요청 거절";
-            member.History.Add($"DAY {Day}: {PersonnelRequestName(mail.PersonnelKind)} " +
+            member.History.Add($"{Date(Day)}: {PersonnelRequestName(mail.PersonnelKind)} " +
                                (approve ? "승인" : "거절"));
             Log($"인사 면담 {(approve ? "승인" : "거절")}: {member.Name} · " +
                 PersonnelRequestName(mail.PersonnelKind));
@@ -2002,7 +2006,7 @@ namespace ProjectW.MilestonePrototype
                             overloaded.Fatigue + balance.HandoverFatigue);
                         overloaded.Dissatisfaction = Math.Min(100,
                             overloaded.Dissatisfaction + balance.HandoverDissatisfaction);
-                        overloaded.History.Add($"DAY {Day}: 퇴사자 업무 인수 · 과부하");
+                        overloaded.History.Add($"{Date(Day)}: 퇴사자 업무 인수 · 과부하");
                     }
                     AddRecord(task, reassigned ? replacementName : "SYSTEM", RecordKind.Issue,
                         $"퇴사 인수인계 · 지식 {retention}% 보존 · 납기 +{delay}일 · {replacementName}",
@@ -2077,8 +2081,8 @@ namespace ProjectW.MilestonePrototype
             next[next.Length - 1] = request;
             Recruitments = next;
             string condition = former == null ? "추가 인력" : former.Name + " 퇴사자 후임";
-            former?.History.Add($"DAY {Day}: 후임 채용 시작 · D{request.CompletionDay:00} 예정");
-            Log($"채용 시작: {condition} · D{request.CompletionDay:00} 예정");
+            former?.History.Add($"{Date(Day)}: 후임 채용 시작 · {Date(request.CompletionDay)} 예정");
+            Log($"채용 시작: {condition} · {Date(request.CompletionDay)} 예정");
             return true;
         }
 
@@ -2204,14 +2208,14 @@ namespace ProjectW.MilestonePrototype
             int days = Math.Min(balance.PersonnelVacationDays, AnnualLeaveRemaining(member));
             if (days <= 0) return false;
             int start = Day + Math.Max(1, balance.PersonnelVacationLeadDays);
-            while (IsWeekendDay(start)) start++;
+            while (IsDayOff(start)) start++;
             string warning = LeaveImpact(crewIndex, start, days, true, out string firstTask, out bool hard);
             if (!string.IsNullOrEmpty(warning))
             {
                 if (!PrioritizesAnnualLeave(member)) return false;
                 if (string.IsNullOrEmpty(Company.LeaveWarning)) Company.LeaveTaskId = firstTask;
                 Company.LeaveHardRisk |= hard;
-                Company.LeaveWarning += member.Name + " · 연차 D" + start + "부터 " + days + "근무일\n" + warning;
+                Company.LeaveWarning += member.Name + " · 연차 " + Date(start) + "부터 " + days + "근무일\n" + warning;
             }
             int year = Math.Max(0, CrewTenureDays(member) - 1) / 365;
             if (member.AnnualLeaveYear != year) member.AnnualLeaveUsed = 0;
@@ -2219,8 +2223,8 @@ namespace ProjectW.MilestonePrototype
             member.AnnualLeaveUsed += days;
             member.PlannedLeaveDays = days;
             member.PlannedLeaveStartDay = start;
-            string notice = $"연차 사용: {member.Name} · D{start:00}부터 {days}근무일 · 잔여 {AnnualLeaveRemaining(member)}일";
-            member.History.Add($"DAY {Day}: {notice}");
+            string notice = $"연차 사용: {member.Name} · {Date(start)}부터 {days}근무일 · 잔여 {AnnualLeaveRemaining(member)}일";
+            member.History.Add($"{Date(Day)}: {notice}");
             Log(notice);
             return true;
         }
@@ -2481,12 +2485,12 @@ namespace ProjectW.MilestonePrototype
                 ArrivalDay = Day,
                 From = plannerName,
                 Subject = $"{plannerName}의 새 제안 후보 {count}건",
-                Body = $"{plannerName}이 일거리 탐색과 제안서 작성을 마쳤습니다. DAY {expiresDay}까지 후보 {count}건 중 하나를 선택할 수 있습니다.",
+                Body = $"{plannerName}이 일거리 탐색과 제안서 작성을 마쳤습니다. {Date(expiresDay)}까지 후보 {count}건 중 하나를 선택할 수 있습니다.",
                 Instruction = "제안서 앱에서 후보를 검토하세요.",
                 Risk = RiskLevel.Low,
                 IsProposal = true
             });
-            report?.Lines.Add($"{plannerName}: 제안 후보 {count}건 생산 · DAY {expiresDay} 소멸");
+            report?.Lines.Add($"{plannerName}: 제안 후보 {count}건 생산 · {Date(expiresDay)} 소멸");
         }
 
         private void RefreshReadyMadeProposals()
@@ -2694,7 +2698,7 @@ namespace ProjectW.MilestonePrototype
             {
                 ActiveCriticalNodeId = selected.NextNodeId;
                 ActiveCriticalNodeArrivalDay = Day + random.Next(2, 4);
-                Log($"중요 이벤트 후속 보고 예정: DAY {ActiveCriticalNodeArrivalDay}");
+                Log($"중요 이벤트 후속 보고 예정: {Date(ActiveCriticalNodeArrivalDay)}");
             }
             return true;
         }
@@ -2775,7 +2779,7 @@ namespace ProjectW.MilestonePrototype
                 From = node.From,
                 Subject = $"[!중요!] {node.Subject}",
                 Body = node.Body,
-                Instruction = IsCompany ? "결정 전까지 시간이 멈춥니다." : $"DAY {CriticalResponseDeadlineDay}까지 회신해야 합니다.",
+                Instruction = IsCompany ? "결정 전까지 시간이 멈춥니다." : $"{Date(CriticalResponseDeadlineDay)}까지 회신해야 합니다.",
                 Risk = node.Risk,
                 IsCritical = true,
                 CriticalEventId = ActiveCriticalEventId,
@@ -2812,7 +2816,7 @@ namespace ProjectW.MilestonePrototype
                 return false;
             }
 
-            member.History.Add($"DAY {Day}\n[나] {question}\n[{member.Name}] {answer}");
+            member.History.Add($"{Date(Day)}\n[나] {question}\n[{member.Name}] {answer}");
             Log($"{member.Name}에게 메신저 질문");
             return true;
         }
@@ -2881,7 +2885,9 @@ namespace ProjectW.MilestonePrototype
             var report = new DayReport();
             if (IsLost || (IsCompany && !CanAdvanceDay)) return report;
 
-            bool weekendRest = CurrentWeekday == Weekday.Saturday || CurrentWeekday == Weekday.Sunday;
+            // Capture the same plan for manual, automatic and multi-day advancement.
+            if (IsCompany) BuildPrioritySchedule();
+            bool weekendRest = IsDayOff(Day);
             bool regularFridayCheckup = IsRegularCheckupDay(Day);
             BeginPersonnelAbsences(report);
             ApplyStaffingRecoveryPolicy(report, weekendRest);
@@ -2934,7 +2940,7 @@ namespace ProjectW.MilestonePrototype
                     member.Mental = Math.Min(100, member.Mental + balance.WeekendMentalRecovery);
                     if (member.InjuryDays > 0 && random.Next(100) < balance.WeekendInjuryRecoveryChance)
                         member.InjuryDays = 0;
-                    report.Lines.Add($"{member.Name}: 주말 휴식 · 피로 {fatigueRecovery}/멘탈 회복");
+                    report.Lines.Add($"{member.Name}: 휴일 휴식 · 피로 {fatigueRecovery}/멘탈 회복");
                 }
                 else if (medicalLeave)
                     report.Lines.Add($"{member.Name}: 일정 외 검진으로 당일 작업 중단");
@@ -3010,6 +3016,7 @@ namespace ProjectW.MilestonePrototype
             DeliverScheduledCriticalMail();
             TriggerCriticalEvent();
             AdvanceCompanyDay();
+            if (IsCompany) BuildPrioritySchedule();
             LastReport = report;
             if (report.Lines.Count == 0) report.Lines.Add("특이사항 없이 하루가 지났습니다.");
             foreach (string line in report.Lines) Log(line);
@@ -3022,14 +3029,14 @@ namespace ProjectW.MilestonePrototype
             {
                 if (member.Departed || member.PlannedLeaveStartDay <= 0 ||
                     member.PlannedLeaveStartDay > Day) continue;
-                if (IsCompany && (IsWeekendDay(Day) || member.PersonalLeaveDays > 0 || member.InjuryDays > 0)) continue;
+                if (IsCompany && (IsDayOff(Day) || member.PersonalLeaveDays > 0 || member.InjuryDays > 0)) continue;
                 member.PersonalLeaveDays = Math.Max(member.PersonalLeaveDays,
                     member.PlannedLeaveDays > 0 ? member.PlannedLeaveDays : balance.PersonnelVacationDays);
                 member.ActiveAbsenceKind = PersonnelRequestKind.Vacation;
                 member.PlannedLeaveStartDay = 0;
                 member.PlannedLeaveDays = 0;
                 string leaveStart = IsCompany ? "연차 시작" : "승인된 휴가 시작";
-                member.History.Add($"DAY {Day}: {leaveStart}");
+                member.History.Add($"{Date(Day)}: {leaveStart}");
                 report.Lines.Add($"{member.Name}: {leaveStart} · {member.PersonalLeaveDays}일");
             }
         }
@@ -3097,7 +3104,7 @@ namespace ProjectW.MilestonePrototype
                 member.EmploymentStartDay = Day;
                 member.EmploymentEndDay = 0;
                 member.RecruitmentQuality = quality;
-                member.History.Add($"DAY {Day}: {member.Name} 합류 · " +
+                member.History.Add($"{Date(Day)}: {member.Name} 합류 · " +
                                    RecruitmentQualityLabel(quality));
                 int crewIndex = Crew.Count;
                 Crew.Add(member);
@@ -3249,7 +3256,7 @@ namespace ProjectW.MilestonePrototype
                 PersonnelCrewIndex = crewIndex,
                 PersonnelInterviewOpened = leaveApproval
             });
-            member.History.Add($"DAY {Day}: {requestName} 면담 요청");
+            member.History.Add($"{Date(Day)}: {requestName} 면담 요청");
             report?.Lines.Add($"면담 요청: {member.Name} · {requestName}");
             nextPersonnelChallengeDay = arrivalDay + balance.PersonnelGlobalCooldownDays;
         }
@@ -3386,7 +3393,7 @@ namespace ProjectW.MilestonePrototype
             }
             else member.MedicalHalfDay = Day;
             RecordMedicalResult(crewIndex);
-            member.History.Add($"DAY {Day}: {(regular ? "정기" : "일정 외")} 검진 예약");
+            member.History.Add($"{Date(Day)}: {(regular ? "정기" : "일정 외")} 검진 예약");
             return true;
         }
 
@@ -3409,7 +3416,7 @@ namespace ProjectW.MilestonePrototype
             {
                 CrewIndex = crewIndex,
                 ExamDay = Day,
-                DeliveryDay = Day + 7 - ((Day - 1) % 7),
+                DeliveryDay = Day + 7 - (int)CurrentWeekday,
                 Health = Math.Max(0, 100 - member.InjuryDays * 20),
                 Fatigue = member.Fatigue,
                 Mental = member.Mental,
@@ -3434,7 +3441,7 @@ namespace ProjectW.MilestonePrototype
             Mail.Add(new MailEvent
             {
                 Id = $"medical-{Day}", ArrivalDay = Day, From = "의료지원실",
-                Subject = $"주간 검진 결과 · DAY {Day}",
+                Subject = $"주간 검진 결과 · {Date(Day)}",
                 Body = $"작업자 {due.Length}명의 검진 결과가 도착했습니다.",
                 Instruction = "검진 파일 다운로드를 눌러 작업자 파일을 갱신하세요.",
                 Risk = RiskLevel.Low, IsMedicalReport = true, MedicalResults = due
@@ -3478,7 +3485,7 @@ namespace ProjectW.MilestonePrototype
             report.Lines.Add(IsCompany ? $"급여 지급: 월 기본급 합계 {Woon(payroll)}" : $"급여 지급: 월 기본급 합계 -{payroll}자원");
             foreach (CrewMember member in Crew)
                 if (!member.Departed)
-                    member.History.Add($"DAY {Day}: 기본급 {CurrentBaseSalary(member)} 지급");
+                    member.History.Add($"{Date(Day)}: 기본급 {CurrentBaseSalary(member)} 지급");
         }
 
         public RiskLevel EffectiveRisk(WorkTask task)
@@ -3693,19 +3700,19 @@ namespace ProjectW.MilestonePrototype
                 bool severe = work.HardDeadline > 0 && projected > work.HardDeadline;
                 if (firstTask == null || (severe && !hard)) firstTask = critical;
                 hard |= severe;
-                warning += work.Name + " · D" + previous + " → D" + projected + " (+" + (projected - previous) +
-                    "일)\n소프트 마감 D" + work.SoftDeadline + " · " + (projected - work.SoftDeadline) +
-                    "일 초과 / 하드 마감 D" + work.HardDeadline +
+                warning += work.Name + " · " + Date(previous) + " → " + Date(projected) + " (+" + (projected - previous) +
+                    "일)\n소프트 마감 " + Date(work.SoftDeadline) + " · " + (projected - work.SoftDeadline) +
+                    "일 초과 / 하드 마감 " + Date(work.HardDeadline) +
                     (severe ? " · " + (projected - work.HardDeadline) + "일 초과" : "") + "\n\n";
             }
             return warning;
         }
 
-        private static int LeaveEnd(int start, int days, bool annual)
+        private int LeaveEnd(int start, int days, bool annual)
         {
             while (days > 0)
             {
-                if (!annual || !IsWeekendDay(start)) days--;
+                if (!annual || !IsDayOff(start)) days--;
                 start++;
             }
             return start;
@@ -3731,7 +3738,7 @@ namespace ProjectW.MilestonePrototype
                 if (start > 0)
                 {
                     start = Math.Max(free, start);
-                    while (IsWeekendDay(start)) start++;
+                    while (IsDayOff(start)) start++;
                 }
                 int until = start > 0 ? LeaveEnd(start, length, true) : 0;
                 int day = Math.Max(estimate.StartDay, free);
@@ -3739,7 +3746,7 @@ namespace ProjectW.MilestonePrototype
                 bool allOut = ParentWork(task)?.AllOut == true;
                 while (remaining > 0)
                 {
-                    bool weekend = IsWeekendDay(day);
+                    bool weekend = IsDayOff(day);
                     if ((!weekend || allOut) && !(day >= start && day < until))
                     {
                         if (remaining == estimate.DurationDays) estimate.StartDay = day;
@@ -3782,9 +3789,21 @@ namespace ProjectW.MilestonePrototype
                 if (estimate == null) continue;
                 estimate.TaskId = task.Id;
                 ApplyCalendar(task, estimate);
+                // Show the live finish, but release capacity early only on actual completion.
+                if (IsCompany)
+                {
+                    if (baseline == null)
+                    {
+                        int actualStart = task.StartedDay > 0 ? task.StartedDay : Day;
+                        if (actualStart >= task.ForecastStart)
+                            task.ReservedThrough = Math.Max(task.ReservedThrough, task.ForecastEnd);
+                        task.ReservedThrough = Math.Max(task.ReservedThrough, estimate.CompletionDay);
+                    }
+                    estimate.ReservedThrough = task.ReservedThrough;
+                }
                 estimates[estimateCount++] = estimate;
                 if (!task.IsParallelAssignment)
-                    workerFreeDay[worker] = Math.Max(workerFreeDay[worker], estimate.CompletionDay + 1);
+                    workerFreeDay[worker] = Math.Max(workerFreeDay[worker], estimate.SuccessorStart);
             }
 
             List<WorkTask> pending = Tasks.Where(task => (task.AssignedCharacter < 0 || WaitsForDependency(task)) &&
@@ -3803,7 +3822,20 @@ namespace ProjectW.MilestonePrototype
                     int worker = task.AssignedCharacter >= 0 ? task.AssignedCharacter :
                         baseline == null ? PriorityScheduleWorker(task, workerFreeDay)
                         : FindPriorityEstimate(baseline, baseline.Length, task.Id)?.WorkerIndex ?? -1;
-                    float output = worker >= 0 ? ExpectedDailyOutput(task, worker) : 1f;
+                    // Previewing leave must not overwrite the committed staffing forecast.
+                    float output;
+                    if (IsCompany && worker >= 0 && task.ForecastOutput > 0 &&
+                        EmployeeId(worker) == task.ForecastEmployeeId)
+                        output = task.ForecastOutput;
+                    else
+                    {
+                        output = worker >= 0 ? ExpectedDailyOutput(task, worker) : 1f;
+                        if (IsCompany && baseline == null)
+                        {
+                            task.ForecastEmployeeId = EmployeeId(worker);
+                            task.ForecastOutput = output;
+                        }
+                    }
                     int start = Math.Max(Math.Max(Day, task.StageOpenDay), dependencyDay);
                     if (task.ScheduledDay > 0) start = Math.Max(start, task.ScheduledDay);
                     if (worker >= 0 && !task.IsParallelAssignment) start = Math.Max(start, workerFreeDay[worker]);
@@ -3822,6 +3854,12 @@ namespace ProjectW.MilestonePrototype
                     };
                     TaskScheduleEstimate planned = estimates[estimateCount - 1];
                     ApplyCalendar(task, planned);
+                    // Carry this finish into the first active forecast, unless pulled forward.
+                    if (IsCompany && baseline == null)
+                    {
+                        task.ForecastStart = planned.StartDay;
+                        task.ForecastEnd = planned.CompletionDay;
+                    }
                     if (worker >= 0 && !task.IsParallelAssignment) workerFreeDay[worker] = planned.CompletionDay + 1;
                     pending.Remove(task);
                     plannedAny = true;
@@ -3855,7 +3893,7 @@ namespace ProjectW.MilestonePrototype
                 {
                     TaskScheduleEstimate estimate = FindPriorityEstimate(estimates, estimateCount, blocker.Id);
                     if (estimate == null) return false;
-                    dependencyDay = Math.Max(dependencyDay, estimate.CompletionDay + 1);
+                    dependencyDay = Math.Max(dependencyDay, estimate.SuccessorStart);
                 }
             }
             WorkGroup group = ParentWork(task);
@@ -3869,7 +3907,7 @@ namespace ProjectW.MilestonePrototype
                 {
                     TaskScheduleEstimate estimate = FindPriorityEstimate(estimates, estimateCount, blocker.Id);
                     if (estimate == null) return false;
-                    dependencyDay = Math.Max(dependencyDay, estimate.CompletionDay + 1);
+                    dependencyDay = Math.Max(dependencyDay, estimate.SuccessorStart);
                 }
             }
             return true;
@@ -3887,6 +3925,9 @@ namespace ProjectW.MilestonePrototype
         {
             if (task.ScheduledWorker >= 0 && task.ScheduledWorker < Crew.Count)
                 return task.ScheduledWorker;
+            int planned = EmployeeIndex(task.ForecastEmployeeId);
+            if (IsCompany && planned >= 0 && !Crew[planned].Departed &&
+                CrewPolicy(planned).Mode != CrewOperatingMode.Recovery) return planned;
             AssignmentRule rule = AssignmentRules.FirstOrDefault(candidate => candidate.Matches(task));
             if (rule != null)
             {
@@ -4815,7 +4856,7 @@ namespace ProjectW.MilestonePrototype
             relationship.Teamwork = ClampGauge(relationship.Teamwork + teamworkDelta);
             relationship.LastChangedDay = Day;
             relationship.LastReason = reason;
-            string history = $"DAY {Day}: {reason} · 호감 {firstToSecondDelta:+#;-#;0}/{secondToFirstDelta:+#;-#;0} · 협업 {teamworkDelta:+#;-#;0}";
+            string history = $"{Date(Day)}: {reason} · 호감 {firstToSecondDelta:+#;-#;0}/{secondToFirstDelta:+#;-#;0} · 협업 {teamworkDelta:+#;-#;0}";
             if (relationship.History == null) relationship.History = new List<string>();
             relationship.History.Add(history);
             if (relationship.History.Count > 12) relationship.History.RemoveAt(0);
@@ -5069,7 +5110,7 @@ namespace ProjectW.MilestonePrototype
             task.ScheduledWorker = -1;
             AddRecord(task, planner.Name, RecordKind.Output, "제안 후보 묶음 완성",
                 task.AssignedCharacter, task.LastOutput, task.LastOutcome, task.IsParallelAssignment);
-            planner.History.Add($"DAY {Day}: {task.Name} 완료");
+            planner.History.Add($"{Date(Day)}: {task.Name} 완료");
 
             WorkTask next = CreatePlanningPipelineTask(plannerIndex);
             Tasks.Add(next);
@@ -5090,7 +5131,7 @@ namespace ProjectW.MilestonePrototype
             task.ScheduledWorker = -1;
             report.Lines.Add($"완료: {task.Name}");
             AddRecord(task, member.Name, RecordKind.Output, "작업 완료", task.LastWorker);
-            member.History.Add($"DAY {Day}: {task.Name} 완료");
+            member.History.Add($"{Date(Day)}: {task.Name} 완료");
             UnlockTaskWords(task, report);
             RefreshStates();
             WorkGroup group = ParentWork(task);
@@ -5655,7 +5696,7 @@ namespace ProjectW.MilestonePrototype
                 if (!recoveryMode && member.Fatigue < policy.FatigueLimit) continue;
                 if (HasAllOutAssignment(worker) || member.InjuryDays > 0 || member.RestScheduled) continue;
                 member.RestScheduled = true;
-                member.History.Add($"DAY {Day}: 운영 정책 자동 휴식");
+                member.History.Add($"{Date(Day)}: 운영 정책 자동 휴식");
                 report.Lines.Add(recoveryMode
                     ? $"자동 로테이션: {member.Name} 회복조 휴식"
                     : $"자동 로테이션: {member.Name} 피로 한계 {policy.FatigueLimit} 도달 · 휴식");
@@ -5906,7 +5947,7 @@ namespace ProjectW.MilestonePrototype
                                                 group.State != WorkState.Complete);
             int failed = Groups.Count(group => group.State == WorkState.Failed);
             report.Lines.Add(
-                $"중간평가 (DAY {MidpointReviewDay}): 완료 {completed}/{Groups.Count}, 지연 {overdue}, 실패 {failed}");
+                $"중간평가 ({Date(MidpointReviewDay)}): 완료 {completed}/{Groups.Count}, 지연 {overdue}, 실패 {failed}");
         }
 
         private void NormalizeLoadedData()
@@ -6192,7 +6233,7 @@ namespace ProjectW.MilestonePrototype
             CrewMember member = Crew[crewIndex];
             AddRecord(task, member.Name, RecordKind.Note, text, crewIndex,
                 0f, TaskOutcome.None, task.IsParallelAssignment);
-            member.History.Add($"DAY {Day}: {task.Name} 배정");
+            member.History.Add($"{Date(Day)}: {task.Name} 배정");
             Log($"{member.Name} → {task.Name}");
         }
 
@@ -6216,7 +6257,7 @@ namespace ProjectW.MilestonePrototype
 
         private void Log(string text)
         {
-            SystemLog.Add($"DAY {Day:00}  {text}");
+            SystemLog.Add($"{Date(Day)}  {text}");
             if (SystemLog.Count > 100) SystemLog.RemoveAt(0);
         }
     }

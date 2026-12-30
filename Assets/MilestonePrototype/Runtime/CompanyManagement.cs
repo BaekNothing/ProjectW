@@ -185,8 +185,11 @@ namespace ProjectW.MilestonePrototype
         public string FoundingStory;
         public int[] Clients;
         public int NextRivalDay;
+        public int LastStoryDay;
+        public int LastMajorDay;
         public string SalesReport;
         public int Seed;
+        public int CalendarOffset;
         public string Name = "W Studio";
         public int Office;
         public int MovingTo = -1;
@@ -246,6 +249,7 @@ namespace ProjectW.MilestonePrototype
         public int Debt;
         public int FounderShare;
         public int Seed;
+        public int CalendarOffset;
         public string UsedCard;
         public float PlaySeconds;
         public bool Displayed;

@@ -189,6 +189,10 @@
 .gantt-date-cell { position: absolute; top: 0; height: 72px; min-width: 64px; margin: 0; padding: 16px 0 0 0; border-right-width: 1px; border-bottom-width: 1px; border-color: var(--timeline-grid); -unity-text-align: middle-center; color: var(--text-secondary); font-size: 16px; }
 .gantt-date-cell.is-today { background-color: var(--accent-soft); color: var(--accent); -unity-font-style: bold; }
 .gantt-date-cell.is-weekend { background-color: var(--surface-raised); }
+.gantt-date-cell.is-saturday { color: #526f9a; }
+.gantt-date-cell.is-holiday { color: #a55655; }
+.theme-dark .gantt-date-cell.is-saturday { color: #93b2dc; }
+.theme-dark .gantt-date-cell.is-holiday { color: #db9792; }
 .gantt-labels { width: 330px; min-width: 330px; flex-shrink: 0; border-right-width: 1px; border-right-color: var(--border-subtle); }
 .gantt-timeline { position: relative; flex-shrink: 0; }
 .gantt-work-label, .gantt-task-label { height: 70px; min-height: 70px; flex-shrink: 0; padding-left: 16px; padding-right: 12px; justify-content: center; border-bottom-width: 1px; border-bottom-color: var(--timeline-grid); }

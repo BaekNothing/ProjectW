@@ -24,6 +24,92 @@ namespace ProjectW.MilestonePrototype.Tests
             return text;
         }
 
+        [Test]
+        public void CalendarSurvivesReloadAndSkipsHolidaysInForecastAndExecution()
+        {
+            var game = Venture();
+            Assert.That(game.Date(1), Is.Not.EqualTo(Startup(3, 1462).Date(1)));
+            Assert.That(Reload(game).Date(1), Is.EqualTo(game.Date(1)));
+            game.Company.CalendarOffset = -4;
+            Assert.That(game.CurrentWeekday, Is.EqualTo(Weekday.Thursday));
+            Assert.That(game.Date(1), Is.EqualTo("01/01"));
+            Assert.That(game.Date(366), Is.EqualTo("01/01"));
+            Assert.That(game.Date(790), Is.EqualTo("02/29"));
+            Assert.That(game.IsDayOff(48), Is.True); // Lunar New Year
+            Assert.That(game.IsDayOff(61), Is.True); // substitute Monday
+            Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
+            Assert.That(game.BuildPrioritySchedule()[0].StartDay, Is.EqualTo(2));
+            game.AdvanceDay();
+            Assert.That(game.Tasks[0].Progress, Is.Zero);
+        }
+
+        [Test]
+        public void ForecastPropagatesDelayButWaitsForCompletionToPullSuccessorsForward()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 0;
+            Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
+            foreach (var task in game.Tasks) task.StageOpenDay = 0;
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            var first = game.BuildPrioritySchedule();
+            game.Crew[0].DailyOutput = .25f;
+            var delayed = game.BuildPrioritySchedule();
+            Assert.That(delayed[1].StartDay, Is.GreaterThan(first[1].StartDay));
+            Assert.That(delayed[2].StartDay, Is.GreaterThan(first[2].StartDay));
+            game = Reload(game);
+            foreach (var member in game.Crew) member.DailyOutput = 10f;
+            var faster = game.BuildPrioritySchedule();
+            Assert.That(faster[0].CompletionDay, Is.LessThan(delayed[0].CompletionDay));
+            Assert.That(faster[1].StartDay, Is.EqualTo(delayed[1].StartDay));
+            Assert.That(faster[2].CompletionDay, Is.EqualTo(delayed[2].CompletionDay));
+            game.AdvanceDay();
+            Assert.That(game.Tasks[0].State, Is.EqualTo(TaskState.Complete));
+            Assert.That(game.BuildPrioritySchedule()[1].StartDay, Is.LessThan(delayed[1].StartDay));
+        }
+
+        [Test]
+        public void NaturalStoriesShareWeeklySpacingAndMajorCooldownAcrossReload()
+        {
+            var game = Startup(1);
+            game.Company.NextOpportunityDay = 1000;
+            game.Company.LastMajorDay = 1;
+            for (int i = 1; i < 17; i++)
+            {
+                game.AdvanceDay();
+                if (game.Day == 10)
+                {
+                    Assert.That(game.HasPendingCriticalChoice, Is.True);
+                    game.ChooseCriticalEvent(game.ActiveCriticalNode().Choices[0].Id);
+                    game = Reload(game);
+                    Assert.That(game.Company.LastMajorDay, Is.EqualTo(1));
+                    game.Company.Clients[0] = 4;
+                    game.Company.NextRivalDay = 11;
+                }
+                if (game.Day < 17) Assert.That(game.HasPendingCriticalChoice, Is.False);
+                Assert.That(game.Company.Pending, Is.Null);
+                game.AcknowledgeNews();
+            }
+            Assert.That(game.Company.LastStoryDay, Is.EqualTo(17));
+            Assert.That(game.HasPendingCriticalChoice, Is.True);
+        }
+
+        [Test]
+        public void PulledForwardTaskUsesActualStartInsteadOfItsOldReservation()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 0;
+            game.StartResearch(0, ResearchPath.Foundation);
+            var task = game.Tasks[0];
+            task.ScheduledDay = 22;
+            var scheduled = game.BuildPrioritySchedule()[0];
+            Assert.That(scheduled.StartDay, Is.EqualTo(22));
+            task.ScheduledDay = 0;
+            Assert.That(game.Assign(task.Id, 0), Is.True);
+            var actual = game.BuildPrioritySchedule()[0];
+            Assert.That(actual.StartDay, Is.EqualTo(1));
+            Assert.That(actual.SuccessorStart, Is.LessThan(scheduled.StartDay));
+        }
+
         private static MilestoneSimulation Venture()
         {
             var data = TaskSystemDataLoader.LoadProduction();
@@ -642,7 +728,7 @@ namespace ProjectW.MilestonePrototype.Tests
                 var buttons = dialog.Q<VisualElement>(className: "popup-footer").Query<Button>().ToList();
                 Assert.That(buttons.Count, Is.EqualTo(3));
                 Assert.That(buttons[0].enabledSelf, Is.False);
-                Assert.That(buttons[1].text, Does.Contain("D11"));
+                Assert.That(buttons[1].text, Does.Contain(game.Date(11)));
                 Assert.That(game.ResolveRival(1), Is.True);
                 Assert.That(game.CanAdvanceDay, Is.True);
                 Assert.That(game.Groups[0].HardDeadline, Is.EqualTo(11));
@@ -937,6 +1023,8 @@ namespace ProjectW.MilestonePrototype.Tests
             var game = new MilestoneSimulation(data, 513);
             CampaignSnapshot snapshot = game.CreateSnapshot();
             snapshot.Day = 94;
+            snapshot.Company.CalendarOffset = 0; // Wednesday before a Friday start
+            snapshot.Company.LastStoryDay = 94;
             snapshot.Company.NextOpportunityDay = 1000;
             Assert.That(game.Restore(snapshot), Is.True);
             Assert.That(game.AnnualLeaveRemaining(game.Crew[0]), Is.EqualTo(3));
@@ -1029,6 +1117,7 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             game.Company.NextOpportunityDay = 1000;
             game.Tasks[0].RequiredWork = 100;
+            game.Company.CalendarOffset = 0; // Monday
             var employee = game.Crew[0];
             employee.Fatigue = 55;
             game.AdjustCrewFatigueLimit(0, 100);

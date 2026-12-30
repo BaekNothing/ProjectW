@@ -49,7 +49,7 @@ namespace ProjectW.MilestonePrototype
         {
             CompanyRules = settings;
             if (settings == null) return;
-            Company = new CompanyState { Seed = seed, RandomState = seed,
+            Company = new CompanyState { Seed = seed, RandomState = seed, CalendarOffset = GameCalendar.StartOffset(seed),
                 Market = new int[settings.Industries.Length], Experience = new int[settings.Industries.Length],
                 Portfolio = new int[settings.Industries.Length], Technology = new int[settings.Industries.Length] };
             EnsureCompanyMarketState();

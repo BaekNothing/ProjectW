@@ -73,19 +73,46 @@ namespace ProjectW.MilestonePrototype
             Company.Pending == null && !HasPendingPersonnelDecision && !HasPendingIncidentDecision &&
             !StorySeen(story.Id, false) && MeetsStoryCondition(story.Condition);
 
+        private bool StoryDue => Company.LastStoryDay == 0 || Day - Company.LastStoryDay >= 7;
+        private bool MajorDue => Company.LastMajorDay == 0 || Day - Company.LastMajorDay >= 30;
+
+        private static bool MajorStory(string id) =>
+            id == "outage" || id == "summit" || id == "merger" || id == "security" || id == "archive";
+
         private void ScheduleCompanyStory()
         {
             if (Company.ChoosingTeam || Company.Pending != null || HasPendingPersonnelDecision ||
-                Day < 10 || (Day - 10) % 14 != 0 || MarketWorkActive(CompanyOpportunityKind.Defense)) return;
+                Day < 10 || !StoryDue || MarketWorkActive(CompanyOpportunityKind.Defense)) return;
+            bool allowMajor = MajorDue;
             foreach (MailEvent mail in Mail)
-                if (mail.IsCritical && Day - mail.ArrivalDay < 14) return;
+            {
+                if (!mail.IsCritical) continue;
+                if (Day - mail.ArrivalDay < 7) return;
+                if (MajorStory(mail.CriticalEventId) && Day - mail.ArrivalDay < 30) allowMajor = false;
+            }
+            // Give an eligible crisis a slot before filling the week with ordinary stories.
+            if (allowMajor)
+            {
+                CheckRival();
+                if (Company.Pending != null) return;
+            }
+            bool majorSlot = false;
+            if (allowMajor)
+                foreach (CriticalEventDefinition story in criticalEvents)
+                    if (MajorStory(story.Id) && story.StartDay <= Day && StoryAvailable(story))
+                    {
+                        majorSlot = true;
+                        break;
+                    }
+            bool Eligible(CriticalEventDefinition story) => story.StartDay <= Day &&
+                MajorStory(story.Id) == majorSlot && StoryAvailable(story);
             int count = 0;
             foreach (CriticalEventDefinition story in criticalEvents)
-                if (story.StartDay <= Day && StoryAvailable(story)) count++;
+                if (Eligible(story)) count++;
             if (count == 0) return;
             int pick = Company.Next(count);
             foreach (CriticalEventDefinition story in criticalEvents)
-                if (story.StartDay <= Day && StoryAvailable(story) && pick-- == 0)
+                if (Eligible(story) && pick-- == 0)
                 {
                     StartCompanyStory(story);
                     return;
@@ -98,6 +125,8 @@ namespace ProjectW.MilestonePrototype
             ActiveCriticalEventId = story.Id;
             ActiveCriticalNodeId = story.FirstNodeId;
             ActiveCriticalNodeArrivalDay = Day;
+            Company.LastStoryDay = Day;
+            if (MajorStory(story.Id)) Company.LastMajorDay = Day;
             AddCriticalMail();
             return HasPendingCriticalChoice;
         }
@@ -183,7 +212,7 @@ namespace ProjectW.MilestonePrototype
             if (node == null || HasOpenPopup()) return;
             var overlay = Box("modal-overlay");
             overlay.AddToClassList("crisis-overlay");
-            var dialog = CreatePopupLayout("경영 속보   ·   D" + game.Day + "   /   일시정지", node.From,
+            var dialog = CreatePopupLayout("경영 속보   ·   " + game.Date(game.Day) + "   /   일시정지", node.From,
                 out ScrollView scroll, out VisualElement footer);
             dialog.AddToClassList("crisis-bulletin");
             if (!usingFallbackUi)

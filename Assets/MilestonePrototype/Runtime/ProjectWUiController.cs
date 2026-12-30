@@ -488,7 +488,7 @@ namespace ProjectW.MilestonePrototype
             {
                 NotificationEntry entry = notifications.Get(index);
                 NotificationEntry selectedEntry = entry;
-                scroll.Add(CompactListRow(entry.Title, entry.Category == "활동" ? string.Empty : $"D{entry.Day:00}",
+                scroll.Add(CompactListRow(entry.Title, entry.Category == "활동" ? string.Empty : $"{game.Date(entry.Day)}",
                     entry.Important ? "!!중요!!" : entry.Category,
                     entry.Important ? "error" : "neutral",
                     () => ShowNotificationDetailPopup(selectedEntry)));
@@ -499,7 +499,7 @@ namespace ProjectW.MilestonePrototype
         private void ShowNotificationDetailPopup(NotificationEntry entry)
         {
             var overlay = Box("modal-overlay");
-            var dialog = CreatePopupLayout(entry.Category == "활동" ? "운영 알림" : entry.Title, $"D{entry.Day:00} · {entry.Category}",
+            var dialog = CreatePopupLayout(entry.Category == "활동" ? "운영 알림" : entry.Title, $"{game.Date(entry.Day)} · {entry.Category}",
                 out ScrollView scroll, out VisualElement footer);
             if (entry.Important) scroll.Add(Badge("!!중요!!", "error"));
             scroll.Add(Text(entry.Message, "body"));
@@ -645,7 +645,7 @@ namespace ProjectW.MilestonePrototype
         private void RefreshChrome()
         {
             bool popupPaused = automationEnabled && HasOpenPopup();
-            dayLabel.text = $"DAY {game.Day:00} · {MilestoneSimulation.WeekdayName(game.CurrentWeekday)}요일";
+            dayLabel.text = $"{game.Date(game.Day)} · {MilestoneSimulation.WeekdayName(game.CurrentWeekday)}요일";
             resourceLabel.text = game.IsCompany ? MilestoneSimulation.Woon(game.Resources) : $"RESOURCES  {game.Resources:N0}";
             nextDayButton.SetEnabled(!game.IsLost && !popupPaused &&
                 (automationEnabled || game.CanAdvanceDay));
@@ -654,7 +654,7 @@ namespace ProjectW.MilestonePrototype
                 : !game.CanAdvanceDay
                     ? "결정 필요"
                     : skipToNextEvent
-                        ? $"D{game.NextEventDay:00}까지  →"
+                        ? $"{game.Date(game.NextEventDay)}까지  →"
                         : "다음날로  →";
             float remaining = Math.Max(0f,
                 ProjectWUiProjection.SecondsPerDay(simulationSpeed) - simulatedDayElapsed);
@@ -669,10 +669,10 @@ namespace ProjectW.MilestonePrototype
                     : automationEnabled
                         ? $"다음 날까지 {remaining:0}초 · {simulationSpeed}× · 자동 배치"
                         : skipToNextEvent
-                            ? $"수동 진행 · {game.NextEventSummary} D{game.NextEventDay:00}까지"
+                            ? $"수동 진행 · {game.NextEventSummary} {game.Date(game.NextEventDay)}까지"
                             : "수동 진행 · 다음날로 버튼을 누르면 하루가 진행됩니다.";
             skipEventButton.text = skipToNextEvent
-                ? $"☑ 다음 이벤트까지 · {game.NextEventSummary} D{game.NextEventDay:00}"
+                ? $"☑ 다음 이벤트까지 · {game.NextEventSummary} {game.Date(game.NextEventDay)}"
                 : "□ 다음 이벤트까지";
             skipEventButton.EnableInClassList("is-selected", skipToNextEvent);
             skipEventButton.SetEnabled(!automationEnabled && !game.IsLost);
@@ -698,7 +698,7 @@ namespace ProjectW.MilestonePrototype
             grid.Add(Metric("전체 작업 진척률", $"{dashboard.ProgressPercent}%", "PROGRESS"));
             grid.Add(Metric($"지연 예상 {dashboard.DelayedTaskCount}건", $"{dashboard.DelayRatePercent}%", "DELAY RATE"));
             grid.Add(Metric("완료 수익 / 예정", $"{dashboard.EarnedRevenue} / {dashboard.PipelineRevenue}", "REVENUE"));
-            grid.Add(Metric($"D{game.NextPayrollDay:00} 지급", dashboard.ForecastCost.ToString(), "PAYROLL COST"));
+            grid.Add(Metric($"{game.Date(game.NextPayrollDay)} 지급", dashboard.ForecastCost.ToString(), "PAYROLL COST"));
             grid.Add(Metric("가동 / 전체 인원", $"{dashboard.ActiveCrew} / {dashboard.TotalCrew}", "WORKFORCE"));
             grid.Add(Metric("예상 손익", Signed(dashboard.ForecastProfit), "FORECAST"));
             WorkTask planning = game.PlanningTask;
@@ -840,11 +840,13 @@ namespace ProjectW.MilestonePrototype
             for (int offset = 0; offset < timelineDays; offset++)
             {
                 int day = startDay + offset;
-                Label cell = Text($"D{day:00}\n{MilestoneSimulation.WeekdayName((Weekday)((day - 1) % 7))}", "gantt-date-cell");
+                Label cell = Text($"{game.Date(day)}\n{MilestoneSimulation.WeekdayName(game.WeekdayOn(day))}", "gantt-date-cell");
                 cell.style.width = DayWidth;
                 cell.style.left = offset * DayWidth;
                 cell.EnableInClassList("is-today", day == game.Day);
-                cell.EnableInClassList("is-weekend", MilestoneSimulation.IsWeekendDay(day));
+                cell.EnableInClassList("is-weekend", game.IsDayOff(day));
+                cell.EnableInClassList("is-saturday", game.WeekdayOn(day) == Weekday.Saturday);
+                cell.EnableInClassList("is-holiday", game.IsDayOff(day) && game.WeekdayOn(day) != Weekday.Saturday);
                 dates.Add(cell);
             }
             timeline.Add(dates);
@@ -937,7 +939,7 @@ namespace ProjectW.MilestonePrototype
             AddClientMark(title, work.ClientId);
             title.Add(Text(work.Name, "gantt-work-title"));
             bool risk = DeskMotionState.DeadlineRisk(work, game.Day);
-            Label due = Badge(ProjectWUiProjection.WorkDeadlineLabel(work, game.Day), risk ? "error" : DeadlineIntent(work));
+            Label due = Badge(ProjectWUiProjection.WorkDeadlineLabel(work, game.CalendarOffset), risk ? "error" : DeadlineIntent(work));
             if (risk)
             {
                 var pen = new BoilingLineElement(BoilingLineMode.Pen, 0f, 1.7f);
@@ -1009,7 +1011,7 @@ namespace ProjectW.MilestonePrototype
             CrewMember worker = terminalDay == 0 && task.State != TaskState.Complete &&
                 task.State != TaskState.Failed && ownerIndex >= 0 && ownerIndex < game.Crew.Count
                 ? game.Crew[ownerIndex] : null;
-            AddGanttAbsences(bar, projection, task, worker, game.Day, game.VacationDays, game.IsCompany);
+            AddGanttAbsences(bar, projection, task, worker, game.Day, game.VacationDays, game.IsCompany, game.CalendarOffset);
             bar.Add(Text($"{projection.Progress01 * 100f:0}%", "gantt-bar-text"));
             if (terminalDay == 0 || task.StartedDay > 0 || task.CompletedDay > 0) row.Add(bar);
             if (task.Records != null) AddOutcomeChips(row, task, startDay, timelineDays);
@@ -1017,7 +1019,7 @@ namespace ProjectW.MilestonePrototype
         }
 
         public static void AddGanttAbsences(VisualElement bar, GanttBarProjection span, WorkTask task,
-            CrewMember worker, int today, int vacationDays, bool companyLeave = false)
+            CrewMember worker, int today, int vacationDays, bool companyLeave = false, int calendarOffset = 0)
         {
             // Records are chronological. Merge adjacent days across the history/forecast boundary.
             int recordIndex = 0;
@@ -1041,12 +1043,12 @@ namespace ProjectW.MilestonePrototype
                 {
                     bool annual = companyLeave && worker.ActiveAbsenceKind == PersonnelRequestKind.Vacation;
                     if (day - today < worker.InjuryDays) reason = companyLeave ? "건강 회복" : "부상";
-                    else if (annual ? IsAnnualLeaveDay(today, worker.PersonalLeaveDays, day) : day - today < worker.PersonalLeaveDays)
+                    else if (annual ? IsAnnualLeaveDay(today, worker.PersonalLeaveDays, day, calendarOffset) : day - today < worker.PersonalLeaveDays)
                         reason = worker.ActiveAbsenceKind == PersonnelRequestKind.Vacation && !companyLeave
                             ? "휴가" : MilestoneSimulation.AbsenceLabel(worker.ActiveAbsenceKind);
                     else if (worker.PlannedLeaveStartDay > 0 && day >= worker.PlannedLeaveStartDay &&
                         (companyLeave ? IsAnnualLeaveDay(worker.PlannedLeaveStartDay,
-                            worker.PlannedLeaveDays > 0 ? worker.PlannedLeaveDays : vacationDays, day)
+                            worker.PlannedLeaveDays > 0 ? worker.PlannedLeaveDays : vacationDays, day, calendarOffset)
                             : day - worker.PlannedLeaveStartDay < vacationDays)) reason = companyLeave ? "연차" : "휴가";
                 }
                 if (reason == previous) continue;
@@ -1072,11 +1074,11 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
-        private static bool IsAnnualLeaveDay(int startDay, int leaveDays, int day)
+        private static bool IsAnnualLeaveDay(int startDay, int leaveDays, int day, int calendarOffset)
         {
-            if (day < startDay || MilestoneSimulation.IsWeekendDay(day)) return false;
+            if (day < startDay || GameCalendar.IsDayOff(day, calendarOffset)) return false;
             for (int date = startDay; date < day && leaveDays > 0; date++)
-                if (!MilestoneSimulation.IsWeekendDay(date)) leaveDays--;
+                if (!GameCalendar.IsDayOff(date, calendarOffset)) leaveDays--;
             return leaveDays > 0;
         }
 
@@ -1090,7 +1092,7 @@ namespace ProjectW.MilestonePrototype
             inspector.Add(Text(task.Name, "summary-title"));
             int slack = task.Deadline == int.MaxValue ? 0 : task.Deadline - (projection.EndDayExclusive - 1);
             inspector.Add(Badge(task.Deadline == int.MaxValue ? "상시" :
-                $"마감 D{task.Deadline} · 여유 {slack}일", task.Deadline != int.MaxValue && slack <= 0 ? "warning" : "neutral"));
+                $"마감 {game.Date(task.Deadline)} · 여유 {slack}일", task.Deadline != int.MaxValue && slack <= 0 ? "warning" : "neutral"));
             int index = TaskPortraitCrewIndex(task);
             if (index >= 0)
             {
@@ -1120,16 +1122,16 @@ namespace ProjectW.MilestonePrototype
                     : AutomaticOwner(task);
             bool ended = work != null && ProjectWUiProjection.IsTerminalWork(work.State);
             string schedule = task.CompletedDay > 0
-                ? $"D{task.StartedDay:00}–D{task.CompletedDay:00} · 실제"
+                ? $"{game.Date(task.StartedDay)}–{game.Date(task.CompletedDay)} · 실제"
                 : ended && task.StartedDay <= 0 ? "미착수 · 종료"
-                : $"D{projection.StartDay:00}–D{projection.EndDayExclusive - 1:00} · {(ended ? "종료" : "예상")}";
-            string deadline = task.Deadline == int.MaxValue ? "상시" : $"D{task.Deadline:00}";
+                : $"{game.Date(projection.StartDay)}–{game.Date(projection.EndDayExclusive - 1)} · {(ended ? "종료" : "예상")}";
+            string deadline = task.Deadline == int.MaxValue ? "상시" : $"{game.Date(task.Deadline)}";
 
             var overlay = Box("modal-overlay");
             var dialog = CreatePopupLayout(task.Name, $"{workName} · {StateLabel(task.State)}",
                 out ScrollView scroll, out VisualElement footer);
             if (task.StageOpenDay > 0)
-                scroll.Add(Text($"단계 착수 가능 D{task.StageOpenDay} · 목표 D{task.StageTargetDay} · {task.RequiredWork:0.#}인일", "body"));
+                scroll.Add(Text($"단계 착수 가능 {game.Date(task.StageOpenDay)} · 목표 {game.Date(task.StageTargetDay)} · {task.RequiredWork:0.#}인일", "body"));
             scroll.Add(Badge(StateLabel(task.State),
                 task.State == TaskState.Complete ? "success" :
                 task.State == TaskState.Failed ? "error" :
@@ -1176,7 +1178,7 @@ namespace ProjectW.MilestonePrototype
                 {
                     TaskRecord record = task.Records[index];
                     if (record == null) continue;
-                    history.Add(Text($"D{record.Day:00} · {record.Actor} · " +
+                    history.Add(Text($"{game.Date(record.Day)} · {record.Actor} · " +
                                      $"{(record.Kind == RecordKind.Output ? $"+{record.Output:0.#}인일" : record.Text)}",
                         record.Kind == RecordKind.Issue ? "warning-text" : "muted"));
                     recordsAdded++;
@@ -1206,7 +1208,7 @@ namespace ProjectW.MilestonePrototype
         {
             if (task == null || record == null) return;
             var overlay = Box("modal-overlay");
-            var dialog = CreatePopupLayout("작업 결과", $"D{record.Day:00} · {task.Name}",
+            var dialog = CreatePopupLayout("작업 결과", $"{game.Date(record.Day)} · {task.Name}",
                 out ScrollView scroll, out VisualElement footer);
             foreach (TaskRecord entry in task.Records)
             {
@@ -1219,7 +1221,7 @@ namespace ProjectW.MilestonePrototype
                 scroll.Add(Text(string.IsNullOrEmpty(entry.Text) ? "기록된 설명 없음" : entry.Text, "muted"));
             }
             if (task.Deadline != int.MaxValue)
-                CompanyAction(footer, $"D{task.Deadline} 마감 · 배치 확인", () =>
+                CompanyAction(footer, $"{game.Date(task.Deadline)} 마감 · 배치 확인", () =>
                 {
                     ClosePopup(overlay);
                     focusedTaskId = task.Id;
@@ -1243,7 +1245,7 @@ namespace ProjectW.MilestonePrototype
                 cell.style.left = offset * DayWidth;
                 cell.style.width = DayWidth;
                 cell.EnableInClassList("is-today", day == game.Day);
-                cell.EnableInClassList("is-weekend", MilestoneSimulation.IsWeekendDay(day));
+                cell.EnableInClassList("is-weekend", game.IsDayOff(day));
                 row.Add(cell);
             }
             return row;
@@ -1371,7 +1373,7 @@ namespace ProjectW.MilestonePrototype
 
             var metrics = Box("metric-grid");
             metrics.Add(Metric("근속", game.CrewTenureDays(crew) + "일",
-                crew.Departed ? $"D{crew.EmploymentEndDay:00} 퇴사" : $"D{crew.EmploymentStartDay:00} 입사"));
+                crew.Departed ? $"{game.Date(crew.EmploymentEndDay)} 퇴사" : $"{game.Date(crew.EmploymentStartDay)} 입사"));
             metrics.Add(Metric("현재 기본급", game.IsCompany ? MilestoneSimulation.Woon(game.CurrentBaseSalary(crew)) : game.CurrentBaseSalary(crew).ToString(),
                 crew.SalaryAdjustment == 0 ? "조정 없음" : $"조정 {crew.SalaryAdjustment:+#;-#;0}"));
             metrics.Add(Metric("운영 모드", policy.Mode.ToString(), crew.RestScheduled ? "휴식 예약됨" : "근무 가능"));
@@ -1388,7 +1390,7 @@ namespace ProjectW.MilestonePrototype
                 condition.Add(Text((crew.Personality == "대담함" ? "대담함" : "칼퇴주의") +
                     " · 마감이 늦어져도 연차를 사용합니다.", "muted"));
             condition.Add(Text(crew.PlannedLeaveStartDay > 0
-                ? $"D{crew.PlannedLeaveStartDay:00} 계획 {(game.IsCompany ? "연차" : "휴가")} · {Math.Max(1, crew.PlannedLeaveDays > 0 ? crew.PlannedLeaveDays : game.VacationDays)}일"
+                ? $"{game.Date(crew.PlannedLeaveStartDay)} 계획 {(game.IsCompany ? "연차" : "휴가")} · {Math.Max(1, crew.PlannedLeaveDays > 0 ? crew.PlannedLeaveDays : game.VacationDays)}일"
                 : crew.PersonalLeaveDays > 0 ? $"현재 {MilestoneSimulation.AbsenceLabel(crew.ActiveAbsenceKind)} 중 · {crew.PersonalLeaveDays}일 남음" : "예정된 휴가 없음", "caption"));
             personnel.Add(condition);
             card.Add(personnel);
@@ -1424,7 +1426,7 @@ namespace ProjectW.MilestonePrototype
                     task.State == TaskState.Complete || task.State == TaskState.Failed) continue;
                 string assignmentKind = task.AssignedCharacter == crewIndex ? "진행" :
                     task.ScheduledWorker == crewIndex ? "예약" : "계획";
-                string due = task.Deadline == int.MaxValue ? "상시" : $"마감 D{task.Deadline:00}";
+                string due = task.Deadline == int.MaxValue ? "상시" : $"마감 {game.Date(task.Deadline)}";
                 CompanyAction(assignments, $"{assignmentKind} · {task.Name} · {due}",
                     () => { focusedTaskId = task.Id; Navigate("schedule"); });
                 assignmentCount++;
@@ -1587,7 +1589,7 @@ namespace ProjectW.MilestonePrototype
                     request.PortraitVersion > 0 ? request.PortraitVersion : CrewPortraitCatalog.CurrentVersion,
                     request.PortraitSeed, 0, 0, candidate, "is-medium"));
                 candidateRow.Add(Text($"채용 진행 · {candidate} · {condition} · " +
-                                      $"D{request.CompletionDay:00} 합류 예정", "muted"));
+                                      $"{game.Date(request.CompletionDay)} 합류 예정", "muted"));
                 scroll.Add(candidateRow);
                 activeRecruitments++;
             }
@@ -1598,11 +1600,11 @@ namespace ProjectW.MilestonePrototype
             ShowFloatingPopup(overlay, dialog);
         }
 
-        private static void ShowRecruitmentFeedback(Label feedback, Button button,
+        private void ShowRecruitmentFeedback(Label feedback, Button button,
             RecruitmentRequest request, string condition)
         {
             feedback.text = $"✓ 채용 접수 완료 · {request.CandidateName} · {condition} · " +
-                            $"D{request.CompletionDay:00} 합류 예정";
+                            $"{game.Date(request.CompletionDay)} 합류 예정";
             feedback.EnableInClassList("badge-neutral", false);
             feedback.EnableInClassList("badge-error", false);
             feedback.EnableInClassList("badge-success", true);
@@ -1679,7 +1681,7 @@ namespace ProjectW.MilestonePrototype
                 WorkGroup selectedWork = work;
                 List<WorkTask> selectedTasks = tasks;
                 pageContent.Add(CompactListRow(work.Name,
-                    $"D{endDay:00} · 작업 {completedTasks}/{tasks.Count}",
+                    $"{game.Date(endDay)} · 작업 {completedTasks}/{tasks.Count}",
                     WorkStateLabel(work.State), work.State == WorkState.Complete ? "success" :
                     work.State == WorkState.Failed ? "error" : "accent",
                     () => ShowWorkHistoryPopup(selectedWork, selectedTasks)));
@@ -1714,7 +1716,7 @@ namespace ProjectW.MilestonePrototype
             var metrics = Box("metric-grid");
             metrics.Add(Metric("진척", required <= 0f ? "0%" : $"{output / required * 100f:0}%",
                 $"{output:0.#}/{required:0.#}인일 · 작업 {completedTasks}/{tasks.Count}"));
-            metrics.Add(Metric("기간", startDay > 0 ? $"D{startDay:00}–D{endDay:00}" : "미시작",
+            metrics.Add(Metric("기간", startDay > 0 ? $"{game.Date(startDay)}–{game.Date(endDay)}" : "미시작",
                 $"{MilestoneRules.WorkHistoryElapsedDays(work, tasks, game.Day)}일"));
             metrics.Add(Metric("시작", WorkStarter(tasks), "STARTED BY"));
             metrics.Add(Metric("마무리", WorkCloser(tasks, work), "CLOSED BY"));
@@ -1749,7 +1751,7 @@ namespace ProjectW.MilestonePrototype
                     foreach (TaskRecord record in task.Records)
                     {
                         if (record == null || record.Day != day) continue;
-                        timeline.Add(Text($"D{record.Day:00} · {record.Actor} · {task.Name} · {record.Text}",
+                        timeline.Add(Text($"{game.Date(record.Day)} · {record.Actor} · {task.Name} · {record.Text}",
                             record.Kind == RecordKind.Issue ? "warning-text" : "muted"));
                         added++;
                         if (added >= 12) break;
@@ -1782,7 +1784,7 @@ namespace ProjectW.MilestonePrototype
                 row.Add(Progress("협업", game.Teamwork(crewIndex, otherIndex)));
                 row.Add(Text(string.IsNullOrEmpty(relationship.LastReason)
                     ? "아직 함께한 관계 기록이 없습니다."
-                    : $"최근 D{relationship.LastChangedDay:00} · {relationship.LastReason}", "caption"));
+                    : $"최근 {game.Date(relationship.LastChangedDay)} · {relationship.LastReason}", "caption"));
                 scroll.Add(row);
                 relationshipCount++;
             }
@@ -1855,7 +1857,7 @@ namespace ProjectW.MilestonePrototype
                 {
                     TaskRecord record = task.Records[recordIndex];
                     if (!RecordBelongsToCrew(record, crewIndex)) continue;
-                    ledger.Add(Text($"D{record.Day:00} · {task.Name} · {record.Text}",
+                    ledger.Add(Text($"{game.Date(record.Day)} · {task.Name} · {record.Text}",
                         record.Kind == RecordKind.Issue ? "warning-text" : "muted"));
                     added++;
                 }
@@ -1884,7 +1886,7 @@ namespace ProjectW.MilestonePrototype
             {
                 ReadyMadeProposal selectedProposal = proposal;
                 candidates.Add(CompactListRow(ProposalTitle(proposal),
-                    $"D{proposal.ExpiresDay:00} · 비용 {proposal.CostCredits} · 수익 {proposal.RewardCredits}",
+                    $"{game.Date(proposal.ExpiresDay)} · 비용 {proposal.CostCredits} · 수익 {proposal.RewardCredits}",
                     proposal.Risk.ToString(), proposal.ExpiresDay <= game.Day + 1 ? "warning" : "accent",
                     () => ShowProposalCandidatePopup(selectedProposal)));
             }
@@ -1899,7 +1901,7 @@ namespace ProjectW.MilestonePrototype
             {
                 count++;
                 MailEvent selectedMail = mail;
-                lifecycle.Add(CompactListRow(mail.Subject, $"D{mail.ArrivalDay:00} · {mail.From}",
+                lifecycle.Add(CompactListRow(mail.Subject, $"{game.Date(mail.ArrivalDay)} · {mail.From}",
                     ProposalStageLabel(mail), mail.ProposalStage == ProposalStage.Accepted ? "success" :
                     mail.ProposalStage == ProposalStage.Question ? "warning" : "neutral",
                     () => ShowProposalHistoryPopup(selectedMail)));
@@ -1911,7 +1913,7 @@ namespace ProjectW.MilestonePrototype
         private void ShowProposalCandidatePopup(ReadyMadeProposal proposal)
         {
             var overlay = Box("modal-overlay");
-            var dialog = CreatePopupLayout(ProposalTitle(proposal), $"기획 {proposal.PlannerName} · D{proposal.ExpiresDay:00}까지",
+            var dialog = CreatePopupLayout(ProposalTitle(proposal), $"기획 {proposal.PlannerName} · {game.Date(proposal.ExpiresDay)}까지",
                 out ScrollView scroll, out VisualElement footer);
             scroll.Add(Badge(proposal.Risk.ToString(), proposal.ExpiresDay <= game.Day + 1 ? "warning" : "accent"));
             var metrics = Box("metric-grid");
@@ -1939,7 +1941,7 @@ namespace ProjectW.MilestonePrototype
         private void ShowProposalHistoryPopup(MailEvent mail)
         {
             var overlay = Box("modal-overlay");
-            var dialog = CreatePopupLayout(mail.Subject, $"D{mail.ArrivalDay:00} · {mail.From}",
+            var dialog = CreatePopupLayout(mail.Subject, $"{game.Date(mail.ArrivalDay)} · {mail.From}",
                 out ScrollView scroll, out VisualElement footer);
             scroll.Add(Badge(ProposalStageLabel(mail), mail.ProposalStage == ProposalStage.Accepted ? "success" :
                 mail.ProposalStage == ProposalStage.Question ? "warning" : "neutral"));
@@ -1988,12 +1990,12 @@ namespace ProjectW.MilestonePrototype
                 letter.clicked += () => OpenLetter(mail);
                 list.Add(letter);
                 string state = mail.Resolved ? "완료" : mail.IsCritical ? "중요" : mail.Read ? "읽음" : "새 메일";
-                list.Add(Text($"D{mail.ArrivalDay:00} · {mail.From} · {state}", "muted"));
+                list.Add(Text($"{game.Date(mail.ArrivalDay)} · {mail.From} · {state}", "muted"));
             }
             if (count == 0) list.Add(Empty("도착한 메일이 없습니다."));
             columns.Add(list);
             var reader = Section(selected == null ? "메일 읽기" : selected.Subject,
-                selected == null ? "목록에서 메일을 선택하세요." : $"D{selected.ArrivalDay:00} · {selected.From}");
+                selected == null ? "목록에서 메일을 선택하세요." : $"{game.Date(selected.ArrivalDay)} · {selected.From}");
             reader.AddToClassList("desk-note");
             if (selected != null)
             {
@@ -2030,7 +2032,7 @@ namespace ProjectW.MilestonePrototype
                 ? $"납품 완료 · {request.FitScore}점"
                 : request.PlanFailed ? "요청 실패"
                 : request.PlanConfirmed ? "실행 중"
-                : request.PendingPlanReviewDay > 0 ? $"계획 검토 중 · D{request.PendingPlanReviewDay:00} 답변"
+                : request.PendingPlanReviewDay > 0 ? $"계획 검토 중 · {game.Date(request.PendingPlanReviewDay)} 답변"
                 : request.PlanningStarted ? "계획 중" : "요청 검토";
             var board = Section(definition.Stakeholder, $"{definition.PlannedWeeks}주 요청 · {status}");
             board.Add(Text("요청", "caption"));
@@ -2038,7 +2040,7 @@ namespace ProjectW.MilestonePrototype
             var metrics = Box("metric-grid");
             metrics.Add(Metric("명확도", $"{request.Clarity}%", "CLARITY"));
             metrics.Add(Metric("남은 일정", $"{Math.Max(0, work.HardDeadline - game.Day + 1)}일", "DEADLINE"));
-            metrics.Add(Metric("소프트 마감", $"D{work.SoftDeadline:00}", "TARGET"));
+            metrics.Add(Metric("소프트 마감", $"{game.Date(work.SoftDeadline)}", "TARGET"));
             metrics.Add(Metric("누적 점수", game.CampaignFitScore.ToString(), "SCORE"));
             board.Add(metrics);
 
@@ -2059,9 +2061,9 @@ namespace ProjectW.MilestonePrototype
             {
                 var clarification = Box("button-row");
                 if (!string.IsNullOrEmpty(request.PendingClarificationId))
-                    clarification.Add(Badge($"D{request.PendingClarificationDay:00} 교감 예정", "accent"));
+                    clarification.Add(Badge($"{game.Date(request.PendingClarificationDay)} 교감 예정", "accent"));
                 if (request.PendingPlanReviewDay > 0)
-                    clarification.Add(Badge($"D{request.PendingPlanReviewDay:00} 계획 검토 중", "accent"));
+                    clarification.Add(Badge($"{game.Date(request.PendingPlanReviewDay)} 계획 검토 중", "accent"));
                 foreach (StakeholderClarificationDefinition option in definition.Clarifications)
                 {
                     StakeholderClarificationDefinition selected = option;
@@ -2133,7 +2135,7 @@ namespace ProjectW.MilestonePrototype
                 count++;
                 string requestId = request.Id;
                 list.Add(CompactListRow(definition.Stakeholder,
-                    $"명확도 {request.Clarity}% · D{work.HardDeadline:00}",
+                    $"명확도 {request.Clarity}% · {game.Date(work.HardDeadline)}",
                     request.FitScore >= 0 ? "완료" : request.PlanFailed ? "실패" :
                     request.PlanConfirmed ? "승인·실행" : request.PendingPlanReviewDay > 0 ? "검토 대기" :
                     request.PlanRejectionCount > 0 ? "수정 요청" : "계획 중",
@@ -2165,15 +2167,15 @@ namespace ProjectW.MilestonePrototype
                 ? $"납품 완료 · {request.FitScore}점"
                 : request.PlanFailed ? "요청 실패"
                 : request.PlanConfirmed ? "승인·실행 중"
-                : request.PendingPlanReviewDay > 0 ? $"검토 대기 · D{request.PendingPlanReviewDay:00} 답변"
+                : request.PendingPlanReviewDay > 0 ? $"검토 대기 · {game.Date(request.PendingPlanReviewDay)} 답변"
                 : request.PlanRejectionCount > 0 ? "반려 후 수정 중" : "작성 중";
             var board = Section(definition.Stakeholder + " 계획", status);
             var metrics = Box("metric-grid");
             metrics.Add(Metric("명확도", $"{request.Clarity}%", "CLARITY"));
             metrics.Add(Metric("남은 일정", $"{Math.Max(0, work.HardDeadline - game.Day + 1)}일", "DEADLINE"));
-            metrics.Add(Metric("소프트 마감", $"D{work.SoftDeadline:00}", "TARGET"));
+            metrics.Add(Metric("소프트 마감", $"{game.Date(work.SoftDeadline)}", "TARGET"));
             int projectedCompletion = game.StakeholderPlanProjectedCompletionDay(request.Id);
-            metrics.Add(Metric("예상 완료", projectedCompletion > 0 ? $"D{projectedCompletion:00}" : "미정", "FORECAST"));
+            metrics.Add(Metric("예상 완료", projectedCompletion > 0 ? $"{game.Date(projectedCompletion)}" : "미정", "FORECAST"));
             board.Add(metrics);
 
             var guidance = Box("summary-row");
@@ -2213,7 +2215,7 @@ namespace ProjectW.MilestonePrototype
             if (!request.PlanConfirmed && !request.PlanFailed && request.FitScore < 0)
             {
                 Button submit = ActionButton(request.PendingPlanReviewDay > 0
-                    ? $"검토 대기 · D{request.PendingPlanReviewDay:00}"
+                    ? $"검토 대기 · {game.Date(request.PendingPlanReviewDay)}"
                     : "계획서 보내기", "primary");
                 submit.SetEnabled(game.CanSubmitStakeholderPlan(request.Id));
                 submit.clicked += () =>
@@ -2225,7 +2227,7 @@ namespace ProjectW.MilestonePrototype
                 board.Add(Text(request.PendingPlanReviewDay > 0
                         ? "검토 결과가 도착할 때까지 계획과 담당자를 변경하거나 다시 제출할 수 없습니다."
                         : $"모든 슬롯과 담당자를 채우고 추가 정보 대기가 없어야 보낼 수 있습니다. " +
-                          $"답변에는 1일 이상이 걸리며, 예상 완료가 소프트 마감 D{work.SoftDeadline:00} 이내이고 내용 이견이 없어야 승인됩니다.",
+                          $"답변에는 1일 이상이 걸리며, 예상 완료가 소프트 마감 {game.Date(work.SoftDeadline)} 이내이고 내용 이견이 없어야 승인됩니다.",
                     "caption"));
             }
             pageContent.Add(board);
@@ -2236,7 +2238,7 @@ namespace ProjectW.MilestonePrototype
         {
             string status = request.FitScore >= 0 ? $"납품 완료 · {request.FitScore}점" :
                 request.PlanFailed ? "요청 실패" : request.PlanConfirmed ? "승인·실행 중" :
-                request.PendingPlanReviewDay > 0 ? $"검토 대기 · D{request.PendingPlanReviewDay:00}" :
+                request.PendingPlanReviewDay > 0 ? $"검토 대기 · {game.Date(request.PendingPlanReviewDay)}" :
                 request.PlanRejectionCount > 0 ? "반려 후 수정 중" : "범위 설계 중";
             var board = Section(string.IsNullOrEmpty(definition.ProjectName)
                     ? definition.Stakeholder + " 프로젝트" : definition.ProjectName, status);
@@ -2252,7 +2254,7 @@ namespace ProjectW.MilestonePrototype
             summary.Add(Metric("포함 작업", $"{selectedTasks}/{tasks.Count}", "SCOPE"));
             summary.Add(Metric("확장 사양", $"{selectedOptions}/{totalOptions}", "OPTIONS"));
             summary.Add(Metric("예상 완료", projectedCompletion > 0
-                ? $"D{projectedCompletion:00}" : "미정", $"마감 D{work.SoftDeadline:00}"));
+                ? $"{game.Date(projectedCompletion)}" : "미정", $"마감 {game.Date(work.SoftDeadline)}"));
             board.Add(summary);
 
             var schedule = Box("summary-row");
@@ -2306,7 +2308,7 @@ namespace ProjectW.MilestonePrototype
             if (!request.PlanConfirmed && !request.PlanFailed && request.FitScore < 0)
             {
                 Button submit = ActionButton(request.PendingPlanReviewDay > 0
-                    ? $"검토 대기 · D{request.PendingPlanReviewDay:00}" : "고객에게 계획서 보내기", "primary");
+                    ? $"검토 대기 · {game.Date(request.PendingPlanReviewDay)}" : "고객에게 계획서 보내기", "primary");
                 submit.SetEnabled(game.CanSubmitStakeholderPlan(request.Id));
                 submit.clicked += () =>
                 {
@@ -3030,7 +3032,7 @@ namespace ProjectW.MilestonePrototype
                 out ScrollView scroll, out VisualElement footer);
             scroll.Add(Badge("즉시 결정", "error"));
             scroll.Add(Text($"현재 자원 {game.Resources} · 거절 비용 {work.HardPenaltyCredits}", "body"));
-            scroll.Add(Text($"마감 D{work.SoftDeadline:00} / D{work.HardDeadline:00}", "muted"));
+            scroll.Add(Text($"마감 {game.Date(work.SoftDeadline)} / {game.Date(work.HardDeadline)}", "muted"));
             Button accept = ActionButton("일함 / 승인", "primary");
             accept.clicked += () => { game.AcceptIncidentWork(offer.Id); ClosePopup(overlay); SaveAndRefresh(activePage); };
             Button decline = ActionButton("거절", "danger");
