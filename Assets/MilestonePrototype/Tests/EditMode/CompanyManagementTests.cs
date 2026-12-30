@@ -44,6 +44,69 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void TwoPersonResearchReleasesRealStagesAndRestoresAnOlderPlan()
+        {
+            var game = Startup(2);
+            game.Company.CalendarOffset = 0;
+            Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
+            Assert.That(game.Tasks[1].StageOpenDay, Is.EqualTo(10));
+            int deadline = game.Groups[0].HardDeadline;
+            game.Crew[0].DailyOutput = 20;
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.Tasks[0].CompletedDay, Is.EqualTo(1));
+            Assert.That(game.Tasks[1].StageOpenDay, Is.EqualTo(2));
+            Assert.That(game.Tasks[2].StageOpenDay, Is.EqualTo(12));
+            Assert.That(game.Tasks[3].StageOpenDay, Is.EqualTo(30));
+            Assert.That(game.Groups[0].HardDeadline, Is.EqualTo(deadline));
+            // Old saves kept the original stage windows after the predecessor finished.
+            game.Tasks[1].StageOpenDay = 10;
+            game.Tasks[1].StageTargetDay = 19;
+            game.Tasks[2].StageOpenDay = 20;
+            game.Tasks[2].StageTargetDay = 29;
+            game = Reload(Reload(game));
+            Assert.That(game.Tasks[2].StageOpenDay, Is.EqualTo(12));
+            Assert.That(game.BuildPrioritySchedule()[1].StartDay, Is.EqualTo(2));
+            game.AdvanceDay();
+            Assert.That(game.Tasks[1].StartedDay, Is.EqualTo(2));
+        }
+
+        [TestCase(true, false)]
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        public void TwoPersonHandoffUsesFreeColleagueUnlessManuallyScheduled(bool reserved, bool lowerPriority)
+        {
+            var game = Startup(2);
+            game.Company.CalendarOffset = 0;
+            game.StartResearch(0, ResearchPath.Foundation);
+            Assert.That(game.StartResearch(1, ResearchPath.Foundation), Is.True);
+            if (lowerPriority)
+            {
+                Assert.That(game.MoveWorkPriority(game.Groups[1].Id, -1), Is.True);
+                // The higher-priority project's locked future stages cannot occupy today.
+                game.Tasks[5].ForecastEmployeeId = game.Crew[0].Id;
+            }
+            var next = game.Tasks[1];
+            game.Crew[0].DailyOutput = 20;
+            game.Crew[1].DailyOutput = .25f;
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            Assert.That(game.Assign(game.Tasks[4].Id, 1), Is.True);
+            next.ForecastEmployeeId = game.Crew[1].Id;
+            if (reserved) Assert.That(game.Schedule(next.Id, 1, 15), Is.True);
+            game.AdvanceDay();
+            var estimate = System.Array.Find(game.BuildPrioritySchedule(), item => item.TaskId == next.Id);
+            Assert.That(estimate.WorkerIndex, Is.EqualTo(reserved ? 1 : 0));
+            if (reserved)
+            {
+                Assert.That(estimate.StartDay, Is.GreaterThanOrEqualTo(15));
+                Assert.That(next.ScheduledDay, Is.EqualTo(15));
+            }
+            else Assert.That(estimate.StartDay, Is.EqualTo(2));
+            game.AdvanceDay();
+            Assert.That(next.StartedDay, Is.EqualTo(reserved ? 0 : 2));
+        }
+
+        [Test]
         public void ForecastPropagatesDelayButWaitsForCompletionToPullSuccessorsForward()
         {
             var game = Venture();

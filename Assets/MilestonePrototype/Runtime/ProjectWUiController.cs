@@ -986,7 +986,9 @@ namespace ProjectW.MilestonePrototype
                 : task.ScheduledWorker >= 0 && task.ScheduledWorker < game.Crew.Count
                     ? $"{game.Crew[task.ScheduledWorker].Name} · 예약"
                     : AutomaticOwner(task);
-            labelCopy.Add(Text($"{StateLabel(task.State)} · {owner}", "caption"));
+            string status = task.State == TaskState.Locked && task.StageOpenDay > game.Day
+                ? $"{game.Date(task.StageOpenDay)}부터 착수 가능" : StateLabel(task.State);
+            labelCopy.Add(Text($"{status} · {owner}", "caption"));
             int portraitCrewIndex = TaskPortraitCrewIndex(task);
             if (portraitCrewIndex >= 0) label.Add(BuildCrewPortrait(game.Crew[portraitCrewIndex], "is-small"));
             label.Add(labelCopy);

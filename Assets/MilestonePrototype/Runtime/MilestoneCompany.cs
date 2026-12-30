@@ -518,6 +518,33 @@ namespace ProjectW.MilestonePrototype
             RefreshStates();
         }
 
+        // Company projects are saved in stage order. Close only the gap after the
+        // last completed stage, so refreshing or reopening an old save is idempotent.
+        private static void AdvanceCompanyStages(System.Collections.Generic.List<WorkTask> stages)
+        {
+            if (stages.Count < 2 || stages[0].StageOpenDay <= 0) return;
+            int next = 0;
+            while (next < stages.Count && stages[next].State == TaskState.Complete) next++;
+            if (next == 0 || next == stages.Count) return;
+
+            WorkTask previous = stages[next - 1];
+            if (previous.CompletedDay <= 0 || stages[next].PrerequisiteId != previous.Id) return;
+            int saved = stages[next].StageOpenDay - previous.CompletedDay - 1;
+            if (saved <= 0) return;
+            for (int i = next; i < stages.Count; i++)
+            {
+                WorkTask stage = stages[i];
+                if (stage.StartedDay > 0 || stage.StageOpenDay <= 0 ||
+                    stage.PrerequisiteId != stages[i - 1].Id) break;
+                int shift = saved;
+                if (i == stages.Count - 1)
+                    shift = Math.Min(saved, stage.StageOpenDay - (stages[0].StageOpenDay + 29));
+                if (shift <= 0) break;
+                stage.StageOpenDay -= shift;
+                stage.StageTargetDay -= shift;
+            }
+        }
+
         private void CompleteCompanyWork(WorkGroup group)
         {
             if (!IsCompany || string.IsNullOrEmpty(group.CompanyOpportunityId)) return;

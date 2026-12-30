@@ -3811,12 +3811,16 @@ namespace ProjectW.MilestonePrototype
                     IsWorkVisible(ParentWork(task)))
                 .OrderBy(task => ParentWork(task)?.Priority ?? int.MaxValue)
                 .ThenBy(task => task.Id).ToList();
+            // Allocate today's ready work before reserving capacity for later stages.
+            bool readyOnly = IsCompany;
             int safety = pending.Count + 1;
             while (pending.Count > 0 && safety-- > 0)
             {
                 bool plannedAny = false;
                 foreach (WorkTask task in pending.ToList())
                 {
+                    if (readyOnly && (task.StageOpenDay > Day || task.ScheduledDay > Day ||
+                        !AutomaticDependenciesComplete(task))) continue;
                     int dependencyDay;
                     if (!TryPriorityDependencyDay(task, estimates, estimateCount, out dependencyDay)) continue;
                     int worker = task.AssignedCharacter >= 0 ? task.AssignedCharacter :
@@ -3864,7 +3868,8 @@ namespace ProjectW.MilestonePrototype
                     pending.Remove(task);
                     plannedAny = true;
                 }
-                if (!plannedAny) break;
+                if (!readyOnly && !plannedAny) break;
+                readyOnly = false;
             }
 
             foreach (WorkTask task in pending)
@@ -3926,6 +3931,15 @@ namespace ProjectW.MilestonePrototype
             if (task.ScheduledWorker >= 0 && task.ScheduledWorker < Crew.Count)
                 return task.ScheduledWorker;
             int planned = EmployeeIndex(task.ForecastEmployeeId);
+            // A ready handoff can use an idle colleague even if the cached forecast
+            // still points at someone working on a different project.
+            if (IsCompany && planned >= 0 && workerFreeDay[planned] > Day &&
+                task.State == TaskState.Available && task.ScheduledDay <= 0 &&
+                AutomaticDependenciesComplete(task))
+            {
+                int available = PreviewAutomaticAssignee(task.Id, out _);
+                if (available >= 0 && workerFreeDay[available] <= Day) return available;
+            }
             if (IsCompany && planned >= 0 && !Crew[planned].Departed &&
                 CrewPolicy(planned).Mode != CrewOperatingMode.Recovery) return planned;
             AssignmentRule rule = AssignmentRules.FirstOrDefault(candidate => candidate.Matches(task));
@@ -5378,6 +5392,8 @@ namespace ProjectW.MilestonePrototype
                     StakeholderRequestState stakeholder = StakeholderState(group.StakeholderRequestId);
                     stakeholderDelivered = stakeholder != null && stakeholder.FitScore >= 0;
                 }
+                if (IsCompany && !complete && group.CompanyPlannedDurationDays >= 36)
+                    AdvanceCompanyStages(workTasks);
                 if (complete && stakeholderDelivered && workTasks.Any(task => task.Required))
                 {
                     group.State = WorkState.Complete;
