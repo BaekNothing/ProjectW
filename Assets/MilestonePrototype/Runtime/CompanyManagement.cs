@@ -172,6 +172,9 @@ namespace ProjectW.MilestonePrototype
         public int LastProfit;
         public int ValueMilestone;
         public int LastClose;
+        public int PendingContracts;
+        public int PendingServiceRevenue;
+        public int PendingServiceCosts;
         public int SalesMode; // 0 manual, 1 idle, otherwise interval in days
         public int SalesChannel;
         public int SalesTarget;

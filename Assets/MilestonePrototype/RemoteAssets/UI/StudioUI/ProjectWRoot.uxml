@@ -29,7 +29,10 @@
                 </ui:VisualElement>
                 <ui:VisualElement class="topbar-status">
                     <ui:Label name="day-label" text="--/--" class="status-pill" />
-                    <ui:Label name="resource-label" text="RESOURCES 0" class="status-pill status-accent" />
+                    <ui:VisualElement class="cash-summary status-accent">
+                        <ui:Label name="resource-label" text="RESOURCES 0" class="cash-amount" />
+                        <ui:Label name="settlement-label" class="cash-forecast" />
+                    </ui:VisualElement>
                     <ui:Button name="theme-button" text="◐" tooltip="라이트·다크 테마 전환" class="icon-button" />
                 </ui:VisualElement>
             </ui:VisualElement>

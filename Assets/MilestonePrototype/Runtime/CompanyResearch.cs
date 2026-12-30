@@ -50,16 +50,16 @@ namespace ProjectW.MilestonePrototype
                     if (service.Industry == i) asset.Commercial = 1;
             }
             Company.Research = assets;
-            if (Company.LastClose == 0 && Day > 30)
+            if (Company.LastClose == 0)
             {
-                int through = (Day - 1) / 30 * 30;
-                for (int end = 30; end <= through; end += 30)
+                for (int date = 2; date <= Day; date++)
                 {
-                    PeriodResults(end - 29, end, out int revenue, out int costs);
+                    if (GameCalendar.CalendarDay(date, CalendarOffset) != 1) continue;
+                    PeriodResults(Company.LastClose + 1, date - 1, out int revenue, out int costs);
                     Company.LastProfit = revenue - costs;
                     Company.BestProfit = Math.Max(Company.BestProfit, Company.LastProfit);
+                    Company.LastClose = date - 1;
                 }
-                Company.LastClose = through;
             }
             if (Company.LoanDates == null || Company.LoanDates.Length != 3 ||
                 Company.LoanBalances == null || Company.LoanBalances.Length != 3)

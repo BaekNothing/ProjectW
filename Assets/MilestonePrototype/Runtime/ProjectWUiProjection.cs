@@ -38,6 +38,9 @@ namespace ProjectW.MilestonePrototype
 
     public static class ProjectWUiProjection
     {
+        public static string EfficiencyClass(int percent) =>
+            percent >= 100 ? "eff-high" : percent >= 75 ? "eff-mid" : "eff-low";
+
         public static WorkGroup NearestCompanyWork(MilestoneSimulation game)
         {
             WorkGroup nearest = null;

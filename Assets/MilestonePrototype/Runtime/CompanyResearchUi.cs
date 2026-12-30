@@ -150,7 +150,7 @@ namespace ProjectW.MilestonePrototype
             CashOutlook forecast = game.ForecastCash();
             var figures = Box("metric-grid");
             figures.Add(Metric("현금", MilestoneSimulation.Woon(game.Resources), "미지급 " + MilestoneSimulation.Woon(game.Company.Payable)));
-            figures.Add(Metric("30일 후 예상 잔액", MilestoneSimulation.Woon(forecast.Balance), "계약 잔금 제외"));
+            figures.Add(Metric("30일 후 예상 잔액", MilestoneSimulation.Woon(forecast.Balance), "미확정 잔금 제외"));
             figures.Add(Metric("급여 · 임대료 · 이자", MilestoneSimulation.Woon(forecast.Payroll + forecast.Rent + forecast.Interest),
                 "만기 원금 별도 " + MilestoneSimulation.Woon(forecast.Principal)));
             figures.Add(Metric("미확정 계약 잔금", MilestoneSimulation.Woon(forecast.Contracts), "향후 30일 목표 납품 기준"));

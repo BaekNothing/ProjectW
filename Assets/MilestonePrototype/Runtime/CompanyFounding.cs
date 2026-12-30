@@ -558,7 +558,7 @@ namespace ProjectW.MilestonePrototype
             {
                 scroll.Add(Text(game.Company.SalesReport, "body"));
                 scroll.Add(Text($"시장 수요 {offer.MarketDemand} · 예상 {offer.PlannedDurationDays}일 · 요구 생산력 {offer.RequiredCapacity}", "body"));
-                scroll.Add(Text("견적은 한 번만 제출합니다. 수주하면 업무 일정에 계약이 추가되며 대금은 납품 후 받습니다.", "body"));
+                scroll.Add(Text("견적은 한 번만 제출합니다. 수주하면 업무 일정에 계약이 추가되며 대금은 납품 후 매월 24일에 받습니다.", "body"));
                 for (int tier = -1; tier <= 1; tier++)
                 {
                     int priceTier = tier;

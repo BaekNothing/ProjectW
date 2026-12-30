@@ -69,6 +69,17 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
+        public static int CalendarDay(int day, int offset) => DateKey(day, offset) % 100;
+
+        public static int SettlementDay(int day, int offset)
+        {
+            int current = CalendarDay(day, offset);
+            if (current <= 24) return day + 24 - current;
+            // Advance to the next month, including leap February.
+            while (CalendarDay(day, offset) != 1) day++;
+            return day + 23;
+        }
+
         public static string Date(int day, int offset)
         {
             if (day <= 0) return "미정";

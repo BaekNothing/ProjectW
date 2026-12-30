@@ -4,8 +4,9 @@ namespace ProjectW.MilestonePrototype
 {
     public sealed class CashOutlook
     {
-        public int Payroll, Rent, Interest, Principal, ServiceNet, Contracts, Profit, Balance;
+        public int Receivables, Payroll, Rent, Interest, Principal, ServiceNet, Contracts, Profit, Balance;
         public int ShortfallDay, PayrollGap, DebtGap;
+        public int SettlementDelta => Receivables + ServiceNet - Payroll - Rent - Interest;
     }
 
     public sealed partial class MilestoneSimulation
@@ -76,30 +77,28 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
-        public CashOutlook ForecastCash()
+        public CashOutlook ForecastCash() => ForecastThrough(Day + 29);
+
+        public CashOutlook NextSettlement() => ForecastThrough(NextPayrollDay);
+
+        private CashOutlook ForecastThrough(int end)
         {
             var result = new CashOutlook();
             int payroll = TotalPayroll();
             int weekly = 0;
             foreach (CompanyService service in Company.Services)
                 if (service.Stage != CompanyServiceStage.Closed) weekly += service.Revenue - service.Costs;
+            int services = Company.PendingServiceRevenue - Company.PendingServiceCosts;
             int cash = Resources - Company.Payable;
             int debt = Company.Debt;
-            // Today's payroll is still pending. Other daily entries have already posted on arrival.
-            for (int date = Day; date <= Day + 30; date++)
+            int settlement = NextPayrollDay;
+            int lastSettlement = 0;
+            for (int date = Day; date <= end; date++)
             {
+                // Service accrual and principal post on arrival, settlement at close.
                 if (date > Day)
                 {
-                    if (date % 7 == 0) { result.ServiceNet += weekly; cash += weekly; }
-                    if (date % 30 == 0)
-                    {
-                        int office = Company.MovingTo >= 0 && Company.MoveCompleteDay <= date ? Company.MovingTo : Company.Office;
-                        int rent = CompanyRules.Offices[office].Rent;
-                        int interest = debt > 0 ? Math.Max(1, debt / 20) : 0;
-                        result.Rent += rent;
-                        result.Interest += interest;
-                        cash -= rent + interest;
-                    }
+                    if (date % 7 == 0) services += weekly;
                     for (int slot = 0; slot < 3; slot++)
                     {
                         if (Company.LoanDates[slot] != date) continue;
@@ -110,30 +109,42 @@ namespace ProjectW.MilestonePrototype
                         result.DebtGap = Math.Max(result.DebtGap, -cash);
                     }
                 }
-                if (date < Day + 30 && date % PayrollIntervalDays == 0)
+                if (date == settlement)
                 {
+                    int office = Company.MovingTo >= 0 && Company.MoveCompleteDay <= date ? Company.MovingTo : Company.Office;
+                    int rent = CompanyRules.Offices[office].Rent;
+                    int interest = MonthlyInterest(debt);
+                    int receipts = lastSettlement == 0 ? Company.PendingContracts : 0;
+                    result.Receivables += receipts;
+                    result.ServiceNet += services;
+                    result.Rent += rent;
+                    result.Interest += interest;
                     result.Payroll += payroll;
-                    cash -= payroll;
+                    cash += receipts + services - rent - interest - payroll;
+                    services = 0;
                     result.PayrollGap = Math.Max(result.PayrollGap, -cash);
+                    lastSettlement = date;
+                    settlement = GameCalendar.SettlementDay(date + 1, CalendarOffset);
                 }
                 if (cash <= 0 && result.ShortfallDay == 0) result.ShortfallDay = date;
             }
             foreach (WorkGroup group in Groups)
                 if (group.CompanyKind == CompanyOpportunityKind.Contract && !group.RewardClaimed &&
-                    group.State != WorkState.Complete && group.State != WorkState.Failed && group.SoftDeadline <= Day + 30)
+                    group.State != WorkState.Complete && group.State != WorkState.Failed && group.SoftDeadline <= lastSettlement)
                     result.Contracts += group.RewardCredits;
             result.Balance = cash;
-            result.Profit = result.ServiceNet + result.Contracts - result.Payroll - result.Rent - result.Interest;
+            result.Profit = result.ServiceNet + result.Receivables + result.Contracts - result.Payroll - result.Rent - result.Interest;
             return result;
         }
 
         private void CloseMonth()
         {
             int end = Day - 1;
-            if (end <= 0 || end % 30 != 0 || Company.LastClose >= end) return;
-            PeriodResults(end - 29, end, out int revenue, out int costs);
+            if (end <= 0 || GameCalendar.CalendarDay(Day, CalendarOffset) != 1 || Company.LastClose >= end) return;
+            int start = Math.Max(Company.LastClose + 1, Day - GameCalendar.CalendarDay(end, CalendarOffset));
+            PeriodResults(start, end, out int revenue, out int costs);
             int profit = revenue - costs;
-            string details = Date(end - 29) + "–" + Date(end) + " · 매출 " + Woon(revenue) + " · 영업손익 " + Woon(profit);
+            string details = Date(start) + "–" + Date(end) + " · 매출 " + Woon(revenue) + " · 영업손익 " + Woon(profit);
             if (profit > 0 && Company.LastProfit < 0) PublishNews("드디어 흑자 전환", details);
             if (profit > Company.BestProfit)
             {

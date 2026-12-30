@@ -116,7 +116,7 @@ namespace ProjectW.MilestonePrototype
             account.Revenue += work.RewardCredits;
             Mail.Add(new MailEvent { Id = "delivery-" + work.Id, ClientId = work.ClientId,
                 From = account.Name, Subject = "납품 확인 · " + work.Name, ArrivalDay = Day,
-                Body = "납품을 확인했습니다. 계약 대금 " + Woon(work.RewardCredits) + "을 지급했습니다.",
+                Body = "납품을 확인했습니다. 계약 대금 " + Woon(work.RewardCredits) + "은 " + Date(NextPayrollDay) + "에 지급 예정입니다.",
                 Resolved = true });
         }
     }

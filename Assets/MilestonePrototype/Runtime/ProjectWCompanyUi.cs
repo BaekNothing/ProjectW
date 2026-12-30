@@ -245,18 +245,19 @@ namespace ProjectW.MilestonePrototype
             int payroll = game.TotalPayroll();
 
             int nextPayrollDay = game.NextPayrollDay;
-            int nextRentDay = game.Day % 30 == 0 ? game.Day + 30 : (game.Day / 30 + 1) * 30;
+            CashOutlook settlement = game.NextSettlement();
             CashOutlook outlook = game.ForecastCash();
             int expectedBalance = outlook.Contracts;
-            int rent = outlook.Rent;
-            int interest = outlook.Interest;
+            int rent = settlement.Rent;
+            int interest = settlement.Interest;
             int cashAfterFixedCosts = outlook.Balance - outlook.ServiceNet;
 
             var forecast = Section("향후 30일 자금 일정", "확정 지출과 미확정 유입을 구분한 단순 전망입니다.");
             var timeline = Box("forecast-grid");
             timeline.Add(ForecastCard("현재", $"{game.Date(game.Day)}", MilestoneSimulation.Woon(game.Resources), "보유 현금", "accent"));
+            timeline.Add(ForecastCard("납품 대금", game.Date(nextPayrollDay), MilestoneSimulation.Woon(settlement.Receivables), "납품 완료 · 입금 예정", "success"));
             timeline.Add(ForecastCard("급여 지급", $"{game.Date(nextPayrollDay)}", "-" + MilestoneSimulation.Woon(payroll), $"재직 {game.ActiveEmployees}명", "error"));
-            timeline.Add(ForecastCard("임대료 · 이자", $"{game.Date(nextRentDay)}", "-" + MilestoneSimulation.Woon(rent + interest), $"임대료 {MilestoneSimulation.Woon(rent)} · 이자 {MilestoneSimulation.Woon(interest)}", "warning"));
+            timeline.Add(ForecastCard("임대료 · 이자", $"{game.Date(nextPayrollDay)}", "-" + MilestoneSimulation.Woon(rent + interest), $"임대료 {MilestoneSimulation.Woon(rent)} · 이자 {MilestoneSimulation.Woon(interest)}", "warning"));
             if (outlook.Principal > 0)
                 timeline.Add(ForecastCard("대출 원금", game.Date(company.LoanDates[0]), MilestoneSimulation.Woon(outlook.Principal), "30일 내 만기 합계", "warning"));
             timeline.Add(ForecastCard("확정비용 반영 후", "30일 전망", MilestoneSimulation.Woon(cashAfterFixedCosts), "신규 매출 제외", cashAfterFixedCosts >= 0 ? "neutral" : "error"));
@@ -323,7 +324,7 @@ namespace ProjectW.MilestonePrototype
             var funding = Section("자금 조달 및 상환", $"현재 채무 {MilestoneSimulation.Woon(company.Debt)} · 미지급 {MilestoneSimulation.Woon(company.Payable)}");
             var actions = Box("management-actions");
             funding.Add(Text("건당 " + MilestoneSimulation.Woon(game.CompanyRules.LoanAmount) +
-                " · 90일 만기 일시상환 · 30일마다 잔여 원금의 5% 이자 · 만기 미납은 미지급 전환", "body"));
+                " · 90일 만기 일시상환 · 매월 24일 잔여 원금의 5% 이자 · 만기 미납은 미지급 전환", "body"));
             for (int slot = 0; slot < 3; slot++)
                 if (company.LoanDates[slot] > 0)
                     funding.Add(Text(game.Date(company.LoanDates[slot]) + " 만기 · " + MilestoneSimulation.Woon(company.LoanBalances[slot]), "body"));
@@ -551,7 +552,7 @@ namespace ProjectW.MilestonePrototype
 
         private void AddMonthlyFinanceSummary(VisualElement finance)
         {
-            int monthStart = (game.Day - 1) / 30 * 30 + 1;
+            int monthStart = Math.Max(1, game.Day - GameCalendar.CalendarDay(game.Day, game.CalendarOffset) + 1);
             CompanyFinanceSnapshot(out int income, out int spending, out int fixedCost, out int expectedBalance);
 
             var metrics = Box("metric-grid");
@@ -564,8 +565,8 @@ namespace ProjectW.MilestonePrototype
 
         private void CompanyFinanceSnapshot(out int income, out int spending, out int fixedCost, out int expectedBalance)
         {
-            int monthStart = (game.Day - 1) / 30 * 30 + 1;
-            int monthEnd = monthStart + 29;
+            int monthStart = Math.Max(1, game.Day - GameCalendar.CalendarDay(game.Day, game.CalendarOffset) + 1);
+            int monthEnd = game.Day - GameCalendar.CalendarDay(game.Day, game.CalendarOffset) + 24;
             game.PeriodResults(monthStart, game.Day, out income, out spending);
             int payroll = 0;
             foreach (CrewMember employee in game.Crew)
@@ -577,7 +578,7 @@ namespace ProjectW.MilestonePrototype
             foreach (WorkGroup group in game.Groups)
                 if (group != null && !string.IsNullOrEmpty(group.CompanyOpportunityId) &&
                     !group.RewardClaimed && group.State != WorkState.Complete && group.State != WorkState.Failed &&
-                    group.HardDeadline <= monthEnd)
+                    game.Day <= monthEnd && group.CompanyKind == CompanyOpportunityKind.Contract && group.SoftDeadline <= monthEnd)
                     expectedBalance += Math.Max(0, group.RewardCredits);
         }
 

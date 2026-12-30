@@ -642,6 +642,18 @@ namespace ProjectW.MilestonePrototype
             return false;
         }
 
+        private static int MonthlyInterest(int debt) => debt > 0 ? Math.Max(1, debt / 20) : 0;
+
+        private void SettleCompanyAccounts()
+        {
+            if (Company.PendingContracts > 0) ChangeFunds(Company.PendingContracts, "업무 완료 수입 · 외주 정산");
+            if (Company.PendingServiceRevenue > 0) ChangeFunds(Company.PendingServiceRevenue, "서비스 매출");
+            if (Company.PendingServiceCosts > 0) ChangeFunds(-Company.PendingServiceCosts, "서비스 운영비");
+            Company.PendingContracts = Company.PendingServiceRevenue = Company.PendingServiceCosts = 0;
+            ChangeFunds(-CompanyRules.Offices[Company.Office].Rent, "임대료");
+            if (Company.Debt > 0) ChangeFunds(-MonthlyInterest(Company.Debt), "대출 이자");
+        }
+
         private void AdvanceCompanyDay()
         {
             if (!IsCompany) return;
@@ -686,8 +698,8 @@ namespace ProjectW.MilestonePrototype
                     service.Revenue = service.Customers * industry.ServicePrice *
                         (100 + 15 * Company.Research[service.Industry].Commercial) / 1000;
                     service.Costs = Math.Max(1, industry.ServiceCost + service.Customers / 20 - Company.Technology[service.Industry]);
-                    ChangeFunds(service.Revenue, "서비스 매출 · " + industry.Service);
-                    ChangeFunds(-service.Costs, "서비스 운영비 · " + industry.Service);
+                    Company.PendingServiceRevenue += service.Revenue;
+                    Company.PendingServiceCosts += service.Costs;
                     if (service.Customers == 0)
                     {
                         service.Stage = CompanyServiceStage.Closed;
@@ -697,13 +709,8 @@ namespace ProjectW.MilestonePrototype
                 }
                 RecordCompanyEvent("주간 경영 현황");
             }
-            if (Day % 30 == 0)
-            {
-                ChangeFunds(-CompanyRules.Offices[Company.Office].Rent, "임대료");
-                if (Company.Debt > 0) ChangeFunds(-Math.Max(1, Company.Debt / 20), "대출 이자");
-                if (Day % 180 == 0)
-                    for (int i = 0; i < Company.Technology.Length; i++) Company.Technology[i] = Math.Max(0, Company.Technology[i] - 1);
-            }
+            if (Day % 180 == 0)
+                for (int i = 0; i < Company.Technology.Length; i++) Company.Technology[i] = Math.Max(0, Company.Technology[i] - 1);
             while (Company.LoanDates[0] > 0 && Company.LoanDates[0] <= Day)
                 PayPrincipal(Company.LoanBalances[0]);
             if (Company.InsolventSince > 0 && Day - Company.InsolventSince >= CompanyRules.InsolvencyGraceDays)

@@ -202,6 +202,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void FirstResearchUnlocksSalesAndInvestmentWithoutRevenue()
         {
             var game = Venture();
+            game.Company.CalendarOffset = -4; // Start January 1, before the first settlement window.
             game.Company.ChoosingResearch = true;
             Assert.That(Reload(game).CanAdvanceDay, Is.False);
             Assert.That(game.StartProspecting(0, 0), Is.False);
@@ -228,6 +229,7 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             Assert.That(game.Company.FounderShare, Is.LessThan(share));
             Assert.That(game.Company.Raised, Is.EqualTo(funding));
+            Assert.That(game.Resources, Is.EqualTo(money - 5 + funding));
             game.PeriodResults(1, game.Day, out int revenue, out int costs);
             Assert.That(revenue, Is.Zero);
             Assert.That(costs, Is.EqualTo(5));
@@ -391,6 +393,51 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void SettlementPaysOnceAtCloseIncludingServiceAndDebtInterest()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 18; // January 23
+            int initial = game.Resources;
+            Assert.That(game.CompanyLoan(), Is.True);
+            Assert.That(game.Resources, Is.EqualTo(initial + 500));
+            game.Company.PendingContracts = 300;
+            game.Company.PendingServiceRevenue = 80;
+            game.Company.PendingServiceCosts = 20;
+            int net = 360 - game.TotalPayroll() - game.CompanyRules.Offices[0].Rent - 25;
+            Assert.That(game.NextSettlement().SettlementDelta, Is.EqualTo(net));
+            game.AdvanceDay();
+            Assert.That(game.Date(game.Day), Is.EqualTo("01/24"));
+            Assert.That(game.Resources, Is.EqualTo(initial + 500));
+            game = Reload(game);
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(game.Resources, Is.EqualTo(initial + 500 + net));
+            Assert.That(game.Date(game.NextPayrollDay), Is.EqualTo("02/24"));
+            Assert.That(game.NextSettlement().Receivables, Is.Zero);
+            Assert.That(game.NextSettlement().ServiceNet, Is.Zero);
+            Assert.That(game.Company.Payable, Is.Zero);
+        }
+
+        [TestCase(24, 24)]
+        [TestCase(25, 55)]
+        [TestCase(56, 83)]
+        [TestCase(359, 389)]
+        [TestCase(790, 814)]
+        public void SettlementUsesCampaignCalendar(int date, int expected)
+        {
+            Assert.That(GameCalendar.SettlementDay(date, -4), Is.EqualTo(expected));
+        }
+
+        [TestCase(74, "eff-low")]
+        [TestCase(75, "eff-mid")]
+        [TestCase(99, "eff-mid")]
+        [TestCase(100, "eff-high")]
+        public void EfficiencyColorUsesDisplayedOutput(int percent, string style)
+        {
+            Assert.That(ProjectWUiProjection.EfficiencyClass(percent), Is.EqualTo(style));
+        }
+
+        [Test]
         public void FiscalRiskDeduplicatesAndReappearsAfterRecovery()
         {
             var game = Venture();
@@ -416,11 +463,13 @@ namespace ProjectW.MilestonePrototype.Tests
         {
             var game = Venture();
             var save = game.CreateSnapshot();
-            save.Day = 60;
+            save.Day = 59;
+            save.Company.CalendarOffset = -4; // February 28
             save.Company.LastProfit = -10;
-            save.Company.LastClose = 30;
+            save.Company.LastClose = 31;
             save.Company.Ledger.Add(new CompanyLedgerEntry { Day = 51, Category = "투자금", Amount = 1000 });
-            save.Company.Ledger.Add(new CompanyLedgerEntry { Day = 53, Category = "업무 완료 수입", Amount = 400 });
+            save.Company.Ledger.Add(new CompanyLedgerEntry { Day = 55, Category = "업무 완료 수입", Amount = 400 });
+            save.Company.Ledger.Add(new CompanyLedgerEntry { Day = 55, Category = "급여", Amount = -game.TotalPayroll() });
             Assert.That(game.Restore(save), Is.True);
             game.AdvanceDay();
             Assert.That(game.Company.LastProfit, Is.EqualTo(400 - game.TotalPayroll()));
@@ -882,9 +931,10 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
-        public void DirectContractPaysOnDeliveryAndOpensReferrals()
+        public void DirectContractAccruesOnDeliveryAndOpensReferrals()
         {
             var game = Startup(3);
+            game.Company.CalendarOffset = -4;
             SeedProduct(game);
             game.Company.Clients[0] = 0;
             int funds = game.Resources;
@@ -903,7 +953,8 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Company.Clients[0], Is.EqualTo(1));
             Assert.That(game.Company.Research[0].Revision, Is.EqualTo(1));
             Assert.That(game.Company.Research[0].Contracts, Is.EqualTo(1));
-            Assert.That(game.Resources, Is.EqualTo(funds + payment));
+            Assert.That(game.Resources, Is.EqualTo(funds));
+            Assert.That(Reload(game).NextSettlement().Receivables, Is.EqualTo(payment));
             Assert.That(game.StartProspecting(0, 2), Is.True);
         }
 
@@ -913,6 +964,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void RivalDefenseCostsMoneyOrActualWork(int response, int remaining)
         {
             var game = Startup(2);
+            game.Company.CalendarOffset = -4; // Start January 1, before the first settlement window.
             game.Company.NextRivalDay = 7;
             game.Company.Clients[0] = 4;
             for (int i = 0; i < 6; i++) game.AdvanceDay();
@@ -1399,6 +1451,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void NaturalStoryStopsTimeAndUnlocksItsFateForAnotherRun()
         {
             var game = Startup(1);
+            game.Company.CalendarOffset = -4; // Start January 1, before the first settlement window.
             for (int day = 1; day < 10; day++) game.AdvanceDay();
             Assert.That(game.Day, Is.EqualTo(10));
             Assert.That(game.HasPendingCriticalChoice, Is.True);

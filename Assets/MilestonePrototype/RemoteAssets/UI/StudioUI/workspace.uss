@@ -40,6 +40,9 @@
 .status-pill { min-height: 44px; margin-right: 8px; padding: 11px 15px; border-radius: 10px; background-color: var(--surface-raised); color: var(--text-secondary); -unity-font-style: bold; font-size: 17px; }
 .status-accent { background-color: var(--accent-soft); color: var(--accent); }
 
+.cash-summary { margin-right: 8px; padding: 5px 14px; border-radius: 10px; align-items: flex-end; }
+.cash-amount { margin: 0; color: var(--accent); font-size: 17px; -unity-font-style: bold; }
+.cash-forecast { margin: 0; color: var(--text-secondary); font-size: 14px; }
 .workspace { flex-grow: 1; flex-direction: row; }
 .sidebar { position: relative; width: 196px; min-width: 182px; padding: 16px 10px; background-color: var(--surface-panel); border-right-width: 0; }
 .sidebar-label { margin: 8px 10px 12px 10px; font-size: 15px; letter-spacing: 1.6px; color: var(--text-secondary); -unity-font-style: bold; }
@@ -145,7 +148,7 @@
     position: absolute; top: 10px; right: 12px; min-width: 64px; padding: 0 6px; font-size: 16px;
 }
 .cash-delta {
-    position: absolute; right: 216px; top: 61px; padding: 6px 12px;
+    position: absolute; right: 216px; top: 76px; padding: 6px 12px;
     background-color: var(--success-soft); color: var(--success); border-radius: 6px;
     -unity-font-style: bold; font-size: 20px;
     transition-property: opacity, translate, scale;
@@ -301,7 +304,16 @@
     text-overflow: ellipsis;
 }
 .gantt-task-title.is-selected { background-color: var(--accent-soft); color: var(--accent); }
-.gantt-task-copy { min-width: 0; }
+.gantt-task-copy { min-width: 0; flex-basis: 0; }
+.gantt-task-copy > .caption { margin: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gantt-workload { flex-shrink: 0; align-items: flex-end; margin-left: 6px; }
+.workload-text { margin: 1px 0; font-size: 14px; color: var(--text-secondary); }
+.workload-text.eff-high { color: #40755a; }
+.workload-text.eff-mid { color: #89671f; }
+.workload-text.eff-low { color: #a55655; }
+.theme-dark .workload-text.eff-high { color: #90c4a5; }
+.theme-dark .workload-text.eff-mid { color: #d3b870; }
+.theme-dark .workload-text.eff-low { color: #db9792; }
 
 /* Persistent hosts must take the starting pose before the entrance class is removed. */
 .notification-toast-host.motion-toast-enter,

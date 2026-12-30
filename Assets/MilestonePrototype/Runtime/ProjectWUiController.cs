@@ -38,6 +38,7 @@ namespace ProjectW.MilestonePrototype
         private Label pageTitle;
         private Label dayLabel;
         private Label resourceLabel;
+        private Label settlementLabel;
         private Label commandHint;
         private Button nextDayButton;
         private Button skipEventButton;
@@ -250,6 +251,7 @@ namespace ProjectW.MilestonePrototype
             pageTitle = Require<Label>("page-title");
             dayLabel = Require<Label>("day-label");
             resourceLabel = Require<Label>("resource-label");
+            settlementLabel = desktopScreen.Q<Label>("settlement-label");
             BuildCashIndicator();
             commandHint = Require<Label>("command-hint");
             nextDayButton = Require<Button>("next-day-button");
@@ -647,6 +649,16 @@ namespace ProjectW.MilestonePrototype
             bool popupPaused = automationEnabled && HasOpenPopup();
             dayLabel.text = $"{game.Date(game.Day)} · {MilestoneSimulation.WeekdayName(game.CurrentWeekday)}요일";
             resourceLabel.text = game.IsCompany ? MilestoneSimulation.Woon(game.Resources) : $"RESOURCES  {game.Resources:N0}";
+            if (settlementLabel != null)
+            {
+                settlementLabel.style.display = game.IsCompany ? DisplayStyle.Flex : DisplayStyle.None;
+                if (game.IsCompany)
+                {
+                    int delta = game.NextSettlement().SettlementDelta;
+                    string sign = delta > 0 ? "+" : "";
+                    settlementLabel.text = $"{game.Date(game.NextPayrollDay)} 예상 {sign}{MilestoneSimulation.Woon(delta)}";
+                }
+            }
             nextDayButton.SetEnabled(!game.IsLost && !popupPaused &&
                 (automationEnabled || game.CanAdvanceDay));
             nextDayButton.text = !OnSchedule ? "일정으로 →" : automationEnabled
@@ -992,6 +1004,19 @@ namespace ProjectW.MilestonePrototype
             int portraitCrewIndex = TaskPortraitCrewIndex(task);
             if (portraitCrewIndex >= 0) label.Add(BuildCrewPortrait(game.Crew[portraitCrewIndex], "is-small"));
             label.Add(labelCopy);
+            if (game.IsCompany && terminalDay == 0 && task.State != TaskState.Complete && task.State != TaskState.Failed)
+            {
+                var workload = Box("gantt-workload");
+                workload.Add(Text($"남은 {task.RemainingWork:0.#}인일", "workload-text"));
+                if (estimate != null && estimate.WorkerIndex >= 0 && estimate.ExpectedDailyOutput > 0f)
+                {
+                    int percent = (int)(estimate.ExpectedDailyOutput * 100f + .5f);
+                    var efficiency = Text($"효율 {percent}%", "workload-text");
+                    efficiency.AddToClassList(ProjectWUiProjection.EfficiencyClass(percent));
+                    workload.Add(efficiency);
+                }
+                label.Add(workload);
+            }
             label.EnableInClassList("is-complete", task.State == TaskState.Complete);
             labels.Add(label);
 

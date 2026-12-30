@@ -55,7 +55,7 @@ namespace ProjectW.MilestonePrototype
         public int InitialBaseSalary => balance.BaseSalary;
         public int VacationDays => balance.PersonnelVacationDays;
         public int PayrollIntervalDays => balance.PayrollIntervalDays;
-        public int NextPayrollDay => ((Day - 1) / balance.PayrollIntervalDays + 1) *
+        public int NextPayrollDay => IsCompany ? GameCalendar.SettlementDay(Day, CalendarOffset) : ((Day - 1) / balance.PayrollIntervalDays + 1) *
                                      balance.PayrollIntervalDays;
         public float InterruptionAndResumptionCostDays =>
             balance.InterruptionCostDays + balance.ResumptionCostDays;
@@ -3479,7 +3479,12 @@ namespace ProjectW.MilestonePrototype
 
         private void ApplyPayroll(DayReport report)
         {
-            if (Day % balance.PayrollIntervalDays != 0) return;
+            if (IsCompany)
+            {
+                if (Day != NextPayrollDay) return;
+                SettleCompanyAccounts();
+            }
+            else if (Day % balance.PayrollIntervalDays != 0) return;
             int payroll = TotalPayroll();
             ChangeFunds(-payroll, "급여");
             report.Lines.Add(IsCompany ? $"급여 지급: 월 기본급 합계 {Woon(payroll)}" : $"급여 지급: 월 기본급 합계 -{payroll}자원");
@@ -5677,6 +5682,13 @@ namespace ProjectW.MilestonePrototype
             if (IsCompany && group.CompanyKind == CompanyOpportunityKind.Research)
             {
                 CompleteCompanyWork(group);
+                return;
+            }
+            if (IsCompany && group.CompanyKind == CompanyOpportunityKind.Contract)
+            {
+                Company.PendingContracts += group.RewardCredits;
+                CompleteCompanyWork(group);
+                report.Lines.Add($"납품: {group.Name} · {Date(NextPayrollDay)} 입금 예정 {Woon(group.RewardCredits)}");
                 return;
             }
             ChangeFunds(group.RewardCredits, "업무 완료 수입 · " + group.Name);
