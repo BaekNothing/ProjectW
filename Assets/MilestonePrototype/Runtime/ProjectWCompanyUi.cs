@@ -125,6 +125,7 @@ namespace ProjectW.MilestonePrototype
 
         private void BuildCompanyDashboard()
         {
+            AddPolicySummary();
             CompanyState company = game.Company;
             CompanyFinanceSnapshot(out int income, out int spending, out int fixedCost, out int expectedBalance);
             int operatingProfit = income - spending;
@@ -202,6 +203,7 @@ namespace ProjectW.MilestonePrototype
             if (company.Pending != null)
             {
                 note.Add(Badge($"D{company.Pending.Expires} 응답 마감", "warning"));
+                AddClientMark(note, company.Pending.ClientId);
                 note.Add(Text(game.CompanyOpportunityName(company.Pending), "body"));
                 CompanyAction(note, "기회 검토", ShowCompanyOpportunity);
             }
@@ -220,6 +222,7 @@ namespace ProjectW.MilestonePrototype
             else if (nearest != null)
             {
                 note.Add(Badge($"D{nearest.HardDeadline} 업무 마감", DeadlineIntent(nearest)));
+                AddClientMark(note, nearest.ClientId);
                 note.Add(Text(nearest.Name, "body"));
                 CompanyAction(note, "일정 확인", () => Navigate("schedule"));
             }
@@ -586,6 +589,7 @@ namespace ProjectW.MilestonePrototype
             }
             var dialog = CreatePopupLayout("사업 기회", game.CompanyOpportunityName(opportunity),
                 out ScrollView scroll, out VisualElement footer);
+            AddClientBadge(scroll, opportunity.ClientId);
             string source = opportunity.Source == CompanyOpportunitySource.InternalPlan ? "내부 기획" : "외부 제안";
             scroll.Add(Text($"{source} · {game.CompanyRules.Industries[opportunity.Industry].Name} · 시장 수요 {opportunity.MarketDemand}", "body"));
             if (opportunity.PlannedDurationDays > 0)

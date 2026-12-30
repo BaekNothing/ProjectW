@@ -66,6 +66,7 @@ namespace ProjectW.MilestonePrototype
             Company.Experience[plan.Field] = 1;
             Company.Technology[plan.Field] = plan.Technology;
             Company.Clients[plan.Field] = plan.Clients;
+            RestoreClients();
             Company.NextOpportunityDay = Day + 14;
             Company.NextRivalDay = Day + 28;
             Company.FoundingStory = plan.Summary + " · " + CompanyRules.Industries[plan.Field].Name + " · " + Woon(Resources);
@@ -147,6 +148,43 @@ namespace ProjectW.MilestonePrototype
             return true;
         }
 
+        public void RunSalesPolicy()
+        {
+            if (!IsCompany || !CanAdvanceDay || Company.Ended || Company.SalesMode == 0 ||
+                Day < Company.NextSalesDay || MarketWorkActive(CompanyOpportunityKind.Prospecting)) return;
+            if (Company.SalesMode == 1)
+                foreach (WorkGroup work in Groups)
+                    if (work.State != WorkState.Complete && work.State != WorkState.Failed && IsWorkVisible(work)) return;
+
+            int field = Company.SalesTarget == 0 ? Company.PrimaryIndustry - 1 : -1;
+            if (Company.SalesTarget == 2) field = Company.SalesCursor % Company.Market.Length;
+            if (field < 0)
+            {
+                field = 0;
+                for (int i = 1; i < Company.Market.Length; i++)
+                    if (Company.Market[i] > Company.Market[field]) field = i;
+            }
+            int channel = Company.SalesChannel;
+            if (channel == 1 && Resources < 2)
+            {
+                if (!Company.VisitDeferred)
+                {
+                    const string notice = "기업 방문 보류 · 영업비 200,000 WN이 확보되면 재시도합니다.";
+                    SalesResult(notice);
+                    Log(notice);
+                    Company.VisitDeferred = true;
+                }
+                return;
+            }
+            bool fallback = channel == 2 && Company.Clients[field] == 0;
+            if (!StartProspecting(field, fallback ? 0 : channel)) return;
+            Company.VisitDeferred = false;
+            if (Company.SalesTarget == 2) Company.SalesCursor = (field + 1) % Company.Market.Length;
+            Company.NextSalesDay = Day + Company.SalesMode;
+            SalesResult(CompanyRules.Industries[field].Name +
+                (fallback ? " · 소개처가 없어 무료 플랫폼 탐색 시작" : " · 자동 영업 시작"));
+        }
+
         private void PrepareBid(WorkGroup group)
         {
             int field = group.CompanyIndustry;
@@ -165,7 +203,8 @@ namespace ProjectW.MilestonePrototype
                 PlannedDurationDays = ProjectDurationDays(1, industry.WorkDays, Company.Next(100)),
                 Reward = Math.Max(1, industry.ContractReward * demand / 100 * (channel == 1 ? 120 : 100) / 100),
                 BidChance = Math.Max(20, Math.Min(90, chance)) };
-            SalesResult(group.Name + " 완료 · 담당 영업 역량 " + skill + " · " + industry.Contract);
+            IdentifyClient(Company.Pending);
+            SalesResult(group.Name + " 완료 · 담당 영업 역량 " + skill + " · " + CompanyOpportunityName(Company.Pending));
         }
 
         public int QuoteChance(int tier) => Math.Max(5, Math.Min(98, Company.Pending.BidChance - tier * 18));
@@ -222,6 +261,7 @@ namespace ProjectW.MilestonePrototype
             Company.Pending = new CompanyOpportunity { Id = "rival-" + (++Company.OpportunitySequence),
                 Kind = CompanyOpportunityKind.Rival, Industry = field, Expires = Day + 5,
                 TargetServiceId = serviceId, ClientsAtRisk = risk, Cost = CompanyRules.MarketingCost };
+            if (string.IsNullOrEmpty(serviceId)) Company.Pending.RiskClientIds = ActiveClients(field, risk);
             Company.NextRivalDay = Day + 56;
             RecordCompanyEvent(CompanyOpportunityName(Company.Pending));
         }
@@ -244,22 +284,31 @@ namespace ProjectW.MilestonePrototype
                 bool service = !string.IsNullOrEmpty(offer.TargetServiceId);
                 string task = service ? "차별화 기능 개발" : "고객사 재계약 협상";
                 AddMarketTask(new WorkGroup { Id = offer.Id, CompanyIndustry = offer.Industry,
-                    CompanyKind = CompanyOpportunityKind.Defense, DefenseServiceId = offer.TargetServiceId,
+                    CompanyKind = CompanyOpportunityKind.Defense, DefenseServiceId = offer.TargetServiceId, RiskClientIds = offer.RiskClientIds,
                     Name = CompanyRules.Industries[offer.Industry].Name + " · " + task,
                     HardDeadline = Day + DefenseDays, ClientsAtRisk = offer.ClientsAtRisk, Urgent = true, Required = false },
                     task, service ? 0 : 5, DefenseWork);
             }
-            else LoseClients(offer.Industry, offer.TargetServiceId, offer.ClientsAtRisk, name);
+            else LoseClients(offer.Industry, offer.TargetServiceId, offer.ClientsAtRisk, name, offer.RiskClientIds);
             return true;
         }
 
-        private void LoseClients(int field, string serviceId, int risk, string reason)
+        private void LoseClients(int field, string serviceId, int risk, string reason, int[] targets = null)
         {
             if (string.IsNullOrEmpty(serviceId))
             {
-                int lost = Math.Min(Company.Clients[field], risk);
+                int lost = 0;
+                string names = "";
+                foreach (int id in targets ?? ActiveClients(field, risk))
+                {
+                    ClientAccount account = Client(id);
+                    if (account == null || !account.Active) continue;
+                    account.Active = false;
+                    names += (lost == 0 ? "" : ", ") + account.Name;
+                    lost++;
+                }
                 Company.Clients[field] -= lost;
-                SalesResult(reason + " · 거래처 " + lost + "곳 이탈");
+                SalesResult(reason + " · 거래처 " + lost + "곳 이탈 " + names);
                 return;
             }
             foreach (CompanyService service in Company.Services)
@@ -278,9 +327,10 @@ namespace ProjectW.MilestonePrototype
         {
             if (string.IsNullOrEmpty(group.CompanyOpportunityId)) return;
             if (group.CompanyKind == CompanyOpportunityKind.Defense)
-                LoseClients(group.CompanyIndustry, group.DefenseServiceId, group.ClientsAtRisk, group.Name + " 기한 초과");
+                LoseClients(group.CompanyIndustry, group.DefenseServiceId, group.ClientsAtRisk, group.Name + " 기한 초과", group.RiskClientIds);
             if (group.CompanyKind == CompanyOpportunityKind.Contract && Company.Clients[group.CompanyIndustry] > 0)
-                LoseClients(group.CompanyIndustry, null, 1, group.Name + " 납품 실패");
+                LoseClients(group.CompanyIndustry, null, 1, group.Name + " 납품 실패",
+                    Client(group.ClientId)?.Active == true ? new[] { group.ClientId } : null);
             if (group.CompanyKind == CompanyOpportunityKind.Prospecting)
                 SalesResult(group.Name + " · 기한 내 상담 실패");
         }
@@ -312,6 +362,8 @@ namespace ProjectW.MilestonePrototype
                     var startup = new MilestoneSimulation(TaskSystemDataLoader.Load(), game.Company.Seed, selected);
                     startup.Company.RunId = game.Company.RunId;
                     startup.Company.Name = game.Company.Name;
+                    startup.Company.ChoosingPolicy = true;
+                    startup.Company.SalesMode = 1;
                     startup.SetAutomaticOperations(automationEnabled);
                     if (!ProjectWSaveStore.SaveCampaign(CampaignSaveKey, startup.CreateSnapshot()))
                     {
@@ -332,10 +384,93 @@ namespace ProjectW.MilestonePrototype
             ShowModal(overlay, dialog);
         }
 
+        private static readonly string[] Channels = { "플랫폼 탐색 · 무료", "기업 방문 · 회당 200,000 WN", "거래처 소개 · 무료" };
+        private static readonly string[] Targets = { "주력 우선", "시장 유망 분야", "전체 순환" };
+        private static readonly int[] Modes = { 0, 1, 7, 14, 30 };
+        private static string SalesTiming(int mode) => mode == 0 ? "수동" : mode == 1 ? "일이 없을 때" : mode + "일마다";
+        private string PrimaryName(int primary) => primary == 0 ? "미지정" : game.CompanyRules.Industries[primary - 1].Name;
+
+        private void AddPolicySummary()
+        {
+            CompanyState state = game.Company;
+            var row = Box("company-section-tabs");
+            CompanyAction(row, "경영 정책  ·  " + PrimaryName(state.PrimaryIndustry) + "  /  " +
+                SalesTiming(state.SalesMode) + "  /  " + Channels[state.SalesChannel], ShowPolicy);
+            pageContent.Add(row);
+        }
+
+        private void ShowPolicy()
+        {
+            if (HasOpenPopup()) return;
+            CompanyState state = game.Company;
+            bool initial = state.ChoosingPolicy;
+            int primary = state.PrimaryIndustry, mode = state.SalesMode, target = state.SalesTarget, channel = state.SalesChannel;
+            var overlay = Box("modal-overlay");
+            var dialog = CreatePopupLayout(initial ? "창업 정책 설정" : "경영 정책",
+                "주력 분야의 제안과 내부 기획 가중치 +50%  ·  회사에서 언제든 변경 가능",
+                out ScrollView scroll, out VisualElement footer);
+            var fields = Box("company-section-tabs");
+            var times = Box("company-section-tabs");
+            var methods = Box("company-section-tabs");
+            var targets = Box("company-section-tabs");
+            scroll.Add(Text("주력 분야", "summary-title"));
+            scroll.Add(fields);
+            scroll.Add(Text("영업 실행", "summary-title"));
+            scroll.Add(times);
+            scroll.Add(Text("영업 방식", "summary-title"));
+            scroll.Add(methods);
+            scroll.Add(Text("영업 대상", "summary-title"));
+            scroll.Add(targets);
+            scroll.Add(Text("주력 미지정 시 유망 분야를 선택합니다. 소개처가 없으면 무료 탐색으로 전환합니다. 영업 업무만 생성하며 견적과 계약은 직접 결정합니다.", "body"));
+            void Refresh()
+            {
+                fields.Clear(); times.Clear(); methods.Clear(); targets.Clear();
+                for (int i = 0; i <= state.Market.Length; i++)
+                {
+                    int n = i;
+                    PolicyChoice(fields, PrimaryName(n), primary == n, () => { primary = n; Refresh(); });
+                }
+                foreach (int n in Modes)
+                    PolicyChoice(times, SalesTiming(n), mode == n, () => { mode = n; Refresh(); });
+                for (int i = 0; i < Channels.Length; i++)
+                {
+                    int n = i;
+                    PolicyChoice(methods, Channels[n], channel == n, () => { channel = n; Refresh(); });
+                    PolicyChoice(targets, Targets[n], target == n, () => { target = n; Refresh(); });
+                }
+            }
+            Refresh();
+            if (!initial) CompanyAction(footer, "취소", () => ClosePopup(overlay));
+            CompanyAction(footer, initial ? "창업하기" : "적용", () =>
+            {
+                if (primary != state.PrimaryIndustry) game.SetCompanyPrimaryIndustry(primary - 1);
+                if (mode != state.SalesMode || initial) state.NextSalesDay = game.Day + (mode > 1 ? mode : 0);
+                state.ChoosingPolicy = false;
+                state.SalesMode = mode;
+                state.SalesChannel = channel;
+                state.SalesTarget = target;
+                if (channel != 1 || mode == 0) state.VisitDeferred = false;
+                game.RunSalesPolicy();
+                ClosePopup(overlay);
+                SaveAndRefresh(activePage);
+            });
+            ShowModal(overlay, dialog);
+        }
+
+        private void PolicyChoice(VisualElement row, string label, bool selected, Action choose)
+        {
+            Button option = ActionButton(label, selected ? "primary" : "secondary");
+            option.clicked += choose;
+            row.Add(option);
+        }
+
         private void BuildSalesDesk()
         {
             CompanyState company = game.Company;
             var desk = Section("직접 영업", "아래 산업에서 주력 분야를 바꾸면 영업 대상도 바뀝니다.");
+            if (company.SalesMode > 1)
+                desk.Add(Text(SalesTiming(company.SalesMode) + " · 다음 자동 영업 D" +
+                    Math.Max(company.NextSalesDay, game.Day) + " 이후 · " + Targets[company.SalesTarget], "body"));
             if (!string.IsNullOrEmpty(company.FoundingStory)) desk.Add(Text(company.FoundingStory, "muted"));
             if (!string.IsNullOrEmpty(company.SalesReport)) desk.Add(Text(company.SalesReport, "muted"));
             int field = company.PrimaryIndustry - 1;
@@ -354,6 +489,8 @@ namespace ProjectW.MilestonePrototype
                 desk.Add(Text("기업 방문은 기준액 +20%, 수주율 +12%p입니다. 소개는 거래처 1곳부터 가능하며 수주율이 20%p 오릅니다. 표준 견적 수주율 상한은 90%입니다.", "muted"));
             }
             else desk.Add(Text("영업할 산업을 주력 분야로 지정하세요.", "body"));
+            CompanyAction(desk, "경영 정책", ShowPolicy);
+            CompanyAction(desk, "거래처 명부 · 거래 이력", ShowClients);
             pageContent.Add(desk);
         }
 
@@ -382,6 +519,7 @@ namespace ProjectW.MilestonePrototype
             bool rival = offer.Kind == CompanyOpportunityKind.Rival;
             var dialog = CreatePopupLayout(rival ? "긴급 속보   ·   D" + game.Day + "   /   일시정지" : "직접 영업 · 견적 제출",
                 rival ? null : game.CompanyOpportunityName(offer), out ScrollView scroll, out VisualElement footer);
+            AddClientBadge(scroll, offer.ClientId);
             if (rival)
             {
                 overlay.AddToClassList("crisis-overlay");
@@ -404,6 +542,8 @@ namespace ProjectW.MilestonePrototype
                 Label risk = Text("대응하지 않으면 " + atRisk + " 이탈", "summary-title");
                 risk.AddToClassList("crisis-risk");
                 scroll.Add(risk);
+                if (offer.RiskClientIds != null)
+                    foreach (int id in offer.RiskClientIds) AddClientBadge(scroll, id);
                 bool affordable = game.Resources >= offer.Cost;
                 scroll.Add(Text((affordable ? "프로모션으로 즉시 이탈을 막을 수 있습니다. " : "프로모션 자금이 부족합니다. ") +
                     "직접 대응은 " + MilestoneSimulation.DefenseWork + "인일이 필요하며 기한을 넘기면 이탈합니다.", "muted"));

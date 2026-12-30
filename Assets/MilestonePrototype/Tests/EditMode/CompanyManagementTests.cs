@@ -23,6 +23,172 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void SalesPolicyWaitsForConfirmationAndRespectsDecisionsAndCosts()
+        {
+            var game = Startup(3);
+            var state = game.Company;
+            state.ChoosingPolicy = true;
+            state.SalesMode = 1;
+            state.SalesChannel = 2;
+            state.PrimaryIndustry = 1;
+            state.Clients[0] = 0;
+            Assert.That(game.CanAdvanceDay, Is.False);
+            game.RunSalesPolicy();
+            Assert.That(game.Groups, Is.Empty);
+            state.ChoosingPolicy = false;
+            game.GrantFirstClientOpportunity();
+            game.RunSalesPolicy();
+            Assert.That(game.Groups, Is.Empty);
+            game.DecideCompanyOpportunity(false);
+            game.RunSalesPolicy();
+            Assert.That(game.Groups[0].SalesChannel, Is.Zero);
+            var restored = Reload(game);
+            Assert.That(restored.Company.SalesMode, Is.EqualTo(1));
+            Assert.That(restored.Company.SalesChannel, Is.EqualTo(2));
+            restored.Company.NextSalesDay = 1;
+            restored.RunSalesPolicy();
+            Assert.That(restored.Groups.Count, Is.EqualTo(1));
+        }
+
+        [TestCase(7)]
+        [TestCase(14)]
+        [TestCase(30)]
+        public void PeriodicVisitsStartOnlyWhenDueAndChargeOnce(int interval)
+        {
+            var game = Startup(3);
+            game.Company.SalesMode = interval;
+            game.Company.SalesChannel = 1;
+            game.Company.SalesTarget = 2;
+            game.Company.NextSalesDay = game.Day + 1;
+            int cash = game.Resources;
+            game.RunSalesPolicy();
+            Assert.That(game.Groups, Is.Empty);
+            game.Company.NextSalesDay = game.Day;
+            game.RunSalesPolicy();
+            game.RunSalesPolicy();
+            Assert.That(game.Resources, Is.EqualTo(cash - 2));
+            Assert.That(game.Company.SalesCursor, Is.EqualTo(1));
+            Assert.That(Reload(game).Company.NextSalesDay, Is.EqualTo(game.Day + interval));
+        }
+
+        [Test]
+        public void RenewalKeepsIdentityAndAccumulatesDeliveryHistory()
+        {
+            var game = Startup(3);
+            game.Company.Clients[0] = 1;
+            game.Company.OpportunitySequence = 2;
+            game.GrantFirstClientOpportunity();
+            int id = game.Company.Pending.ClientId;
+            string name = game.Client(id).Name;
+            Assert.That(game.Client(id).Active, Is.True);
+            int price = game.Company.Pending.Reward;
+            game = Reload(game);
+            Assert.That(game.Client(id).Name, Is.EqualTo(name));
+            game.DecideCompanyOpportunity(true);
+            game.Company.NextOpportunityDay = 100;
+            foreach (var task in game.Tasks) task.RequiredWork = 1;
+            for (int i = 0; i < 16 && !game.Groups[0].RewardClaimed; i++) game.AdvanceDay();
+            Assert.That(game.Client(id).Deliveries, Is.EqualTo(1));
+            Assert.That(game.Client(id).Revenue, Is.EqualTo(price));
+            Assert.That(game.Company.Clients[0], Is.EqualTo(1));
+            Assert.That(game.Mail.Exists(letter => letter.From == name), Is.True);
+        }
+
+        [Test]
+        public void LeaveForecastPropagatesAcrossStagesAndSkipsWeekends()
+        {
+            var game = Startup(3);
+            game.GrantFirstClientOpportunity();
+            game.DecideCompanyOpportunity(true);
+            foreach (var task in game.Tasks)
+            {
+                task.RequiredWork = 1;
+                task.ScheduledWorker = 0;
+            }
+            var work = game.Groups[0];
+            work.SoftDeadline = 5;
+            work.HardDeadline = 7;
+            string impact = game.LeaveImpact(0, 1, 5, true, out string focus, out bool hard);
+            Assert.That(impact, Does.Contain(work.Name));
+            Assert.That(focus, Is.EqualTo(game.Tasks[game.Tasks.Count - 1].Id));
+            Assert.That(hard, Is.True);
+            Assert.That(game.Crew[0].PlannedLeaveStartDay, Is.Zero);
+            work.SoftDeadline = 100;
+            Assert.That(game.LeaveImpact(0, 1, 5, true, out _, out _), Is.Empty);
+        }
+
+        [Test]
+        public void AnnualRiskPausesUntilAcknowledgedAndSurvivesReload()
+        {
+            var game = Startup(3);
+            var snapshot = game.CreateSnapshot();
+            snapshot.Day = 94;
+            Assert.That(game.Restore(snapshot), Is.True);
+            game.GrantFirstClientOpportunity();
+            game.DecideCompanyOpportunity(true);
+            foreach (var task in game.Tasks) task.ScheduledWorker = 0;
+            game.Groups[0].SoftDeadline = 95;
+            game.Groups[0].HardDeadline = 96;
+            Assert.That(game.TryScheduleAnnualLeave(0), Is.True);
+            var restored = Reload(game);
+            Assert.That(restored.Company.LeaveWarning, Does.Contain(game.Groups[0].Name));
+            Assert.That(restored.Company.LeaveHardRisk, Is.True);
+            Assert.That(restored.CanAdvanceDay, Is.False);
+            restored.Company.LeaveWarning = null;
+            Assert.That(restored.CanAdvanceDay, Is.True);
+        }
+
+        [Test]
+        public void VisitWithoutFundsNotifiesOnceAndPreservesTheSchedule()
+        {
+            var game = Startup(3);
+            var snapshot = game.CreateSnapshot();
+            snapshot.Resources = 1;
+            Assert.That(game.Restore(snapshot), Is.True);
+            game.Company.SalesMode = 1;
+            game.Company.SalesChannel = 1;
+            game.RunSalesPolicy();
+            game.RunSalesPolicy();
+            Assert.That(game.SystemLog.FindAll(log => log.Contains("기업 방문 보류")).Count, Is.EqualTo(1));
+            Assert.That(game.SystemLog.Exists(log => log.Contains("기업 방문 보류") &&
+                NotificationCenter.ShowActivityCard(log)), Is.True);
+            Assert.That(game.Groups, Is.Empty);
+            Assert.That(game.Resources, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void PolicyAndLeaveModalsRestoreOnTheCompanyDesktop()
+        {
+            var host = new GameObject("Policy UI test");
+            try
+            {
+                var ui = host.AddComponent<ProjectWUiController>();
+                var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                var game = Startup(2);
+                game.Company.ChoosingPolicy = true;
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var type = typeof(ProjectWUiController);
+                type.GetField("game", flags).SetValue(ui, game);
+                type.GetField("root", flags).SetValue(ui, tree);
+                type.GetField("appRoot", flags).SetValue(ui, tree.Q<VisualElement>("app-root"));
+                type.GetMethod("BindShell", flags).Invoke(ui, null);
+                tree.Q<VisualElement>("desktop-screen").style.display = DisplayStyle.Flex;
+                type.GetMethod("Navigate", flags).Invoke(ui, new object[] { "codex" });
+                var modal = tree.Q<VisualElement>("modal-host");
+                var buttons = modal.Query<Button>().ToList();
+                Assert.That(buttons.Exists(b => b.text == "창업하기"), Is.True);
+                Assert.That(buttons.Exists(b => b.text == "14일마다"), Is.True);
+                modal.Clear();
+                game.Company.ChoosingPolicy = false;
+                game.Company.LeaveWarning = "납기 지연";
+                type.GetMethod("ShowBlockingModalIfNeeded", flags).Invoke(ui, null);
+                Assert.That(modal.Query<Button>().ToList().Exists(b => b.text == "일정 확인"), Is.True);
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
         public void CompanyShellRoutesMarketAndOffersThreeTeams()
         {
             var host = new GameObject("Founding UI test");

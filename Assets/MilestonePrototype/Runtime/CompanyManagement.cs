@@ -88,6 +88,8 @@ namespace ProjectW.MilestonePrototype
     public sealed class CompanyOpportunity
     {
         public string Id;
+        public int ClientId;
+        public int[] RiskClientIds;
         public string SponsoredName;
         public int BidChance;
         public int ClientsAtRisk;
@@ -134,10 +136,32 @@ namespace ProjectW.MilestonePrototype
     }
 
     [Serializable]
+    public sealed class ClientAccount
+    {
+        public int Field;
+        public string Name;
+        public int Mark;
+        public bool Active;
+        public int Deliveries;
+        public int Revenue;
+    }
+
+    [Serializable]
     public sealed class CompanyState
     {
         public int RunId;
         public bool ChoosingTeam;
+        public bool ChoosingPolicy;
+        public int SalesMode; // 0 manual, 1 idle, otherwise interval in days
+        public int SalesChannel;
+        public int SalesTarget;
+        public int SalesCursor;
+        public int NextSalesDay;
+        public bool VisitDeferred;
+        public string LeaveWarning;
+        public string LeaveTaskId;
+        public bool LeaveHardRisk;
+        public ClientAccount[] Accounts;
         public string FoundingStory;
         public int[] Clients;
         public int NextRivalDay;

@@ -273,6 +273,7 @@ namespace ProjectW.MilestonePrototype
                         Company.Pending.SponsorAttribution = collaboration.Attribution;
                         break;
                     }
+            IdentifyClient(Company.Pending);
             Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval + Company.Next(4);
         }
 
@@ -337,6 +338,7 @@ namespace ProjectW.MilestonePrototype
                 PlannedDurationDays = ProjectDurationDays(1, CompanyRules.Industries[0].WorkDays, 0),
                 RequiredCapacity = CompanyRules.Industries[0].ContractCapacity,
                 MarketDemand = Company.Market[0] };
+            IdentifyClient(Company.Pending);
             Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval;
         }
 
@@ -397,7 +399,7 @@ namespace ProjectW.MilestonePrototype
                 case CompanyOpportunityKind.Grant: return industry.Name + " 지원사업";
                 case CompanyOpportunityKind.Investment: return "외부 투자 제안";
                 case CompanyOpportunityKind.Loan: return "금융 조달 제안";
-                default: return industry.Contract;
+                default: return ClientTitle(opportunity.ClientId, industry.Contract);
             }
         }
 
@@ -448,7 +450,7 @@ namespace ProjectW.MilestonePrototype
                 ? opportunity.PlannedDurationDays
                 : Math.Max(3, industry.WorkDays * Math.Max(1, opportunity.Scale));
             var group = new WorkGroup { Id = id, Name = name, CompanyOpportunityId = id,
-                CompanyKind = opportunity.Kind, CompanyIndustry = opportunity.Industry,
+                CompanyKind = opportunity.Kind, CompanyIndustry = opportunity.Industry, ClientId = opportunity.ClientId,
                 CompanyScale = Math.Max(1, opportunity.Scale), CompanyPlannedDurationDays = duration,
                 SoftDeadline = Day + duration, HardDeadline = Day + duration + Math.Max(7, duration / 2),
                 RewardCredits = opportunity.Reward, SoftPenaltyCredits = opportunity.Reward / 10,
@@ -513,7 +515,7 @@ namespace ProjectW.MilestonePrototype
             int portfolioGain = Math.Max(1, group.CompanyScale);
             if (group.CompanyKind == CompanyOpportunityKind.Contract)
             {
-                Company.Clients[industry]++;
+                DeliverContract(group);
                 Company.Experience[industry] += portfolioGain;
                 Company.Portfolio[industry] += portfolioGain;
             }
@@ -644,6 +646,7 @@ namespace ProjectW.MilestonePrototype
                 EndCompany("부도");
             CheckRival();
             GenerateCompanyOpportunity();
+            RunSalesPolicy();
         }
 
         public bool EndCompany(string reason)

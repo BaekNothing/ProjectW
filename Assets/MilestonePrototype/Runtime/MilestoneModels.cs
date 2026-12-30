@@ -195,6 +195,8 @@ namespace ProjectW.MilestonePrototype
         public int SalesChannel;
         public string DefenseServiceId;
         public int ClientsAtRisk;
+        public int ClientId;
+        public int[] RiskClientIds;
         public int CompanyIndustry = -1;
         public int CompanyScale = 1;
         public int CompanyPlannedDurationDays;
@@ -677,6 +679,7 @@ namespace ProjectW.MilestonePrototype
     [Serializable]
     public sealed class MailEvent
     {
+        public int ClientId;
         public string Id;
         public int ArrivalDay;
         public string From;

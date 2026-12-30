@@ -161,7 +161,7 @@ namespace ProjectW.MilestonePrototype
         public MailEvent PendingPersonnelRequest => Mail.FirstOrDefault(mail =>
             mail.IsPersonnelRequest && !mail.Resolved && mail.ArrivalDay <= Day);
         public bool HasPendingPersonnelDecision => PendingPersonnelRequest != null;
-        public bool CanAdvanceDay => !IsLost && (!IsCompany || (!Company.ChoosingTeam && Company.Pending == null)) && !MustResolveCriticalChoice &&
+        public bool CanAdvanceDay => !IsLost && (!IsCompany || (!Company.ChoosingTeam && !Company.ChoosingPolicy && string.IsNullOrEmpty(Company.LeaveWarning) && Company.Pending == null)) && !MustResolveCriticalChoice &&
                                      !HasPendingIncidentDecision && !HasPendingPersonnelDecision;
 
         public int NextEventDay
@@ -2198,13 +2198,20 @@ namespace ProjectW.MilestonePrototype
             if (!CanScheduleLeave(member)) return false;
             int days = Math.Min(balance.PersonnelVacationDays, AnnualLeaveRemaining(member));
             if (days <= 0) return false;
+            int start = Day + Math.Max(1, balance.PersonnelVacationLeadDays);
+            while (IsWeekendDay(start)) start++;
+            string warning = LeaveImpact(crewIndex, start, days, true, out string firstTask, out bool hard);
+            if (!string.IsNullOrEmpty(warning))
+            {
+                if (string.IsNullOrEmpty(Company.LeaveWarning)) Company.LeaveTaskId = firstTask;
+                Company.LeaveHardRisk |= hard;
+                Company.LeaveWarning += member.Name + " · 연차 D" + start + "부터 " + days + "근무일\n" + warning;
+            }
             int year = Math.Max(0, CrewTenureDays(member) - 1) / 365;
             if (member.AnnualLeaveYear != year) member.AnnualLeaveUsed = 0;
             member.AnnualLeaveYear = year;
             member.AnnualLeaveUsed += days;
             member.PlannedLeaveDays = days;
-            int start = Day + Math.Max(1, balance.PersonnelVacationLeadDays);
-            while (IsWeekendDay(start)) start++;
             member.PlannedLeaveStartDay = start;
             string notice = $"연차 사용: {member.Name} · D{start:00}부터 {days}근무일 · 잔여 {AnnualLeaveRemaining(member)}일";
             member.History.Add($"DAY {Day}: {notice}");
@@ -3620,8 +3627,97 @@ namespace ProjectW.MilestonePrototype
             };
         }
 
-        public TaskScheduleEstimate[] BuildPrioritySchedule()
+        public string SpecialLeaveImpact(MailEvent request, out bool hard)
         {
+            int days = request.PersonnelKind == PersonnelRequestKind.Illness ? balance.PersonnelSickLeaveDays : 3;
+            return LeaveImpact(request.PersonnelCrewIndex, Day, days, false, out _, out hard);
+        }
+
+        public string LeaveImpact(int worker, int start, int days, bool annual, out string firstTask, out bool hard)
+        {
+            firstTask = null;
+            hard = false;
+            if (!IsCompany || worker < 0 || worker >= Crew.Count || days <= 0) return "";
+            TaskScheduleEstimate[] before = BuildPrioritySchedule();
+            TaskScheduleEstimate[] after = PriorityCalendar(before, worker, start, days, annual);
+            string warning = "";
+            foreach (WorkGroup work in Groups)
+            {
+                if (!IsWorkVisible(work) || work.State == WorkState.Complete || work.State == WorkState.Failed ||
+                    work.SoftDeadline <= 0) continue;
+                int previous = 0, projected = 0;
+                string critical = null;
+                foreach (WorkTask task in Tasks)
+                {
+                    if (task.GroupId != work.Id || !task.Required || task.State == TaskState.Complete) continue;
+                    TaskScheduleEstimate old = FindPriorityEstimate(before, before.Length, task.Id);
+                    TaskScheduleEstimate next = FindPriorityEstimate(after, after.Length, task.Id);
+                    if (old == null || next == null) continue;
+                    previous = Math.Max(previous, old.CompletionDay);
+                    if (next.CompletionDay <= projected) continue;
+                    projected = next.CompletionDay;
+                    critical = task.Id;
+                }
+                if (projected <= previous || projected <= work.SoftDeadline) continue;
+                bool severe = work.HardDeadline > 0 && projected > work.HardDeadline;
+                if (firstTask == null || (severe && !hard)) firstTask = critical;
+                hard |= severe;
+                warning += work.Name + " · D" + previous + " → D" + projected + " (+" + (projected - previous) +
+                    "일)\n소프트 마감 D" + work.SoftDeadline + " · " + (projected - work.SoftDeadline) +
+                    "일 초과 / 하드 마감 D" + work.HardDeadline +
+                    (severe ? " · " + (projected - work.HardDeadline) + "일 초과" : "") + "\n\n";
+            }
+            return warning;
+        }
+
+        private static int LeaveEnd(int start, int days, bool annual)
+        {
+            while (days > 0)
+            {
+                if (!annual || !IsWeekendDay(start)) days--;
+                start++;
+            }
+            return start;
+        }
+
+        public TaskScheduleEstimate[] BuildPrioritySchedule() => PriorityCalendar(null, -1, 0, 0, false);
+
+        private TaskScheduleEstimate[] PriorityCalendar(TaskScheduleEstimate[] baseline, int leaveWorker,
+            int leaveStart, int leaveDays, bool annual)
+        {
+            // Compare the same staffing plan twice. Only the worker's calendar changes.
+            void ApplyCalendar(WorkTask task, TaskScheduleEstimate estimate)
+            {
+                if (!IsCompany || estimate.WorkerIndex < 0) return;
+                int index = estimate.WorkerIndex;
+                CrewMember member = Crew[index];
+                int free = Math.Max(Day + member.InjuryDays, LeaveEnd(Day, member.PersonalLeaveDays,
+                    member.ActiveAbsenceKind == PersonnelRequestKind.Vacation));
+                if (index == leaveWorker && !annual) free = Math.Max(free, leaveStart + leaveDays);
+                int start = index == leaveWorker && annual ? leaveStart : member.PlannedLeaveStartDay;
+                int length = index == leaveWorker && annual ? leaveDays :
+                    member.PlannedLeaveDays > 0 ? member.PlannedLeaveDays : VacationDays;
+                if (start > 0)
+                {
+                    start = Math.Max(free, start);
+                    while (IsWeekendDay(start)) start++;
+                }
+                int until = start > 0 ? LeaveEnd(start, length, true) : 0;
+                int day = Math.Max(estimate.StartDay, free);
+                int remaining = Math.Max(1, estimate.DurationDays);
+                bool allOut = ParentWork(task)?.AllOut == true;
+                while (remaining > 0)
+                {
+                    bool weekend = IsWeekendDay(day);
+                    if ((!weekend || allOut) && !(day >= start && day < until))
+                    {
+                        if (remaining == estimate.DurationDays) estimate.StartDay = day;
+                        remaining--;
+                    }
+                    day++;
+                }
+                estimate.CompletionDay = day - 1;
+            }
             var estimates = new TaskScheduleEstimate[Tasks.Count];
             int estimateCount = 0;
             var workerFreeDay = new int[Crew.Count];
@@ -3638,19 +3734,29 @@ namespace ProjectW.MilestonePrototype
                     StartReason = "완료된 실제 일정"
                 };
 
+            // A parallel successor may already have an owner before its prerequisite finishes.
+            bool WaitsForDependency(WorkTask task)
+            {
+                if (!IsCompany || !task.IsParallelAssignment) return false;
+                string[] predecessors = ParentWork(task)?.PredecessorIds;
+                return !string.IsNullOrEmpty(task.PrerequisiteId) ||
+                    (predecessors != null && predecessors.Length > 0);
+            }
             foreach (WorkTask task in Tasks.Where(candidate => candidate.AssignedCharacter >= 0 &&
-                         candidate.State != TaskState.Complete && candidate.State != TaskState.Failed))
+                         candidate.State != TaskState.Complete && candidate.State != TaskState.Failed &&
+                         !WaitsForDependency(candidate)))
             {
                 int worker = task.AssignedCharacter;
                 TaskScheduleEstimate estimate = EstimateSchedule(task.Id, worker);
                 if (estimate == null) continue;
                 estimate.TaskId = task.Id;
+                ApplyCalendar(task, estimate);
                 estimates[estimateCount++] = estimate;
                 if (!task.IsParallelAssignment)
                     workerFreeDay[worker] = Math.Max(workerFreeDay[worker], estimate.CompletionDay + 1);
             }
 
-            List<WorkTask> pending = Tasks.Where(task => task.AssignedCharacter < 0 &&
+            List<WorkTask> pending = Tasks.Where(task => (task.AssignedCharacter < 0 || WaitsForDependency(task)) &&
                     task.State != TaskState.Complete && task.State != TaskState.Failed &&
                     IsWorkVisible(ParentWork(task)))
                 .OrderBy(task => ParentWork(task)?.Priority ?? int.MaxValue)
@@ -3663,11 +3769,13 @@ namespace ProjectW.MilestonePrototype
                 {
                     int dependencyDay;
                     if (!TryPriorityDependencyDay(task, estimates, estimateCount, out dependencyDay)) continue;
-                    int worker = PriorityScheduleWorker(task, workerFreeDay);
+                    int worker = task.AssignedCharacter >= 0 ? task.AssignedCharacter :
+                        baseline == null ? PriorityScheduleWorker(task, workerFreeDay)
+                        : FindPriorityEstimate(baseline, baseline.Length, task.Id)?.WorkerIndex ?? -1;
                     float output = worker >= 0 ? ExpectedDailyOutput(task, worker) : 1f;
                     int start = Math.Max(Day, dependencyDay);
                     if (task.ScheduledDay > 0) start = Math.Max(start, task.ScheduledDay);
-                    if (worker >= 0) start = Math.Max(start, workerFreeDay[worker]);
+                    if (worker >= 0 && !task.IsParallelAssignment) start = Math.Max(start, workerFreeDay[worker]);
                     int duration = CeilPositive(task.RemainingWork / output);
                     int completion = start + Math.Max(0, duration - 1);
                     estimates[estimateCount++] = new TaskScheduleEstimate
@@ -3681,7 +3789,9 @@ namespace ProjectW.MilestonePrototype
                         CompletionDay = completion,
                         StartReason = "작업 우선순위와 인력 가용일 기준 예상"
                     };
-                    if (worker >= 0) workerFreeDay[worker] = completion + 1;
+                    TaskScheduleEstimate planned = estimates[estimateCount - 1];
+                    ApplyCalendar(task, planned);
+                    if (worker >= 0 && !task.IsParallelAssignment) workerFreeDay[worker] = planned.CompletionDay + 1;
                     pending.Remove(task);
                     plannedAny = true;
                 }
@@ -4321,6 +4431,7 @@ namespace ProjectW.MilestonePrototype
             Resources = Math.Max(0, snapshot.Resources);
             Tasks.Clear(); Tasks.AddRange(snapshot.Tasks);
             Groups.Clear(); Groups.AddRange(snapshot.Groups);
+            if (IsCompany) RestoreClients();
             Crew.Clear();
             int restoredCrewCount = snapshot.Crew.Length;
             var restoredCrew = new CrewMember[restoredCrewCount];

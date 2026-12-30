@@ -920,6 +920,7 @@ namespace ProjectW.MilestonePrototype
         {
             var label = Box("gantt-work-label");
             var title = Box("gantt-label-title-row");
+            AddClientMark(title, work.ClientId);
             title.Add(Text(work.Name, "gantt-work-title"));
             bool risk = DeskMotionState.DeadlineRisk(work, game.Day);
             Label due = Badge(ProjectWUiProjection.WorkDeadlineLabel(work, game.Day), risk ? "error" : DeadlineIntent(work));
@@ -1687,6 +1688,7 @@ namespace ProjectW.MilestonePrototype
             float output = tasks.Where(task => task.Required).Sum(task => Math.Min(task.Progress, task.EffectiveRequiredWork));
             int completedTasks = tasks.Count(task => task.State == TaskState.Complete);
             var card = Section(work.Name, WorkHistoryEvaluation(work, endDay));
+            AddClientBadge(card, work.ClientId);
             card.Add(Badge(WorkStateLabel(work.State), work.State == WorkState.Complete ? "success" :
                 work.State == WorkState.Failed ? "error" : "accent"));
             if (work.RewardClaimed) card.Add(Badge(game.IsCompany ? $"보상 +{MilestoneSimulation.Woon(work.RewardCredits)}" : $"보상 +{work.RewardCredits}", "success"));
@@ -1976,6 +1978,7 @@ namespace ProjectW.MilestonePrototype
             reader.AddToClassList("desk-note");
             if (selected != null)
             {
+                AddClientMark(reader, selected.ClientId);
                 reader.Add(Text(selected.Body, "body"));
                 if (!string.IsNullOrEmpty(selected.Instruction))
                     reader.Add(Text(selected.Instruction, "muted"));
@@ -2917,6 +2920,7 @@ namespace ProjectW.MilestonePrototype
         {
             if (desktopScreen == null || desktopScreen.style.display != DisplayStyle.Flex) return;
             if (game.IsCompany && game.Company.ChoosingTeam) { ShowFounders(); return; }
+            if (game.IsCompany && game.Company.ChoosingPolicy) { ShowPolicy(); return; }
             if (game.IsCompany && game.Company.Ended) { ShowCompanyEnd(); return; }
             if (game.IsCompany && game.Company.Pending != null) { ShowCompanyOpportunity(); return; }
             if (game.IsLost)
@@ -2925,7 +2929,42 @@ namespace ProjectW.MilestonePrototype
                 return;
             }
             if (game.IsCompany && game.HasPendingCriticalChoice) { ShowCompanyStory(); return; }
+            if (game.IsCompany && !string.IsNullOrEmpty(game.Company.LeaveWarning))
+            {
+                ShowLeaveWarning();
+                return;
+            }
             ShowIncidentModalIfNeeded();
+        }
+
+        private void ShowLeaveWarning()
+        {
+            const string key = "leave-risk";
+            if (modalHost.Q<VisualElement>(key) != null) return;
+            var overlay = Box("modal-overlay");
+            overlay.name = key;
+            var dialog = CreatePopupLayout("연차로 인한 납기 지연 예상", "자동 진행 일시정지 · 현재 배정 기준",
+                out ScrollView scroll, out VisualElement footer);
+            AddLeaveRisk(scroll, game.Company.LeaveWarning, game.Company.LeaveHardRisk);
+            void Dismiss(bool schedule)
+            {
+                if (schedule) focusedTaskId = game.Company.LeaveTaskId;
+                game.Company.LeaveWarning = null;
+                game.Company.LeaveTaskId = null;
+                game.Company.LeaveHardRisk = false;
+                ClosePopup(overlay);
+                SaveAndRefresh(schedule ? "schedule" : activePage);
+            }
+            CompanyAction(footer, "일정 확인", () => Dismiss(true));
+            CompanyAction(footer, "확인", () => Dismiss(false));
+            ShowModal(overlay, dialog);
+        }
+
+        private static void AddLeaveRisk(VisualElement parent, string warning, bool hard)
+        {
+            if (string.IsNullOrEmpty(warning)) return;
+            parent.Add(Badge(hard ? "하드 마감 초과 예상" : "소프트 마감 초과 예상", hard ? "error" : "warning"));
+            parent.Add(Text(warning, "body"));
         }
 
         private void ShowGameOverModal()
@@ -2995,6 +3034,11 @@ namespace ProjectW.MilestonePrototype
             scroll.Add(Badge("자동 진행 일시정지", request.PersonnelKind == PersonnelRequestKind.JobChange
                 ? "error" : "warning"));
             scroll.Add(Text(request.Body, "body"));
+            if (leaveApproval)
+            {
+                string warning = game.SpecialLeaveImpact(request, out bool hard);
+                AddLeaveRisk(scroll, warning, hard);
+            }
             scroll.Add(Text($"현재 상태 · 신뢰 {crew.Trust} · 불만 {crew.Dissatisfaction} · " +
                             $"피로 {crew.Fatigue} · 기본급 {game.CurrentBaseSalary(crew)}", "muted"));
 
