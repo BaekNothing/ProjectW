@@ -92,6 +92,10 @@ namespace ProjectW.MilestonePrototype
         public int[] RiskClientIds;
         public string SponsoredName;
         public int BidChance;
+        public ResearchPath Research;
+        public int PreMoney;
+        public int Dilution;
+        public int FundingRevision;
         public int ClientsAtRisk;
         public string TargetServiceId;
         public string SponsorAttribution;
@@ -125,6 +129,9 @@ namespace ProjectW.MilestonePrototype
     [Serializable]
     public sealed class CompanyHistoryEntry
     {
+        public string Headline;
+        public string NewsDetail;
+        public bool NewsRisk;
         public int Day;
         public string Description;
         public int Cash;
@@ -152,6 +159,19 @@ namespace ProjectW.MilestonePrototype
         public int RunId;
         public bool ChoosingTeam;
         public bool ChoosingPolicy;
+        public bool ChoosingResearch;
+        public ResearchAsset[] Research;
+        public int FundingDay;
+        public int Raised;
+        public int[] LoanDates;
+        public int[] LoanBalances;
+        public int FirstUnreadNews;
+        public bool BulletinRisk;
+        public int FinancialRisks;
+        public int BestProfit;
+        public int LastProfit;
+        public int ValueMilestone;
+        public int LastClose;
         public int SalesMode; // 0 manual, 1 idle, otherwise interval in days
         public int SalesChannel;
         public int SalesTarget;

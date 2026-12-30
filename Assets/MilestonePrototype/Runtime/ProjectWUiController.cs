@@ -2925,6 +2925,8 @@ namespace ProjectW.MilestonePrototype
             if (game.IsCompany && game.Company.ChoosingTeam) { ShowFounders(); return; }
             if (game.IsCompany && game.Company.ChoosingPolicy) { ShowPolicy(); return; }
             if (game.IsCompany && game.Company.Ended) { ShowCompanyEnd(); return; }
+            if (game.IsCompany && game.Company.ChoosingResearch) { ShowResearchSelection(); return; }
+            if (game.IsCompany && game.Company.FirstUnreadNews > 0) { ShowBusinessNews(); return; }
             if (game.IsCompany && game.Company.Pending != null) { ShowCompanyOpportunity(); return; }
             if (game.IsLost)
             {

@@ -137,6 +137,7 @@ namespace ProjectW.MilestonePrototype
             if (!IsCompany || IsLost || Company.ChoosingTeam || HasPendingCriticalChoice || Company.Pending != null ||
                 field < 0 || field >= Company.Market.Length || channel < 0 || channel > 2 ||
                 MarketWorkActive(CompanyOpportunityKind.Prospecting)) return false;
+            if (!CanSell(field) || Company.ChoosingPolicy || Company.ChoosingResearch) return false;
             int cost = channel == 1 ? 2 : 0;
             if (Resources < cost || (channel == 2 && Company.Clients[field] == 0)) return false;
             string activity = channel == 0 ? "외주 플랫폼 탐색" : channel == 1 ? "기업 방문" : "거래처 소개 요청";
@@ -150,7 +151,7 @@ namespace ProjectW.MilestonePrototype
 
         public void RunSalesPolicy()
         {
-            if (!IsCompany || !CanAdvanceDay || Company.Ended || Company.SalesMode == 0 ||
+            if (!IsCompany || !HasPortfolio || !CanAdvanceDay || Company.Ended || Company.SalesMode == 0 ||
                 Day < Company.NextSalesDay || MarketWorkActive(CompanyOpportunityKind.Prospecting)) return;
             if (Company.SalesMode == 1)
                 foreach (WorkGroup work in Groups)
@@ -158,12 +159,7 @@ namespace ProjectW.MilestonePrototype
 
             int field = Company.SalesTarget == 0 ? Company.PrimaryIndustry - 1 : -1;
             if (Company.SalesTarget == 2) field = Company.SalesCursor % Company.Market.Length;
-            if (field < 0)
-            {
-                field = 0;
-                for (int i = 1; i < Company.Market.Length; i++)
-                    if (Company.Market[i] > Company.Market[field]) field = i;
-            }
+            field = SalesField(field);
             int channel = Company.SalesChannel;
             if (channel == 1 && Resources < 2)
             {
@@ -326,6 +322,7 @@ namespace ProjectW.MilestonePrototype
         private void FailMarketWork(WorkGroup group)
         {
             if (string.IsNullOrEmpty(group.CompanyOpportunityId)) return;
+            if (group.CompanyKind == CompanyOpportunityKind.Research) FinishResearch(group, true);
             if (group.CompanyKind == CompanyOpportunityKind.Defense)
                 LoseClients(group.CompanyIndustry, group.DefenseServiceId, group.ClientsAtRisk, group.Name + " 기한 초과", group.RiskClientIds);
             if (group.CompanyKind == CompanyOpportunityKind.Contract && Company.Clients[group.CompanyIndustry] > 0)
@@ -363,7 +360,7 @@ namespace ProjectW.MilestonePrototype
                     startup.Company.RunId = game.Company.RunId;
                     startup.Company.Name = game.Company.Name;
                     startup.Company.ChoosingPolicy = true;
-                    startup.Company.SalesMode = 1;
+                    startup.Company.SalesMode = 0;
                     startup.SetAutomaticOperations(automationEnabled);
                     if (!ProjectWSaveStore.SaveCampaign(CampaignSaveKey, startup.CreateSnapshot()))
                     {
@@ -380,7 +377,7 @@ namespace ProjectW.MilestonePrototype
                 });
                 scroll.Add(card);
             }
-            footer.Add(Text("D1 직접 영업 가능  ·  D15부터 시장 기회 판정", "muted"));
+            footer.Add(Text("첫 연구를 마친 분야에서 외주와 투자가 열립니다.", "muted"));
             ShowModal(overlay, dialog);
         }
 
@@ -446,6 +443,7 @@ namespace ProjectW.MilestonePrototype
                 if (primary != state.PrimaryIndustry) game.SetCompanyPrimaryIndustry(primary - 1);
                 if (mode != state.SalesMode || initial) state.NextSalesDay = game.Day + (mode > 1 ? mode : 0);
                 state.ChoosingPolicy = false;
+                if (initial) state.ChoosingResearch = true;
                 state.SalesMode = mode;
                 state.SalesChannel = channel;
                 state.SalesTarget = target;
@@ -479,6 +477,8 @@ namespace ProjectW.MilestonePrototype
                 desk.Add(Text("영업 진행 중 · 상담을 마치면 견적을 제시할 수 있습니다.", "body"));
                 CompanyAction(desk, "업무 일정 확인", () => Navigate("schedule"));
             }
+            else if (field >= 0 && !game.CanSell(field))
+                desk.Add(Text("주력 분야의 기초 연구를 완료하면 영업할 수 있습니다.", "muted"));
             else if (field >= 0)
             {
                 desk.Add(Text(game.CompanyRules.Industries[field].Name + " · 거래처 " + company.Clients[field] +

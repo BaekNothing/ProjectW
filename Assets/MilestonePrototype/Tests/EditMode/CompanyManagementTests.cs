@@ -15,6 +15,260 @@ namespace ProjectW.MilestonePrototype.Tests
             return restored;
         }
 
+        private static string Headlines(MilestoneSimulation game)
+        {
+            Assert.That(game.Company.FirstUnreadNews, Is.Positive);
+            string text = "";
+            for (int i = game.Company.FirstUnreadNews - 1; i < game.Company.History.Count; i++)
+                text += game.Company.History[i].Headline;
+            return text;
+        }
+
+        private static MilestoneSimulation Venture()
+        {
+            var data = TaskSystemDataLoader.LoadProduction();
+            data.Balance.PersonnelFirstDay = 1000;
+            data.Balance.PersonnelDailyTriggerChancePercent = 0;
+            data.CriticalEvents = new CriticalEventDefinition[0];
+            var game = new MilestoneSimulation(data, 731, 3);
+            game.Company.NextOpportunityDay = 1000;
+            return game;
+        }
+
+        private static void FinishLab(MilestoneSimulation game, int chance)
+        {
+            var project = game.Groups[game.Groups.Count - 1];
+            project.ResearchChance = chance;
+            foreach (var task in game.Tasks)
+                if (task.GroupId == project.Id) task.RequiredWork = 1;
+            for (int i = 0; i < 18 && !project.RewardClaimed; i++)
+            {
+                if (game.Company.FirstUnreadNews > 0) game.AcknowledgeNews();
+                game.AdvanceDay();
+            }
+            Assert.That(project.RewardClaimed, Is.True, $"D{game.Day} {project.State} pending={game.Company.Pending?.Id} event={game.HasPendingCriticalChoice}");
+        }
+
+        [Test]
+        public void FirstResearchUnlocksSalesAndInvestmentWithoutRevenue()
+        {
+            var game = Venture();
+            game.Company.ChoosingResearch = true;
+            Assert.That(Reload(game).CanAdvanceDay, Is.False);
+            Assert.That(game.StartProspecting(0, 0), Is.False);
+            Assert.That(game.Pitch(0), Is.False);
+            Assert.That(game.TriggerFate("첫 거래처"), Is.False);
+            int money = game.Resources;
+            Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
+            Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.False);
+            Assert.That(game.CanSell(0), Is.False);
+            var restored = Venture();
+            Assert.That(restored.Restore(JsonUtility.FromJson<CampaignSnapshot>(
+                JsonUtility.ToJson(game.CreateSnapshot()))), Is.True);
+            game = restored;
+            FinishLab(game, 100);
+            Assert.That(game.Resources, Is.EqualTo(money - 5));
+            Assert.That(Headlines(game), Does.Contain("시제품"));
+            Assert.That(game.CanSell(0), Is.True);
+            Assert.That(game.CanSell(1), Is.False);
+            game.AcknowledgeNews();
+            Assert.That(game.Pitch(0), Is.True);
+            int share = game.Company.FounderShare;
+            int funding = game.Company.Pending.Reward;
+            Assert.That(funding, Is.Positive);
+            Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            Assert.That(game.Company.FounderShare, Is.LessThan(share));
+            Assert.That(game.Company.Raised, Is.EqualTo(funding));
+            game.PeriodResults(1, game.Day, out int revenue, out int costs);
+            Assert.That(revenue, Is.Zero);
+            Assert.That(costs, Is.EqualTo(5));
+            game.AcknowledgeNews();
+            game.Company.FundingDay = 0;
+            Assert.That(game.Pitch(0), Is.False);
+            Assert.That(game.StartResearch(0, ResearchPath.Innovation), Is.True);
+            FinishLab(game, 100);
+            game.AcknowledgeNews();
+            Assert.That(game.CanResearch(0, ResearchPath.Generation), Is.True);
+            Assert.That(game.Pitch(0), Is.True);
+        }
+
+        [TestCase(1, 0)]
+        [TestCase(1, 1)]
+        [TestCase(2, 2)]
+        [TestCase(3, 3)]
+        public void RealStartupCanBuildAPrototypeBeforeFirstPayroll(int size, int field)
+        {
+            var data = TaskSystemDataLoader.LoadProduction();
+            data.CriticalEvents = new CriticalEventDefinition[0];
+            var game = new MilestoneSimulation(data, 731, size);
+            game.Company.ChoosingResearch = true;
+            Assert.That(game.StartResearch(field, ResearchPath.Foundation), Is.True);
+            int initial = game.Resources;
+            for (int i = 0; i < 29 && !game.HasPortfolio; i++)
+            {
+                game.AcknowledgeNews();
+                if (game.Company.Pending != null) game.DecideCompanyOpportunity(false);
+                if (game.Company.Research[field].Retry && !game.ResearchInProgress(field))
+                    Assert.That(game.StartResearch(field, ResearchPath.Foundation), Is.True);
+                game.AdvanceDay();
+            }
+            Assert.That(game.HasPortfolio, Is.True, $"D{game.Day} {game.Groups[0].State}");
+            Assert.That(game.Resources, Is.EqualTo(initial));
+        }
+
+        [Test]
+        public void MissedPrototypeDeadlineAllowsFreeRetry()
+        {
+            var game = Venture();
+            Assert.That(game.StartResearch(1, ResearchPath.Foundation), Is.True);
+            game.Groups[0].HardDeadline = game.Day;
+            game.AdvanceDay();
+            Assert.That(game.CanSell(1), Is.False);
+            Assert.That(game.Company.Research[1].Retry, Is.True);
+            game.AcknowledgeNews();
+            int money = game.Resources;
+            Assert.That(game.StartResearch(1, ResearchPath.Foundation), Is.True);
+            Assert.That(game.Resources, Is.EqualTo(money));
+            Assert.That(game.Groups[1].ResearchChance, Is.EqualTo(100));
+        }
+
+        [Test]
+        public void CommercialResearchUnlocksServiceWithoutContractExperience()
+        {
+            var game = Venture();
+            SeedProduct(game, 2);
+            game.Company.Experience[2] = 0;
+            Assert.That(game.ServiceReady(2), Is.False);
+            Assert.That(game.StartResearch(2, ResearchPath.Commercial), Is.True);
+            FinishLab(game, 100);
+            game.AcknowledgeNews();
+            Assert.That(game.PlanService(2), Is.True);
+            Assert.That(game.Company.Pending.Kind, Is.EqualTo(CompanyOpportunityKind.Service));
+            Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            Assert.That(game.ServiceReady(2), Is.False);
+        }
+
+        [Test]
+        public void LegacyPortfolioAndDebtMigrateOnlyOnce()
+        {
+            var game = Venture();
+            game.Company.Research = null;
+            game.Company.Portfolio[1] = 4;
+            game.Company.Technology[1] = 3;
+            game.Company.Debt = 500;
+            game.Company.LoanDates = game.Company.LoanBalances = null;
+            game = Reload(game);
+            Assert.That(game.CanSell(1), Is.True);
+            Assert.That(game.Company.Research[1].Revision, Is.EqualTo(3));
+            Assert.That(game.Company.LoanDates[0], Is.EqualTo(91));
+            game.AdvanceDay();
+            Assert.That(Reload(game).Company.LoanDates[0], Is.EqualTo(91));
+        }
+
+        [Test]
+        public void LoanMaturityBecomesPayableWithoutCountingPrincipalAsLoss()
+        {
+            var game = Venture();
+            Assert.That(game.CompanyLoan(), Is.True);
+            Assert.That(game.Company.LoanDates[0], Is.EqualTo(91));
+            var snapshot = game.CreateSnapshot();
+            snapshot.Resources = 100;
+            snapshot.Company.LoanDates[0] = 3;
+            Assert.That(game.Restore(snapshot), Is.True);
+            game.AdvanceDay();
+            Assert.That(Headlines(game), Does.Contain("상환 위기"));
+            game = Reload(game);
+            Assert.That(game.CanAdvanceDay, Is.False);
+            Assert.That(Headlines(game), Does.Contain("상환 위기"));
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(game.Company.Debt, Is.Zero);
+            Assert.That(game.Company.Payable, Is.EqualTo(400));
+            Assert.That(Headlines(game), Does.Contain("부도 유예"));
+            game.PeriodResults(1, 3, out int revenue, out int costs);
+            Assert.That(revenue + costs, Is.Zero);
+        }
+
+        [Test]
+        public void SeparateMaturitiesAndEarlyRepaymentDoNotChargeTwice()
+        {
+            var game = Venture();
+            int initial = game.Resources;
+            Assert.That(game.CompanyLoan(), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.CompanyLoan(), Is.True);
+            Assert.That(game.Company.LoanDates, Is.EqualTo(new[] { 91, 92, 0 }));
+            Assert.That(game.RepayCompanyLoan(), Is.True);
+            Assert.That(game.Resources, Is.EqualTo(initial));
+            Assert.That(game.Company.LoanDates, Is.EqualTo(new[] { 0, 0, 0 }));
+            Assert.That(Headlines(game), Does.Contain("빚 없는 회사"));
+        }
+
+        [Test]
+        public void InvestorInterestDecaysAndResearchFailureReducesValuation()
+        {
+            var game = Venture();
+            SeedProduct(game);
+            game.Company.Research[0].Hype = 30;
+            game.Company.Research[0].LastSuccess = 7;
+            var snapshot = game.CreateSnapshot();
+            snapshot.Day = 48;
+            Assert.That(game.Restore(snapshot), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.Company.Research[0].Hype, Is.EqualTo(25));
+            Assert.That(Headlines(game), Does.Contain("냉각"));
+            game.AcknowledgeNews();
+            Assert.That(game.StartResearch(0, ResearchPath.Innovation), Is.True);
+            int before = game.ExpectationValue;
+            game.Groups[0].HardDeadline = game.Day;
+            game.AdvanceDay();
+            Assert.That(game.ExpectationValue, Is.LessThan(before));
+            Assert.That(game.Company.Research[0].Revision, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FiscalRiskDeduplicatesAndReappearsAfterRecovery()
+        {
+            var game = Venture();
+            var save = game.CreateSnapshot();
+            save.Resources = 5;
+            Assert.That(game.Restore(save), Is.True);
+            game.AdvanceDay();
+            Assert.That(Headlines(game), Does.Contain("급여 지급"));
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(game.Company.FirstUnreadNews, Is.Zero);
+            Assert.That(game.CompanyLoan(), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.Company.FinancialRisks, Is.Zero);
+            Assert.That(game.RepayCompanyLoan(), Is.True);
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(Headlines(game), Does.Contain("급여 지급"));
+        }
+
+        [Test]
+        public void ProfitableMonthAfterLossMakesHeadlineAndIgnoresFinancing()
+        {
+            var game = Venture();
+            var save = game.CreateSnapshot();
+            save.Day = 60;
+            save.Company.LastProfit = -10;
+            save.Company.LastClose = 30;
+            save.Company.Ledger.Add(new CompanyLedgerEntry { Day = 51, Category = "투자금", Amount = 1000 });
+            save.Company.Ledger.Add(new CompanyLedgerEntry { Day = 53, Category = "업무 완료 수입", Amount = 400 });
+            Assert.That(game.Restore(save), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.Company.LastProfit, Is.EqualTo(400 - game.TotalPayroll()));
+            Assert.That(Headlines(game), Does.Contain("흑자 전환"));
+            Assert.That(game.Company.History.Exists(entry => entry.Description.Contains("최대 영업이익")), Is.True);
+        }
+
+        private static void SeedProduct(MilestoneSimulation game, int field = 0)
+        {
+            game.Company.Research[field] = new ResearchAsset { Revision = 1, Generation = 1, Innovation = 20, Hype = 20 };
+        }
+
         private static MilestoneSimulation Startup(int size, int seed = 731)
         {
             var data = TaskSystemDataLoader.LoadProduction();
@@ -36,6 +290,7 @@ namespace ProjectW.MilestonePrototype.Tests
             game.RunSalesPolicy();
             Assert.That(game.Groups, Is.Empty);
             state.ChoosingPolicy = false;
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             game.RunSalesPolicy();
             Assert.That(game.Groups, Is.Empty);
@@ -60,6 +315,7 @@ namespace ProjectW.MilestonePrototype.Tests
             game.Company.SalesChannel = 1;
             game.Company.SalesTarget = 2;
             game.Company.NextSalesDay = game.Day + 1;
+            SeedProduct(game);
             int cash = game.Resources;
             game.RunSalesPolicy();
             Assert.That(game.Groups, Is.Empty);
@@ -77,6 +333,7 @@ namespace ProjectW.MilestonePrototype.Tests
             var game = Startup(3);
             game.Company.Clients[0] = 1;
             game.Company.OpportunitySequence = 2;
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             int id = game.Company.Pending.ClientId;
             string name = game.Client(id).Name;
@@ -98,6 +355,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void LeaveForecastPropagatesAcrossStagesAndSkipsWeekends()
         {
             var game = Startup(3);
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             game.DecideCompanyOpportunity(true);
             foreach (var task in game.Tasks)
@@ -126,6 +384,7 @@ namespace ProjectW.MilestonePrototype.Tests
             var snapshot = game.CreateSnapshot();
             snapshot.Day = 94;
             Assert.That(game.Restore(snapshot), Is.True);
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             game.DecideCompanyOpportunity(true);
             foreach (var task in game.Tasks) task.ScheduledWorker = 0;
@@ -160,6 +419,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void VisitWithoutFundsNotifiesOnceAndPreservesTheSchedule()
         {
             var game = Startup(3);
+            SeedProduct(game);
             var snapshot = game.CreateSnapshot();
             snapshot.Resources = 1;
             Assert.That(game.Restore(snapshot), Is.True);
@@ -199,6 +459,17 @@ namespace ProjectW.MilestonePrototype.Tests
                 Assert.That(buttons.Exists(b => b.text == "14일마다"), Is.True);
                 modal.Clear();
                 game.Company.ChoosingPolicy = false;
+                game.Company.ChoosingResearch = true;
+                type.GetMethod("ShowBlockingModalIfNeeded", flags).Invoke(ui, null);
+                Assert.That(modal.Query<Button>().ToList().FindAll(b => b.text.Contains("연구 시작")).Count, Is.EqualTo(4));
+                modal.Clear();
+                game.Company.ChoosingResearch = false;
+                game.Company.History.Add(new CompanyHistoryEntry { Headline = "흑자 전환", NewsDetail = "월간 결산" });
+                game.Company.FirstUnreadNews = game.Company.History.Count;
+                type.GetMethod("ShowBlockingModalIfNeeded", flags).Invoke(ui, null);
+                Assert.That(modal.Query<Label>().ToList().Exists(label => label.text == "흑자 전환"), Is.True);
+                modal.Clear();
+                game.AcknowledgeNews();
                 game.Company.LeaveWarning = "납기 지연";
                 type.GetMethod("ShowBlockingModalIfNeeded", flags).Invoke(ui, null);
                 Assert.That(modal.Query<Button>().ToList().Exists(b => b.text == "일정 확인"), Is.True);
@@ -225,7 +496,7 @@ namespace ProjectW.MilestonePrototype.Tests
                 tree.Q<VisualElement>("desktop-screen").style.display = DisplayStyle.Flex;
                 type.GetMethod("Navigate", flags).Invoke(ui, new object[] { "codex" });
                 Assert.That(tree.Q<Label>("page-title").text, Is.EqualTo("시장과 사업 기회"));
-                Assert.That(tree.Query<Button>().ToList().Exists(b => b.text.Contains("플랫폼 탐색")), Is.True);
+                Assert.That(tree.Query<Button>().ToList().Exists(b => b.text.Contains("연구 시작")), Is.True);
                 game.Company.ChoosingTeam = true;
                 type.GetMethod("ShowBlockingModalIfNeeded", flags).Invoke(ui, null);
                 Assert.That(tree.Q<VisualElement>("modal-host").Query<Button>().ToList()
@@ -357,6 +628,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void SalesUsesWorkAndRestoresOneBindingQuote()
         {
             var game = Startup(3);
+            SeedProduct(game);
             int funds = game.Resources;
             game.Company.Clients[0] = 0;
             Assert.That(game.StartProspecting(0, 2), Is.False);
@@ -402,6 +674,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void DirectContractPaysOnDeliveryAndOpensReferrals()
         {
             var game = Startup(3);
+            SeedProduct(game);
             game.Company.Clients[0] = 0;
             int funds = game.Resources;
             Assert.That(game.StartProspecting(0, 0), Is.True);
@@ -417,6 +690,8 @@ namespace ProjectW.MilestonePrototype.Tests
             foreach (var task in game.Tasks) if (task.GroupId == game.Groups[1].Id) task.RequiredWork = 1;
             for (int i = 0; i < 16 && !game.Groups[1].RewardClaimed; i++) game.AdvanceDay();
             Assert.That(game.Company.Clients[0], Is.EqualTo(1));
+            Assert.That(game.Company.Research[0].Revision, Is.EqualTo(1));
+            Assert.That(game.Company.Research[0].Contracts, Is.EqualTo(1));
             Assert.That(game.Resources, Is.EqualTo(funds + payment));
             Assert.That(game.StartProspecting(0, 2), Is.True);
         }
@@ -510,6 +785,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void OpportunityIsBlockingAndCreatesWorkOnAcceptance()
         {
             var game = new MilestoneSimulation();
+            SeedProduct(game);
             game.AdvanceDay();
             Assert.That(game.Company.Pending, Is.Not.Null);
             Assert.That(game.CanAdvanceDay, Is.False);
@@ -559,6 +835,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void GanttKeepsActualLeaveAfterWorkerReturns()
         {
             var game = new MilestoneSimulation(513);
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
@@ -656,6 +933,7 @@ namespace ProjectW.MilestonePrototype.Tests
             data.Balance.HighFatigueAccidentChance = 100;
             data.Balance.MediumFatigueAccidentChance = 100;
             var game = new MilestoneSimulation(data, 513);
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             game.Company.NextOpportunityDay = 1000;
@@ -684,6 +962,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void RepeatedOverworkAccumulatesOncePerDayAndRestReversesIt()
         {
             var game = Startup(3);
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             game.Company.NextOpportunityDay = 1000;
@@ -721,6 +1000,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void EmployeeReferencesAndRandomStreamsSurviveSaveRestore()
         {
             var game = new MilestoneSimulation(513);
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
@@ -742,6 +1022,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void RealPendingOpportunityRemainsBlockingAfterSaveRestore()
         {
             var game = new MilestoneSimulation(513);
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             string opportunityId = game.Company.Pending.Id;
             var restored = new MilestoneSimulation(1);
@@ -830,6 +1111,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void PortfolioConvergesFutureOpportunityWeightOnCompletedField()
         {
             var game = new MilestoneSimulation(73);
+            SeedProduct(game);
             int originalExternal = game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer);
             int originalInternal = game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.InternalPlan);
             int otherExternal = game.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer);
@@ -852,6 +1134,8 @@ namespace ProjectW.MilestonePrototype.Tests
         public void PrimaryIndustryCanBeChangedAnyTimeAndPersists()
         {
             var game = new MilestoneSimulation(73);
+            SeedProduct(game);
+            SeedProduct(game, 1);
             int firstBase = game.CompanyOpportunityFieldWeight(0, CompanyOpportunitySource.ExternalOffer);
             int secondBase = game.CompanyOpportunityFieldWeight(1, CompanyOpportunitySource.ExternalOffer);
 
@@ -986,6 +1270,7 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Company.ResearchFateUses, Is.EqualTo(1));
             Assert.That(game.TriggerFate("연구실의 인연"), Is.False);
 
+            SeedProduct(game);
             game.Company.Pending = null;
             Assert.That(game.TriggerFate("첫 거래처"), Is.True);
             Assert.That(game.Company.Pending, Is.Not.Null);
@@ -1005,6 +1290,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void FailedFateTriggerDoesNotConsumeItsRunLimit()
         {
             var game = new MilestoneSimulation(271);
+            SeedProduct(game);
             game.GrantFirstClientOpportunity();
             Assert.That(game.CanTriggerFate("첫 거래처"), Is.False);
             Assert.That(game.TriggerFate("첫 거래처"), Is.False);

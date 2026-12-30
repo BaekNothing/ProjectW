@@ -202,6 +202,8 @@ namespace ProjectW.MilestonePrototype
         public int[] RiskClientIds;
         public int CompanyIndustry = -1;
         public int CompanyScale = 1;
+        public ResearchPath Research;
+        public int ResearchChance;
         public int CompanyPlannedDurationDays;
         public string TrainingEmployeeId;
         public string MaintenanceServiceId;

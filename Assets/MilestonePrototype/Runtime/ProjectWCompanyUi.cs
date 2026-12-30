@@ -148,6 +148,7 @@ namespace ProjectW.MilestonePrototype
             cash.Add(Text($"D{game.NextPayrollDay} 급여 · {MilestoneSimulation.Woon(game.TotalPayroll())}", "body"));
             var shortcuts = Box("management-actions");
             CompanyAction(shortcuts, "자금 일정", () => { financeView = 0; OpenManagement("finance"); });
+            CompanyAction(shortcuts, "연구 포트폴리오", () => Navigate("codex"));
             CompanyAction(shortcuts, "사업 운영", () => OpenManagement("operations"));
             CompanyAction(shortcuts, "운명 도감", ShowFateCollection);
             cash.Add(shortcuts);
@@ -169,6 +170,8 @@ namespace ProjectW.MilestonePrototype
             var position = Section("재무 포지션", "유동성과 기업가치를 한눈에 확인합니다.");
             position.Add(DashboardBar("부채 부담", company.Debt * 100 / Math.Max(1, game.Resources + company.Debt), MilestoneSimulation.Woon(company.Debt), company.Debt > game.Resources ? "warning" : "neutral"));
             position.Add(Text($"기업가치  {MilestoneSimulation.Woon(game.CompanyValue)}", "summary-title"));
+            position.Add(Text("실적 " + MilestoneSimulation.Woon(game.OperatingValue) + " · 기대 " +
+                MilestoneSimulation.Woon(game.ExpectationValue) + " · 누적 투자 " + MilestoneSimulation.Woon(company.Raised), "muted"));
             position.Add(Text($"창업자 지분  {company.FounderShare}% · 예상 귀속가치 {MilestoneSimulation.Woon(game.CompanyValue * company.FounderShare / 100)}", "muted"));
             panels.Add(position);
 
@@ -239,20 +242,26 @@ namespace ProjectW.MilestonePrototype
         {
             CompanyState company = game.Company;
             int payroll = game.TotalPayroll();
-            int rent = game.CompanyRules.Offices[company.Office].Rent;
-            int interest = company.Debt > 0 ? Math.Max(1, company.Debt / 20) : 0;
+
             int nextPayrollDay = game.NextPayrollDay;
             int nextRentDay = game.Day % 30 == 0 ? game.Day + 30 : (game.Day / 30 + 1) * 30;
-            CompanyFinanceSnapshot(out _, out _, out _, out int expectedBalance);
-            int cashAfterFixedCosts = game.Resources - payroll - rent - interest;
+            CashOutlook outlook = game.ForecastCash();
+            int expectedBalance = outlook.Contracts;
+            int rent = outlook.Rent;
+            int interest = outlook.Interest;
+            int cashAfterFixedCosts = outlook.Balance - outlook.ServiceNet;
 
             var forecast = Section("향후 30일 자금 일정", "확정 지출과 미확정 유입을 구분한 단순 전망입니다.");
             var timeline = Box("forecast-grid");
             timeline.Add(ForecastCard("현재", $"D{game.Day}", MilestoneSimulation.Woon(game.Resources), "보유 현금", "accent"));
             timeline.Add(ForecastCard("급여 지급", $"D{nextPayrollDay}", "-" + MilestoneSimulation.Woon(payroll), $"재직 {game.ActiveEmployees}명", "error"));
             timeline.Add(ForecastCard("임대료 · 이자", $"D{nextRentDay}", "-" + MilestoneSimulation.Woon(rent + interest), $"임대료 {MilestoneSimulation.Woon(rent)} · 이자 {MilestoneSimulation.Woon(interest)}", "warning"));
+            if (outlook.Principal > 0)
+                timeline.Add(ForecastCard("대출 원금", "D" + company.LoanDates[0], MilestoneSimulation.Woon(outlook.Principal), "30일 내 만기 합계", "warning"));
             timeline.Add(ForecastCard("확정비용 반영 후", "30일 전망", MilestoneSimulation.Woon(cashAfterFixedCosts), "신규 매출 제외", cashAfterFixedCosts >= 0 ? "neutral" : "error"));
-            timeline.Add(ForecastCard("계약 잔금 포함 시", "미확정", MilestoneSimulation.Woon(cashAfterFixedCosts + expectedBalance), $"예상 유입 +{MilestoneSimulation.Woon(expectedBalance)}", "success"));
+            timeline.Add(ForecastCard("영업 전망 반영 후", "미확정", MilestoneSimulation.Woon(outlook.Balance + expectedBalance),
+                "잔금 " + MilestoneSimulation.Woon(expectedBalance) + " · 서비스 순수입 " + MilestoneSimulation.Woon(outlook.ServiceNet),
+                outlook.Balance + expectedBalance >= 0 ? "success" : "error"));
             forecast.Add(timeline);
 
             var upcoming = Box("upcoming-list");
@@ -312,7 +321,12 @@ namespace ProjectW.MilestonePrototype
         {
             var funding = Section("자금 조달 및 상환", $"현재 채무 {MilestoneSimulation.Woon(company.Debt)} · 미지급 {MilestoneSimulation.Woon(company.Payable)}");
             var actions = Box("management-actions");
-            CompanyAction(actions, "대출 조달", () => { if (game.CompanyLoan()) SaveAndRefresh("overview"); }, company.Debt < game.CompanyRules.LoanAmount * 3);
+            funding.Add(Text("건당 " + MilestoneSimulation.Woon(game.CompanyRules.LoanAmount) +
+                " · 90일 만기 일시상환 · 30일마다 잔여 원금의 5% 이자 · 만기 미납은 미지급 전환", "body"));
+            for (int slot = 0; slot < 3; slot++)
+                if (company.LoanDates[slot] > 0)
+                    funding.Add(Text("D" + company.LoanDates[slot] + " 만기 · " + MilestoneSimulation.Woon(company.LoanBalances[slot]), "body"));
+            CompanyAction(actions, "대출 조달", () => { if (game.CompanyLoan()) SaveAndRefresh("overview"); }, game.LoanAvailable);
             CompanyAction(actions, "대출 상환", () => { if (game.RepayCompanyLoan()) SaveAndRefresh("overview"); }, company.Debt > 0 && game.Resources > 0);
             funding.Add(actions);
             pageContent.Add(funding);
@@ -434,6 +448,7 @@ namespace ProjectW.MilestonePrototype
         {
             CompanyState company = game.Company;
             var history = Section("기업 연대기", "경영 사건 및 주간 실적");
+            CompanyAction(history, "경영 뉴스 모아보기", ShowNewsArchive);
             for (int i = company.History.Count - 1; i >= Math.Max(0, company.History.Count - 8); i--)
             {
                 CompanyHistoryEntry entry = company.History[i];
@@ -550,16 +565,7 @@ namespace ProjectW.MilestonePrototype
         {
             int monthStart = (game.Day - 1) / 30 * 30 + 1;
             int monthEnd = monthStart + 29;
-            income = 0;
-            spending = 0;
-            foreach (CompanyLedgerEntry entry in game.Company.Ledger)
-            {
-                if (entry.Day < monthStart || entry.Day > game.Day) continue;
-                if (entry.Amount > 0 && (entry.Category.StartsWith("서비스 매출", StringComparison.Ordinal) ||
-                    entry.Category.StartsWith("업무 완료 수입", StringComparison.Ordinal))) income += entry.Amount;
-                if (entry.Amount < 0 && entry.Category != "대출 상환" && entry.Category != "미지급액 상환") spending -= entry.Amount;
-            }
-
+            game.PeriodResults(monthStart, game.Day, out income, out spending);
             int payroll = 0;
             foreach (CrewMember employee in game.Crew)
                 if (!employee.Departed) payroll += game.CurrentBaseSalary(employee);
@@ -600,9 +606,23 @@ namespace ProjectW.MilestonePrototype
             scroll.Add(Text("비용  " + MilestoneSimulation.Woon(opportunity.Cost), "summary-title"));
             scroll.Add(Text("보상/조달  " + MilestoneSimulation.Woon(opportunity.Reward), "summary-title"));
             if (!string.IsNullOrEmpty(opportunity.SponsorAttribution)) scroll.Add(Text("협업 콘텐츠 · " + opportunity.SponsorAttribution, "caption"));
-            if (opportunity.Kind == CompanyOpportunityKind.Investment) scroll.Add(Text("투자 수락 시 창업자 지분 20% 상대 희석", "body"));
+            if (opportunity.Kind == CompanyOpportunityKind.Investment)
+            {
+                int valuation = opportunity.PreMoney > 0 ? opportunity.PreMoney : game.CompanyValue;
+                scroll.Add(Text(game.CompanyRules.Industries[opportunity.Industry].Name + " 투자 · 기업가치 " +
+                    MilestoneSimulation.Woon(valuation) + " → " +
+                    MilestoneSimulation.Woon(valuation + opportunity.Reward), "body"));
+                scroll.Add(Text("실적가치 " + MilestoneSimulation.Woon(game.OperatingValue) +
+                    " · 기대가치 " + MilestoneSimulation.Woon(game.ExpectationValue), "muted"));
+                scroll.Add(Text("창업자 지분 " + game.Company.FounderShare + "% → " + game.ShareAfterFunding(opportunity) +
+                    "% · 후속 투자는 새 연구 성과가 필요합니다.", "body"));
+            }
+            if (opportunity.Kind == CompanyOpportunityKind.Loan)
+                scroll.Add(Text("90일 뒤 원금 상환 · 매 30일 잔액의 5% 이자", "body"));
+            if (opportunity.Kind == CompanyOpportunityKind.Research)
+                scroll.Add(Text("성공률 " + game.ResearchOdds(opportunity.Industry, opportunity.Research) + "% · 연구 매출 없음", "body"));
             CompanyAction(footer, "수락", () => { if (game.DecideCompanyOpportunity(true)) { ClosePopup(overlay); SaveAndRefresh(activePage); } },
-                game.Resources >= opportunity.Cost && (opportunity.Kind != CompanyOpportunityKind.Loan || game.Company.Debt < game.CompanyRules.LoanAmount * 3));
+                game.Resources >= opportunity.Cost && (opportunity.Kind != CompanyOpportunityKind.Loan || game.LoanAvailable));
             CompanyAction(footer, "거절", () => { game.DecideCompanyOpportunity(false); ClosePopup(overlay); SaveAndRefresh(activePage); });
             ShowModal(overlay, dialog);
         }
@@ -611,6 +631,7 @@ namespace ProjectW.MilestonePrototype
         {
             SetPageHeader("MARKET OPPORTUNITIES", "시장과 사업 기회");
             CompanyState company = game.Company;
+            BuildResearchDesk();
             BuildSalesDesk();
             var timing = Section("기회 일정", "기회는 시장·경쟁·기업 역량 조건을 다시 판정하므로 발생이 보장되지 않습니다.");
             timing.Add(UpcomingRow($"D{Math.Max(game.Day, company.NextOpportunityDay)} 이후", "다음 시장 기회 판정", company.Pending == null ? "신규 제안 조건 확인 예정" : "현재 제안 응답 후 다음 판정", "neutral"));
@@ -634,7 +655,7 @@ namespace ProjectW.MilestonePrototype
                 market.Add(Text($"수요 {company.Market[i]} · 장기시장 {company.MarketSize[i]} · 다음 주 기준 {nextMarketSize} (+{nextMarketSize - company.MarketSize[i]})", "summary-title"));
                 market.Add(Text($"거래처 {company.Clients[i]}곳 · 경기 충격과 경쟁 변화는 전망에서 제외", "caption"));
                 market.Add(DashboardBar("산업 경험", Math.Min(100, company.Experience[i] * 10), company.Experience[i].ToString(), "success"));
-                market.Add(DashboardBar("완료 포트폴리오", Math.Min(100, company.Portfolio[i] * 10), company.Portfolio[i].ToString(), "success"));
+                market.Add(DashboardBar("분야 실적", Math.Min(100, company.Portfolio[i] * 10), company.Portfolio[i].ToString(), "success"));
                 market.Add(DashboardBar(industry.Technology, Math.Min(100, company.Technology[i] * 10), company.Technology[i].ToString(), "accent"));
                 market.Add(Text($"기회 상대지수  외부 {game.CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.ExternalOffer)} · 내부 기획 {game.CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.InternalPlan)}", "caption"));
                 bool isPrimary = company.PrimaryIndustry == i + 1;
@@ -781,7 +802,7 @@ namespace ProjectW.MilestonePrototype
             firstClient.Add(Text("첫 거래처", "summary-title"));
             bool firstClientUnlocked = companyProfile.FirstClientCards > 0;
             firstClient.Add(Badge(firstClientUnlocked ? $"{game.Company.FirstClientFateUses}/{MilestoneSimulation.FateUsesPerRun}회 사용" : "미해금", firstClientUnlocked ? "success" : "neutral"));
-            firstClient.Add(Text("현재 기회 슬롯이 비어 있을 때 외부 계약 제안을 즉시 발생시킵니다.", "muted"));
+            firstClient.Add(Text("기초 연구 완료 후 제안 대기 중이 아닐 때 해당 분야 외주를 받습니다.", "muted"));
             CompanyAction(firstClient, "발동", () => TriggerFate("첫 거래처", overlay),
                 firstClientUnlocked && game.CanTriggerFate("첫 거래처"));
             if (!firstClientUnlocked) firstClient.Add(Text("중단 없이 한 회차 종료", "muted"));

@@ -161,7 +161,8 @@ namespace ProjectW.MilestonePrototype
         public MailEvent PendingPersonnelRequest => Mail.FirstOrDefault(mail =>
             mail.IsPersonnelRequest && !mail.Resolved && mail.ArrivalDay <= Day);
         public bool HasPendingPersonnelDecision => PendingPersonnelRequest != null;
-        public bool CanAdvanceDay => !IsLost && (!IsCompany || (!Company.ChoosingTeam && !Company.ChoosingPolicy && string.IsNullOrEmpty(Company.LeaveWarning) && Company.Pending == null)) && !MustResolveCriticalChoice &&
+        public bool CanAdvanceDay => !IsLost && (!IsCompany || (!Company.ChoosingTeam && !Company.ChoosingPolicy &&
+            !Company.ChoosingResearch && Company.FirstUnreadNews == 0 && string.IsNullOrEmpty(Company.LeaveWarning) && Company.Pending == null)) && !MustResolveCriticalChoice &&
                                      !HasPendingIncidentDecision && !HasPendingPersonnelDecision;
 
         public int NextEventDay
@@ -4461,7 +4462,11 @@ namespace ProjectW.MilestonePrototype
             Resources = Math.Max(0, snapshot.Resources);
             Tasks.Clear(); Tasks.AddRange(snapshot.Tasks);
             Groups.Clear(); Groups.AddRange(snapshot.Groups);
-            if (IsCompany) RestoreClients();
+            if (IsCompany)
+            {
+                RestoreClients();
+                RestoreBusiness();
+            }
             Crew.Clear();
             int restoredCrewCount = snapshot.Crew.Length;
             var restoredCrew = new CrewMember[restoredCrewCount];
@@ -5612,6 +5617,11 @@ namespace ProjectW.MilestonePrototype
         {
             if (group.State != WorkState.Complete || group.RewardClaimed) return;
             group.RewardClaimed = true;
+            if (IsCompany && group.CompanyKind == CompanyOpportunityKind.Research)
+            {
+                CompleteCompanyWork(group);
+                return;
+            }
             ChangeFunds(group.RewardCredits, "업무 완료 수입 · " + group.Name);
             CompleteCompanyWork(group);
             report.Lines.Add(IsCompany ? $"보상: {group.Name} +{Woon(group.RewardCredits)}" : $"보상: {group.Name} credit +{group.RewardCredits}");

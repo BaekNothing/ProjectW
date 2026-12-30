@@ -53,6 +53,7 @@ namespace ProjectW.MilestonePrototype
                 Market = new int[settings.Industries.Length], Experience = new int[settings.Industries.Length],
                 Portfolio = new int[settings.Industries.Length], Technology = new int[settings.Industries.Length] };
             EnsureCompanyMarketState();
+            RestoreBusiness();
         }
 
         private void EnsureCompanyMarketState()
@@ -87,13 +88,16 @@ namespace ProjectW.MilestonePrototype
             Company.Market[industry] = (int)Math.Max(1L, Math.Min(int.MaxValue, demand / Math.Max(1, Company.Competition[industry])));
         }
 
-        public int CompanyValue
+        public int CompanyValue => IsCompany ? OperatingValue + ExpectationValue : Resources;
+        public int OperatingValue
         {
             get
             {
                 if (!IsCompany) return Resources;
                 int value = Resources - Company.Debt - Company.Payable;
-                foreach (int technology in Company.Technology) value += technology * 8;
+                PeriodResults(Day - 29, Day, out int revenue, out int costs);
+                value += Math.Max(0, revenue - costs) * 4;
+                foreach (int clients in Company.Clients) value += clients * 15;
                 foreach (CompanyService service in Company.Services)
                     if (service.Stage != CompanyServiceStage.Closed) value += Math.Max(0, service.Revenue - service.Costs) * 12;
                 return Math.Max(0, value);
@@ -103,15 +107,7 @@ namespace ProjectW.MilestonePrototype
         public void RecordCompanyEvent(string description)
         {
             if (!IsCompany) return;
-            int revenue = 0, costs = 0;
-            for (int i = Company.Ledger.Count - 1; i >= 0; i--)
-            {
-                CompanyLedgerEntry transaction = Company.Ledger[i];
-                if (transaction.Day < Day - 6) break;
-                if (transaction.Category.StartsWith("서비스 매출", StringComparison.Ordinal) ||
-                    transaction.Category.StartsWith("업무 완료 수입", StringComparison.Ordinal)) revenue += transaction.Amount;
-                if (transaction.Amount < 0 && transaction.Category != "대출 상환" && transaction.Category != "미지급액 상환") costs -= transaction.Amount;
-            }
+            PeriodResults(Day - 6, Day, out int revenue, out int costs);
             Company.History.Add(new CompanyHistoryEntry { Day = Day, Description = description,
                 Cash = Resources, Debt = Company.Debt + Company.Payable, Employees = ActiveEmployees,
                 Value = CompanyValue, Revenue = revenue, Costs = costs });
@@ -163,8 +159,8 @@ namespace ProjectW.MilestonePrototype
 
         public bool CompanyLoan()
         {
-            if (!IsCompany || IsLost || Company.Debt >= CompanyRules.LoanAmount * 3) return false;
-            Company.Debt += CompanyRules.LoanAmount;
+            if (!LoanAvailable) return false;
+            AddLoan();
             ChangeFunds(CompanyRules.LoanAmount, "대출 조달");
             RecordCompanyEvent("대출 조달");
             return true;
@@ -174,8 +170,7 @@ namespace ProjectW.MilestonePrototype
         {
             if (!IsCompany || IsLost || Company.Debt <= 0 || Resources <= 0) return false;
             int repayment = Math.Min(Company.Debt, Resources);
-            Company.Debt -= repayment;
-            ChangeFunds(-repayment, "대출 상환");
+            PayPrincipal(repayment);
             RecordCompanyEvent("대출 상환");
             return true;
         }
@@ -202,7 +197,8 @@ namespace ProjectW.MilestonePrototype
 
         private void GenerateCompanyOpportunity()
         {
-            if (Company.Pending != null || HasPendingCriticalChoice || Day < Company.NextOpportunityDay || IsLost) return;
+            if (!HasPortfolio || Company.Pending != null || HasPendingCriticalChoice ||
+                Day < Company.NextOpportunityDay || IsLost || Company.FirstUnreadNews > 0) return;
             long marketTotal = 0;
             for (int i = 0; i < Company.Market.Length; i++) marketTotal += Company.Market[i];
             int averageMarket = (int)Math.Min(int.MaxValue,
@@ -235,34 +231,42 @@ namespace ProjectW.MilestonePrototype
             if (guaranteedFirst) kind = CompanyOpportunityKind.Contract;
             else if (source == CompanyOpportunitySource.InternalPlan)
             {
-                bool serviceReady = Company.Experience[industry] >= definition.ServiceExperienceRequired &&
-                    Company.Technology[industry] >= definition.ServiceTechnologyRequired;
+                bool serviceReady = ServiceReady(industry);
                 kind = serviceReady && roll < 65 ? CompanyOpportunityKind.Service : CompanyOpportunityKind.Research;
             }
             else if (roll > 90) kind = CompanyOpportunityKind.Grant;
-            else if (roll > 82 && Company.FounderShare > 20) kind = CompanyOpportunityKind.Investment;
             else if (roll > 75) kind = CompanyOpportunityKind.Loan;
+            if (kind == CompanyOpportunityKind.Research)
+            {
+                if (ResearchInProgress(industry)) { Company.NextOpportunityDay = Day + 7; return; }
+                ResearchPath path = Company.Research[industry].Revision == 0
+                    ? ResearchPath.Foundation : ResearchPath.Innovation;
+                if (CanResearch(industry, path)) Company.Pending = ResearchOffer(industry, path);
+                Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval;
+                return;
+            }
             int availableCapacity = ActiveEmployees + Company.Experience[industry] + Company.Technology[industry] * 2;
             int marketScale = Math.Max(1, Math.Min(3, (Company.Market[industry] + 49) / 100));
             int maximumScale = Math.Max(1, Math.Min(marketScale,
                 availableCapacity / Math.Max(1, definition.ContractCapacity)));
+            if (kind == CompanyOpportunityKind.Contract)
+                maximumScale = Math.Min(maximumScale, 1 + Company.Research[industry].Performance);
             int accessibleScale = ProjectScaleFromRoll(Company.Next(100), maximumScale);
             int plannedDuration = ProjectDurationDays(accessibleScale, definition.WorkDays, Company.Next(100));
             bool createsWork = kind == CompanyOpportunityKind.Contract || kind == CompanyOpportunityKind.Service ||
-                kind == CompanyOpportunityKind.Research || kind == CompanyOpportunityKind.Grant;
+                kind == CompanyOpportunityKind.Grant;
             if (!createsWork) { accessibleScale = 1; plannedDuration = 0; }
             int rewardMultiplier = accessibleScale == 3 ? 10 : accessibleScale == 2 ? 4 : 1;
             int reward = kind == CompanyOpportunityKind.Contract
                 ? Math.Max(1, definition.ContractReward * rewardMultiplier * Company.Market[industry] / 100) : 0;
             if (kind == CompanyOpportunityKind.Grant) reward = definition.ContractReward * rewardMultiplier;
-            if (kind == CompanyOpportunityKind.Investment) reward = Math.Max(10, CompanyValue / 3);
             if (kind == CompanyOpportunityKind.Loan) reward = CompanyRules.LoanAmount;
             Company.Pending = new CompanyOpportunity { Id = "company-" + (++Company.OpportunitySequence),
                 Kind = kind, Source = source, Industry = industry, Expires = Day + 5, Reward = reward,
                 Scale = accessibleScale, PlannedDurationDays = plannedDuration,
                 RequiredCapacity = createsWork ? definition.ContractCapacity * accessibleScale : 0,
                 MarketDemand = Company.Market[industry],
-                Cost = kind == CompanyOpportunityKind.Service || kind == CompanyOpportunityKind.Research
+                Cost = kind == CompanyOpportunityKind.Service
                     ? Math.Max(1, definition.DevelopmentCost * rewardMultiplier - Company.Technology[industry]) : 0 };
             if (kind == CompanyOpportunityKind.Contract && CompanyRules.Collaborations != null)
                 foreach (CompanyCollaboration collaboration in CompanyRules.Collaborations)
@@ -281,6 +285,7 @@ namespace ProjectW.MilestonePrototype
         {
             if (!IsCompany || industry < 0 || industry >= CompanyRules.Industries.Length) return 0;
             int market = Math.Max(10, Math.Min(300, Company.Market[industry]));
+            if (source == CompanyOpportunitySource.ExternalOffer && !CanSell(industry)) return 0;
             int portfolioBonus = Math.Min(300, Company.Portfolio[industry] * 35);
             int primaryMultiplier = Company.PrimaryIndustry == industry + 1 ? 150 : 100;
             if (source == CompanyOpportunitySource.ExternalOffer)
@@ -330,14 +335,15 @@ namespace ProjectW.MilestonePrototype
 
         public void GrantFirstClientOpportunity()
         {
-            if (!IsCompany || Company.Pending != null || IsLost) return;
+            if (!IsCompany || Company.Pending != null || IsLost || !HasPortfolio) return;
+            int field = SalesField(Company.PrimaryIndustry - 1);
             Company.Pending = new CompanyOpportunity { Id = "company-" + (++Company.OpportunitySequence),
                 Kind = CompanyOpportunityKind.Contract, Source = CompanyOpportunitySource.ExternalOffer,
-                Industry = 0, Expires = Day + 5,
-                Reward = CompanyRules.Industries[0].ContractReward, Scale = 1,
-                PlannedDurationDays = ProjectDurationDays(1, CompanyRules.Industries[0].WorkDays, 0),
-                RequiredCapacity = CompanyRules.Industries[0].ContractCapacity,
-                MarketDemand = Company.Market[0] };
+                Industry = field, Expires = Day + 5,
+                Reward = CompanyRules.Industries[field].ContractReward, Scale = 1,
+                PlannedDurationDays = ProjectDurationDays(1, CompanyRules.Industries[field].WorkDays, 0),
+                RequiredCapacity = CompanyRules.Industries[field].ContractCapacity,
+                MarketDemand = Company.Market[field] };
             IdentifyClient(Company.Pending);
             Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval;
         }
@@ -346,7 +352,7 @@ namespace ProjectW.MilestonePrototype
         {
             if (!IsCompany || IsLost || Company.Ended || Company.ChoosingTeam || HasActiveCriticalEvent) return false;
             if (fate == "첫 거래처")
-                return Company.FirstClientFateUses < FateUsesPerRun && Company.Pending == null;
+                return HasPortfolio && Company.FirstClientFateUses < FateUsesPerRun && Company.Pending == null;
             if (fate == "연구실의 인연")
                 return Company.ResearchFateUses < FateUsesPerRun && Company.Technology.Length > 0;
             CriticalEventDefinition story = FindStoryFate(fate);
@@ -395,7 +401,7 @@ namespace ProjectW.MilestonePrototype
                 case CompanyOpportunityKind.Rival: return string.IsNullOrEmpty(opportunity.TargetServiceId)
                     ? industry.Name + " · 경쟁사의 단가 인하" : industry.Service + " · 무료 경쟁 제품 출시";
                 case CompanyOpportunityKind.Service: return industry.Service + " 개발";
-                case CompanyOpportunityKind.Research: return industry.Technology + " 연구";
+                case CompanyOpportunityKind.Research: return ResearchTitle(opportunity.Industry, opportunity.Research);
                 case CompanyOpportunityKind.Grant: return industry.Name + " 지원사업";
                 case CompanyOpportunityKind.Investment: return "외부 투자 제안";
                 case CompanyOpportunityKind.Loan: return "금융 조달 제안";
@@ -429,12 +435,22 @@ namespace ProjectW.MilestonePrototype
             }
             else if (opportunity.Kind == CompanyOpportunityKind.Investment)
             {
-                Company.FounderShare = Company.FounderShare * 80 / 100;
+                Company.FounderShare = ShareAfterFunding(opportunity);
+                Company.Raised += opportunity.Reward;
+                ResearchAsset asset = Company.Research[opportunity.Industry];
+                asset.FundedRevision = opportunity.FundingRevision > 0 ? opportunity.FundingRevision : asset.Revision;
+                Company.FundingDay = Day + 30;
                 ChangeFunds(opportunity.Reward, "투자금");
+                PublishNews("투자 유치 성공", Woon(opportunity.Reward) + " 조달 · 창업자 지분 " + Company.FounderShare + "%");
             }
             else
             {
-                ChangeFunds(-opportunity.Cost, "사업 착수비");
+                if (opportunity.Kind == CompanyOpportunityKind.Research)
+                {
+                    Company.Research[opportunity.Industry].Spent += opportunity.Cost;
+                    ChangeFunds(-opportunity.Cost, "연구비 · " + name);
+                }
+                else ChangeFunds(-opportunity.Cost, "사업 착수비");
                 CreateCompanyWork(opportunity, name);
             }
             Company.Pending = null;
@@ -449,10 +465,14 @@ namespace ProjectW.MilestonePrototype
             int duration = opportunity.PlannedDurationDays > 0
                 ? opportunity.PlannedDurationDays
                 : Math.Max(3, industry.WorkDays * Math.Max(1, opportunity.Scale));
+            ResearchAsset asset = Company.Research[opportunity.Industry];
+            bool contract = opportunity.Kind == CompanyOpportunityKind.Contract;
+            int buffer = contract ? asset.Stability * 2 : 0;
             var group = new WorkGroup { Id = id, Name = name, CompanyOpportunityId = id,
+                Research = opportunity.Research, ResearchChance = ResearchOdds(opportunity.Industry, opportunity.Research),
                 CompanyKind = opportunity.Kind, CompanyIndustry = opportunity.Industry, ClientId = opportunity.ClientId,
                 CompanyScale = Math.Max(1, opportunity.Scale), CompanyPlannedDurationDays = duration,
-                SoftDeadline = Day + duration, HardDeadline = Day + duration + Math.Max(7, duration / 2),
+                SoftDeadline = Day + duration + buffer, HardDeadline = Day + duration + buffer + Math.Max(7, duration / 2),
                 RewardCredits = opportunity.Reward, SoftPenaltyCredits = opportunity.Reward / 10,
                 HardPenaltyCredits = opportunity.Reward / 4, Required = false,
                 PredecessorIds = Array.Empty<string>(), State = WorkState.Available, Priority = Groups.Count };
@@ -476,7 +496,10 @@ namespace ProjectW.MilestonePrototype
                 Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i], GroupId = id,
                     Required = true, RequiredRole = (WorkRole)role,
                     RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
-                    RequiredWork = Math.Max(1, duration / stages.Length - Company.Technology[opportunity.Industry] / 3),
+                    RequiredWork = opportunity.Kind == CompanyOpportunityKind.Research
+                        ? (opportunity.Research == ResearchPath.Foundation ? 1 : Math.Max(1, duration / stages.Length))
+                        : Math.Max(1, duration / stages.Length - Company.Technology[opportunity.Industry] / 3 -
+                            (contract ? asset.Productivity : 0)),
                     Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (i - 1),
                     Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
             }
@@ -516,17 +539,16 @@ namespace ProjectW.MilestonePrototype
             if (group.CompanyKind == CompanyOpportunityKind.Contract)
             {
                 DeliverContract(group);
+                ResearchAsset product = Company.Research[industry];
+                product.Contracts++;
+                if (product.Contracts == 5) PublishNews("외주업계의 신흥 강자", CompanyRules.Industries[industry].Name + " 분야 5건 납품");
                 Company.Experience[industry] += portfolioGain;
                 Company.Portfolio[industry] += portfolioGain;
             }
             if (group.CompanyKind == CompanyOpportunityKind.Research)
             {
-                if (Company.Next(100) < 80) { Company.Technology[industry]++; Company.Portfolio[industry] += portfolioGain; RecordCompanyEvent(group.Name + " 성공"); }
-                else
-                {
-                    RecordCompanyEvent(group.Name + " 실패");
-                    Log($"연구 실패: {group.Name}");
-                }
+                FinishResearch(group, false);
+                return;
             }
             if (group.CompanyKind == CompanyOpportunityKind.Service)
             {
@@ -622,7 +644,8 @@ namespace ProjectW.MilestonePrototype
                     if (service.Stage == CompanyServiceStage.Decline) growth -= 6;
                     service.Customers = Math.Max(0, service.Customers + growth);
                     CompanyIndustry industry = CompanyRules.Industries[service.Industry];
-                    service.Revenue = service.Customers * industry.ServicePrice / 10;
+                    service.Revenue = service.Customers * industry.ServicePrice *
+                        (100 + 15 * Company.Research[service.Industry].Commercial) / 1000;
                     service.Costs = Math.Max(1, industry.ServiceCost + service.Customers / 20 - Company.Technology[service.Industry]);
                     ChangeFunds(service.Revenue, "서비스 매출 · " + industry.Service);
                     ChangeFunds(-service.Costs, "서비스 운영비 · " + industry.Service);
@@ -642,8 +665,13 @@ namespace ProjectW.MilestonePrototype
                 if (Day % 180 == 0)
                     for (int i = 0; i < Company.Technology.Length; i++) Company.Technology[i] = Math.Max(0, Company.Technology[i] - 1);
             }
+            while (Company.LoanDates[0] > 0 && Company.LoanDates[0] <= Day)
+                PayPrincipal(Company.LoanBalances[0]);
             if (Company.InsolventSince > 0 && Day - Company.InsolventSince >= CompanyRules.InsolvencyGraceDays)
                 EndCompany("부도");
+            if (IsLost) return;
+            ReviewFunding();
+            FinancialNews();
             CheckRival();
             GenerateCompanyOpportunity();
             RunSalesPolicy();

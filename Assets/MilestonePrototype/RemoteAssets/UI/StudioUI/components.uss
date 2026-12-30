@@ -453,3 +453,7 @@
 .client-mark-5 { color: #d763a0; }
 .client-mark-6 { color: #19a58d; }
 .client-mark-7 { color: #269da9; }
+
+.crisis-bulletin.business-growth > .section-title { background-color: #126557; }
+.crisis-bulletin .news-gain { color: var(--success); margin-top: 12px; }
+.crisis-bulletin .news-loss { color: var(--error); margin-top: 12px; }
