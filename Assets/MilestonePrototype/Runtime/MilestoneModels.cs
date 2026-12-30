@@ -118,6 +118,9 @@ namespace ProjectW.MilestonePrototype
         public int Skill;
         public int[] Competencies;
         public int Fatigue;
+        // Missing fields in pre-health saves deserialize as zero, meaning fully healthy.
+        public int HealthLoss;
+        public int Health => 100 - HealthLoss;
         public int Dissatisfaction;
         public int Experience;
         public int InjuryDays;

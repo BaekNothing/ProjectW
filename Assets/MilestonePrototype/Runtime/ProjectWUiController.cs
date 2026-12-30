@@ -1368,6 +1368,9 @@ namespace ProjectW.MilestonePrototype
             condition.Add(Progress("멘탈", crew.Mental));
             if (game.IsCompany && !crew.Departed)
                 condition.Add(Text($"연차 잔여 {game.AnnualLeaveRemaining(crew)} / {game.AnnualLeaveEntitlement(crew)}일", "summary-title"));
+            if (game.IsCompany && !crew.Departed && MilestoneSimulation.PrioritizesAnnualLeave(crew))
+                condition.Add(Text((crew.Personality == "대담함" ? "대담함" : "칼퇴주의") +
+                    " · 마감이 늦어져도 연차를 사용합니다.", "muted"));
             condition.Add(Text(crew.PlannedLeaveStartDay > 0
                 ? $"D{crew.PlannedLeaveStartDay:00} 계획 {(game.IsCompany ? "연차" : "휴가")} · {Math.Max(1, crew.PlannedLeaveDays > 0 ? crew.PlannedLeaveDays : game.VacationDays)}일"
                 : crew.PersonalLeaveDays > 0 ? $"현재 {MilestoneSimulation.AbsenceLabel(crew.ActiveAbsenceKind)} 중 · {crew.PersonalLeaveDays}일 남음" : "예정된 휴가 없음", "caption"));

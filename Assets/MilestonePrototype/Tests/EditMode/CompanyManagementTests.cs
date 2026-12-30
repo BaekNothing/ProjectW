@@ -117,8 +117,10 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.LeaveImpact(0, 1, 5, true, out _, out _), Is.Empty);
         }
 
-        [Test]
-        public void AnnualRiskPausesUntilAcknowledgedAndSurvivesReload()
+        [TestCase("원칙적", "체력 관리", false)]
+        [TestCase("대담함", "체력 관리", true)]
+        [TestCase("신중함", "칼퇴주의", true)]
+        public void RiskyAnnualLeaveRequiresTraitAndPreservesWarning(string personality, string perk, bool allowed)
         {
             var game = Startup(3);
             var snapshot = game.CreateSnapshot();
@@ -129,7 +131,23 @@ namespace ProjectW.MilestonePrototype.Tests
             foreach (var task in game.Tasks) task.ScheduledWorker = 0;
             game.Groups[0].SoftDeadline = 95;
             game.Groups[0].HardDeadline = 96;
-            Assert.That(game.TryScheduleAnnualLeave(0), Is.True);
+            var employee = game.Crew[0];
+            employee.Personality = personality;
+            employee.Perks = new[] { perk };
+            int remaining = game.AnnualLeaveRemaining(employee);
+            Assert.That(game.TryScheduleAnnualLeave(0), Is.EqualTo(allowed));
+            if (!allowed)
+            {
+                Assert.That(game.AnnualLeaveRemaining(employee), Is.EqualTo(remaining));
+                Assert.That(employee.PlannedLeaveStartDay, Is.Zero);
+                Assert.That(game.Company.LeaveWarning, Is.Null.Or.Empty);
+                Assert.That(game.CanAdvanceDay, Is.True);
+                game.Groups[0].SoftDeadline = 200;
+                game.Groups[0].HardDeadline = 220;
+                Assert.That(game.TryScheduleAnnualLeave(0), Is.True);
+                return;
+            }
+            Assert.That(game.AnnualLeaveRemaining(employee), Is.LessThan(remaining));
             var restored = Reload(game);
             Assert.That(restored.Company.LeaveWarning, Does.Contain(game.Groups[0].Name));
             Assert.That(restored.Company.LeaveHardRisk, Is.True);
@@ -627,26 +645,76 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.CanAdvanceDay, Is.True);
         }
 
-        [Test]
-        public void CompanyWorkHealthEventRequestsSickLeaveInsteadOfInjury()
+        [TestCase(0, false)]
+        [TestCase(54, false)]
+        [TestCase(55, true)]
+        public void OnlyAccumulatedHealthLossCanTriggerCompanySickLeave(int loss, bool ill)
         {
             TaskSystemData data = TaskSystemDataLoader.LoadProduction();
             data.Balance.PersonnelFirstDay = 2;
+            data.Balance.PersonnelDailyTriggerChancePercent = 100;
             data.Balance.HighFatigueAccidentChance = 100;
             data.Balance.MediumFatigueAccidentChance = 100;
             var game = new MilestoneSimulation(data, 513);
             game.GrantFirstClientOpportunity();
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             game.Company.NextOpportunityDay = 1000;
+            Assert.That(game.Crew[0].Health, Is.EqualTo(100));
+            game.Crew[0].HealthLoss = loss;
+            game.Crew[0].Mental = 10;
             game.Crew[0].Fatigue = 80;
             game.AdjustCrewFatigueLimit(0, 100);
             Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
             game.AdvanceDay();
             Assert.That(game.Crew[0].InjuryDays, Is.Zero);
+            Assert.That(game.Crew[0].Health, Is.EqualTo(95 - loss));
+            Assert.That(Reload(game).Crew[0].Health, Is.EqualTo(95 - loss));
+            if (!ill)
+            {
+                Assert.That(game.PendingPersonnelRequest?.PersonnelKind, Is.Not.EqualTo(PersonnelRequestKind.Illness));
+                return;
+            }
             Assert.That(game.PendingPersonnelRequest, Is.Not.Null);
             Assert.That(game.PendingPersonnelRequest.PersonnelKind, Is.EqualTo(PersonnelRequestKind.Illness));
             Assert.That(game.PendingPersonnelRequest.PersonnelInterviewOpened, Is.True);
             Assert.That(game.CanAdvanceDay, Is.False);
+        }
+
+        [Test]
+        public void RepeatedOverworkAccumulatesOncePerDayAndRestReversesIt()
+        {
+            var game = Startup(3);
+            game.GrantFirstClientOpportunity();
+            Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            game.Company.NextOpportunityDay = 1000;
+            game.Tasks[0].RequiredWork = 100;
+            var employee = game.Crew[0];
+            employee.Fatigue = 55;
+            game.AdjustCrewFatigueLimit(0, 100);
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            for (int day = 1; day <= 2; day++)
+            {
+                game.AdvanceDay();
+                Assert.That(employee.Health, Is.EqualTo(100 - 3 * day));
+                Assert.That(game.HasPendingPersonnelDecision, Is.False);
+            }
+            employee.RestScheduled = true;
+            game.AdvanceDay();
+            Assert.That(employee.Health, Is.EqualTo(98));
+        }
+
+        [Test]
+        public void RecoveryUsesSickLeaveEvenOnLastDayAndCapsAtFullHealth()
+        {
+            var game = Startup(2);
+            var employee = game.Crew[0];
+            employee.HealthLoss = 14;
+            employee.PersonalLeaveDays = 1;
+            employee.ActiveAbsenceKind = PersonnelRequestKind.Illness;
+            game.AdvanceDay();
+            Assert.That(employee.Health, Is.EqualTo(98));
+            game.AdvanceDay();
+            Assert.That(employee.Health, Is.EqualTo(100));
         }
 
         [Test]

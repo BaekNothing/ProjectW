@@ -994,6 +994,7 @@ namespace ProjectW.MilestonePrototype
                 Skill = source.Skill,
                 Competencies = Copy(source.Competencies),
                 Fatigue = source.Fatigue,
+                HealthLoss = source.HealthLoss,
                 Dissatisfaction = source.Dissatisfaction,
                 Experience = source.Experience,
                 InjuryDays = source.InjuryDays,
@@ -2191,6 +2192,9 @@ namespace ProjectW.MilestonePrototype
         private static bool CanRequestSpecialLeave(CrewMember member) => !member.Departed &&
             member.PersonalLeaveDays <= 0 && member.InjuryDays <= 0;
 
+        public static bool PrioritizesAnnualLeave(CrewMember member) =>
+            member.Personality == "대담함" || HasPerk(member, "칼퇴주의");
+
         public bool TryScheduleAnnualLeave(int crewIndex)
         {
             if (!IsCompany || crewIndex < 0 || crewIndex >= Crew.Count) return false;
@@ -2203,6 +2207,7 @@ namespace ProjectW.MilestonePrototype
             string warning = LeaveImpact(crewIndex, start, days, true, out string firstTask, out bool hard);
             if (!string.IsNullOrEmpty(warning))
             {
+                if (!PrioritizesAnnualLeave(member)) return false;
                 if (string.IsNullOrEmpty(Company.LeaveWarning)) Company.LeaveTaskId = firstTask;
                 Company.LeaveHardRisk |= hard;
                 Company.LeaveWarning += member.Name + " · 연차 D" + start + "부터 " + days + "근무일\n" + warning;
@@ -2986,6 +2991,7 @@ namespace ProjectW.MilestonePrototype
             ResolveStalledParallelTasks(report);
             ResolveDailyCrewRelationships(dailyTaskResults, dailyTaskResultCount, report, weekendRest);
 
+            if (IsCompany) UpdateDailyHealth(dailyTaskResults, dailyTaskResultCount, pausedAbsenceKinds);
             ApplyPayroll(report);
             Day++;
             CompleteRecruitments(report);
@@ -3061,6 +3067,7 @@ namespace ProjectW.MilestonePrototype
                             member.Competencies[competency] + competencyDelta));
                 member.DailyOutput = Math.Max(.1f, baseline.DailyOutput * outputMultiplier);
                 member.Fatigue = 0;
+                member.HealthLoss = 0;
                 member.Dissatisfaction = 0;
                 member.Experience = 0;
                 member.InjuryDays = 0;
@@ -3124,6 +3131,27 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
+        private const int SickLeaveHealthThreshold = 40;
+
+        private void UpdateDailyHealth(DailyCrewTaskResult[] results, int count, PersonnelRequestKind[] absences)
+        {
+            var worked = new bool[Crew.Count];
+            for (int i = 0; i < count; i++)
+                if (results[i].Outcome != TaskOutcome.None) worked[results[i].CrewIndex] = true;
+
+            for (int i = 0; i < Crew.Count; i++)
+            {
+                CrewMember member = Crew[i];
+                if (member.Departed) continue;
+                int recovery = absences[i] == PersonnelRequestKind.Illness ? 12 :
+                    !worked[i] ? 4 :
+                    member.Fatigue >= balance.PersonnelIllnessFatigue ? -5 :
+                    member.Fatigue >= balance.PersonnelVacationFatigue ? -3 :
+                    member.Fatigue < 30 ? 2 : 0;
+                member.HealthLoss = Math.Max(0, Math.Min(100, member.HealthLoss - recovery));
+            }
+        }
+
         private void GeneratePersonnelChallenge(DayReport report)
         {
             if (Day < nextPersonnelChallengeDay || HasPendingPersonnelDecision) return;
@@ -3138,7 +3166,8 @@ namespace ProjectW.MilestonePrototype
                     Day - candidate.LastPersonnelEventDay <
                     balance.PersonnelWorkerCooldownDays) continue;
                 PersonnelRequestKind candidateKind = PersonnelTriggerFor(candidate, out int severity);
-                if (IsCompany && candidateKind == PersonnelRequestKind.Vacation) continue;
+                if (IsCompany && (candidateKind == PersonnelRequestKind.Vacation ||
+                    (candidateKind == PersonnelRequestKind.Illness && balance.PersonnelDailyTriggerChancePercent <= 0))) continue;
                 if (candidateKind == PersonnelRequestKind.None || severity < selectedSeverity) continue;
                 if (severity > selectedSeverity)
                 {
@@ -3239,12 +3268,13 @@ namespace ProjectW.MilestonePrototype
                 kind = PersonnelRequestKind.JobChange;
             }
 
-            if ((!IsCompany || CanRequestSpecialLeave(member)) && (member.Fatigue >= balance.PersonnelIllnessFatigue ||
-                member.Mental <= balance.PersonnelIllnessMental))
-            {
-                int illnessSeverity = 10 + Math.Max(
-                    member.Fatigue - balance.PersonnelIllnessFatigue,
+            int illnessRisk = IsCompany
+                ? SickLeaveHealthThreshold - member.Health
+                : Math.Max(member.Fatigue - balance.PersonnelIllnessFatigue,
                     balance.PersonnelIllnessMental - member.Mental);
+            if (illnessRisk >= 0 && (!IsCompany || CanRequestSpecialLeave(member)))
+            {
+                int illnessSeverity = 10 + illnessRisk;
                 if (illnessSeverity > severity)
                 {
                     severity = illnessSeverity;
@@ -4869,22 +4899,12 @@ namespace ProjectW.MilestonePrototype
                 ? balance.HighFatigueAccidentChance
                 : member.Fatigue >= 55 ? balance.MediumFatigueAccidentChance : 0;
             if (!matched) accidentChance += balance.MismatchAccidentChance;
-            if (random.Next(100) < accidentChance && (!IsCompany ||
-                balance.PersonnelDailyTriggerChancePercent > 0 && Day + 1 >= nextPersonnelChallengeDay &&
-                CanRequestSpecialLeave(member) && !HasPendingPersonnelDecision))
+            if (!IsCompany && random.Next(100) < accidentChance)
             {
                 task.Progress = Math.Max(0f, task.Progress - .5f);
-                if (IsCompany)
-                {
-                    QueuePersonnelRequest(task.AssignedCharacter, PersonnelRequestKind.Illness, Day + 1, report);
-                    AddRecord(task, member.Name, RecordKind.Issue, "건강 이상 · 병가 요청", task.AssignedCharacter);
-                }
-                else
-                {
-                    member.InjuryDays = random.Next(2, 5);
-                    report.Lines.Add($"사고: {member.Name}가 {member.InjuryDays}일 부상, 담당 유지 · 작업 일부 손실.");
-                    AddRecord(task, member.Name, RecordKind.Issue, $"{member.InjuryDays}일 부상", task.AssignedCharacter);
-                }
+                member.InjuryDays = random.Next(2, 5);
+                report.Lines.Add($"사고: {member.Name}가 {member.InjuryDays}일 부상, 담당 유지 · 작업 일부 손실.");
+                AddRecord(task, member.Name, RecordKind.Issue, $"{member.InjuryDays}일 부상", task.AssignedCharacter);
             }
             else if (task.Progress + .001f >= task.EffectiveRequiredWork)
             {

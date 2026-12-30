@@ -219,7 +219,7 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
-        public void PersonnelTriggersRequireVisibleWorkerConditions()
+        public void PersonnelTriggersUseAccumulatedHealthForCompanyIllness()
         {
             var game = new MilestoneSimulation(TaskSystemDataLoader.Parse(
                 Resources.Load<TextAsset>("task-system").text), 68);
@@ -240,9 +240,17 @@ namespace ProjectW.MilestonePrototype.Tests
 
             member.Dissatisfaction = 0;
             member.Fatigue = 75;
-            Assert.That(game.PersonnelTriggerFor(member, out _),
+            Assert.That(game.PersonnelTriggerFor(member, out _), Is.EqualTo(PersonnelRequestKind.None));
+            member.HealthLoss = 60;
+            member.Fatigue = 0;
+            Assert.That(game.PersonnelTriggerFor(member, out int illnessSeverity),
                 Is.EqualTo(PersonnelRequestKind.Illness));
+            member.HealthLoss = 80;
+            Assert.That(game.PersonnelTriggerFor(member, out int worseSeverity),
+                Is.EqualTo(PersonnelRequestKind.Illness));
+            Assert.That(worseSeverity, Is.GreaterThan(illnessSeverity));
 
+            member.HealthLoss = 0;
             member.Fatigue = 55;
             Assert.That(game.PersonnelTriggerFor(member, out _),
                 Is.EqualTo(game.IsCompany ? PersonnelRequestKind.None : PersonnelRequestKind.Vacation));
