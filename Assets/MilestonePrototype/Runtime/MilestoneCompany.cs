@@ -253,6 +253,7 @@ namespace ProjectW.MilestonePrototype
                 maximumScale = Math.Min(maximumScale, 1 + Company.Research[industry].Performance);
             int accessibleScale = ProjectScaleFromRoll(Company.Next(100), maximumScale);
             int plannedDuration = ProjectDurationDays(accessibleScale, definition.WorkDays, Company.Next(100));
+            if (kind == CompanyOpportunityKind.Service) plannedDuration = Math.Max(45, plannedDuration);
             bool createsWork = kind == CompanyOpportunityKind.Contract || kind == CompanyOpportunityKind.Service ||
                 kind == CompanyOpportunityKind.Grant;
             if (!createsWork) { accessibleScale = 1; plannedDuration = 0; }
@@ -327,10 +328,10 @@ namespace ProjectW.MilestonePrototype
         public static int ProjectDurationDays(int scale, int baseWorkDays, int roll)
         {
             int clampedRoll = Math.Max(0, Math.Min(99, roll));
-            int days = Math.Max(1, baseWorkDays);
-            if (scale >= 3) return Math.Max(91, days * 12) + Math.Max(90, days * 10) * clampedRoll / 100;
-            if (scale == 2) return Math.Max(42, days * 6) + Math.Max(28, days * 4) * clampedRoll / 100;
-            return Math.Max(14, days * 2) + Math.Max(7, days) * clampedRoll / 100;
+            int complexity = Math.Max(0, Math.Min(3, baseWorkDays - 6));
+            if (scale >= 3) return 120 + complexity * 5 + 46 * clampedRoll / 100;
+            if (scale == 2) return 60 + complexity * 3 + 22 * clampedRoll / 100;
+            return 36 + complexity + 7 * clampedRoll / 100;
         }
 
         public void GrantFirstClientOpportunity()
@@ -464,7 +465,9 @@ namespace ProjectW.MilestonePrototype
             string id = opportunity.Id;
             int duration = opportunity.PlannedDurationDays > 0
                 ? opportunity.PlannedDurationDays
-                : Math.Max(3, industry.WorkDays * Math.Max(1, opportunity.Scale));
+                : opportunity.Kind == CompanyOpportunityKind.Research ? ResearchDuration(opportunity.Research)
+                : opportunity.Kind == CompanyOpportunityKind.Service ? Math.Max(45, industry.WorkDays * 6)
+                : ProjectDurationDays(opportunity.Scale, industry.WorkDays, 0);
             ResearchAsset asset = Company.Research[opportunity.Industry];
             bool contract = opportunity.Kind == CompanyOpportunityKind.Contract;
             int buffer = contract ? asset.Stability * 2 : 0;
@@ -489,17 +492,26 @@ namespace ProjectW.MilestonePrototype
                     : opportunity.Kind == CompanyOpportunityKind.Service
                         ? new[] { "시장·고객 조사", "제품 설계", "개발", "출시 검증" }
                         : new[] { "고객 요구 분석", "구현", "통합 검수" };
+            // Earlier offers retain their quoted duration. New plans reserve the final review
+            // for day 30 or later, with calendar time for weekends and staff recovery.
+            bool staged = duration >= 36;
+            int finalOffset = Math.Max(29, duration * (stages.Length - 1) / stages.Length);
+            int saving = opportunity.Kind == CompanyOpportunityKind.Research ? 0 :
+                Company.Technology[opportunity.Industry] / 3 + (contract ? asset.Productivity : 0);
             for (int i = 0; i < stages.Length; i++)
             {
                 int role = roles != null && i < roles.Length ? roles[i] : (i == 0 ? (int)WorkRole.Management : i == stages.Length - 1 ? (int)WorkRole.Analysis : (int)WorkRole.Tech);
                 int competency = competencies != null && i < competencies.Length ? competencies[i] : (role == (int)WorkRole.Tech ? 0 : role == (int)WorkRole.Analysis ? 1 : 5);
-                Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i], GroupId = id,
+                int offset = i * finalOffset / Math.Max(1, stages.Length - 1);
+                int next = i + 1 == stages.Length ? duration : (i + 1) * finalOffset / (stages.Length - 1);
+                int span = staged ? next - offset : Math.Max(1, duration / stages.Length);
+                int effort = staged ? Math.Max(3, (span * 5 + 4) / 9) : span;
+                Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i],
+                    StageOpenDay = staged ? Day + offset : 0,
+                    StageTargetDay = staged ? Day + next - 1 : 0, GroupId = id,
                     Required = true, RequiredRole = (WorkRole)role,
                     RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
-                    RequiredWork = opportunity.Kind == CompanyOpportunityKind.Research
-                        ? (opportunity.Research == ResearchPath.Foundation ? 1 : Math.Max(1, duration / stages.Length))
-                        : Math.Max(1, duration / stages.Length - Company.Technology[opportunity.Industry] / 3 -
-                            (contract ? asset.Productivity : 0)),
+                    RequiredWork = Math.Max(staged ? (effort + 1) / 2 : 1, effort - saving),
                     Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (i - 1),
                     Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
             }

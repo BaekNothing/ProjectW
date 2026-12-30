@@ -1696,7 +1696,7 @@ namespace ProjectW.MilestonePrototype
             if (task == null || task.State == TaskState.Complete || task.State == TaskState.Failed)
                 return false;
             if (!string.IsNullOrEmpty(task.StakeholderRequestId)) return false;
-            if (crewIndex < 0 || crewIndex >= Crew.Count || day < Day) return false;
+            if (crewIndex < 0 || crewIndex >= Crew.Count || day < Math.Max(Day, task.StageOpenDay)) return false;
             if (Tasks.Any(candidate => candidate != task &&
                                       candidate.ScheduledDay == day &&
                                       candidate.ScheduledWorker == crewIndex))
@@ -3534,7 +3534,7 @@ namespace ProjectW.MilestonePrototype
             int duration = task.State == TaskState.Complete
                 ? 0
                 : CeilPositive(estimatedWork / expectedOutput);
-            int startDay = Day;
+            int startDay = Math.Max(Day, task.StageOpenDay);
             bool rolling = false;
             bool dependencyDelay = ApplyDependencyStart(task, ref startDay, ref rolling, 0);
 
@@ -3616,7 +3616,7 @@ namespace ProjectW.MilestonePrototype
                 ? task.ScheduledWorker
                 : -1;
             float output = workerIndex >= 0 ? ExpectedDailyOutput(task, workerIndex) : 1f;
-            int startDay = task.ScheduledDay > 0 ? Math.Max(Day, task.ScheduledDay) : Day;
+            int startDay = Math.Max(Math.Max(Day, task.StageOpenDay), task.ScheduledDay);
             bool rolling = false;
             bool dependencyDelay = ApplyPreviewDependencyStart(task, ref startDay, ref rolling, 0);
             if (workerIndex >= 0)
@@ -3804,7 +3804,7 @@ namespace ProjectW.MilestonePrototype
                         baseline == null ? PriorityScheduleWorker(task, workerFreeDay)
                         : FindPriorityEstimate(baseline, baseline.Length, task.Id)?.WorkerIndex ?? -1;
                     float output = worker >= 0 ? ExpectedDailyOutput(task, worker) : 1f;
-                    int start = Math.Max(Day, dependencyDay);
+                    int start = Math.Max(Math.Max(Day, task.StageOpenDay), dependencyDay);
                     if (task.ScheduledDay > 0) start = Math.Max(start, task.ScheduledDay);
                     if (worker >= 0 && !task.IsParallelAssignment) start = Math.Max(start, workerFreeDay[worker]);
                     int duration = CeilPositive(task.RemainingWork / output);
@@ -4204,7 +4204,7 @@ namespace ProjectW.MilestonePrototype
                 ? task.ScheduledWorker
                 : -1;
             float output = workerIndex >= 0 ? ExpectedDailyOutput(task, workerIndex) : 1f;
-            int startDay = task.ScheduledDay > 0 ? Math.Max(Day, task.ScheduledDay) : Day;
+            int startDay = Math.Max(Math.Max(Day, task.StageOpenDay), task.ScheduledDay);
             bool rolling = false;
             ApplyPreviewDependencyStart(task, ref startDay, ref rolling, depth + 1);
             if (rolling) return 0;
@@ -4219,7 +4219,7 @@ namespace ProjectW.MilestonePrototype
                 depth > Tasks.Count)
                 return 0;
 
-            int startDay = Day;
+            int startDay = Math.Max(Day, task.StageOpenDay);
             bool rolling = false;
             ApplyDependencyStart(task, ref startDay, ref rolling, depth + 1);
             if (rolling) return 0;
@@ -5374,7 +5374,7 @@ namespace ProjectW.MilestonePrototype
             {
                 if (task.State == TaskState.Complete || task.State == TaskState.Failed) continue;
                 WorkGroup group = ParentWork(task);
-                bool workAvailable = group != null &&
+                bool workAvailable = group != null && task.StageOpenDay <= Day &&
                                      group.State != WorkState.Locked &&
                                      group.State != WorkState.Failed;
                 if (!workAvailable)

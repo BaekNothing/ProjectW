@@ -157,8 +157,8 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
-        public int ResearchDuration(ResearchPath path) => path == ResearchPath.Foundation ? 8 :
-            path == ResearchPath.Generation ? 28 : path == ResearchPath.Innovation ? 20 : 12;
+        public int ResearchDuration(ResearchPath path) => path == ResearchPath.Foundation ? 36 :
+            path == ResearchPath.Generation ? 90 : path == ResearchPath.Innovation ? 60 : 45;
 
         private CompanyOpportunity ResearchOffer(int field, ResearchPath path) => new CompanyOpportunity {
             Id = "research-" + (++Company.OpportunitySequence), Kind = CompanyOpportunityKind.Research,
@@ -241,7 +241,7 @@ namespace ProjectW.MilestonePrototype
             CompanyIndustry industry = CompanyRules.Industries[field];
             Company.Pending = new CompanyOpportunity { Id = "product-" + (++Company.OpportunitySequence),
                 Industry = field, Kind = CompanyOpportunityKind.Service, Source = CompanyOpportunitySource.InternalPlan,
-                Cost = industry.DevelopmentCost, PlannedDurationDays = industry.WorkDays * 3, Expires = Day + 5,
+                Cost = industry.DevelopmentCost, PlannedDurationDays = Math.Max(45, industry.WorkDays * 6), Expires = Day + 5,
                 RequiredCapacity = industry.ContractCapacity, MarketDemand = Company.Market[field] };
             return true;
         }

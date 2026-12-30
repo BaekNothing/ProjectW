@@ -40,7 +40,7 @@ namespace ProjectW.MilestonePrototype.Tests
             var project = game.Groups[game.Groups.Count - 1];
             project.ResearchChance = chance;
             foreach (var task in game.Tasks)
-                if (task.GroupId == project.Id) task.RequiredWork = 1;
+                if (task.GroupId == project.Id) { task.RequiredWork = 1; task.StageOpenDay = 0; }
             for (int i = 0; i < 18 && !project.RewardClaimed; i++)
             {
                 if (game.Company.FirstUnreadNews > 0) game.AcknowledgeNews();
@@ -96,7 +96,7 @@ namespace ProjectW.MilestonePrototype.Tests
         [TestCase(1, 1)]
         [TestCase(2, 2)]
         [TestCase(3, 3)]
-        public void RealStartupCanBuildAPrototypeBeforeFirstPayroll(int size, int field)
+        public void RealStartupResearchSpansFirstPayrollAndKeepsStageWindows(int size, int field)
         {
             var data = TaskSystemDataLoader.LoadProduction();
             data.CriticalEvents = new CriticalEventDefinition[0];
@@ -104,16 +104,31 @@ namespace ProjectW.MilestonePrototype.Tests
             game.Company.ChoosingResearch = true;
             Assert.That(game.StartResearch(field, ResearchPath.Foundation), Is.True);
             int initial = game.Resources;
-            for (int i = 0; i < 29 && !game.HasPortfolio; i++)
+            Assert.That(game.Groups[0].CompanyPlannedDurationDays, Is.EqualTo(36));
+            Assert.That(game.Tasks[3].StageOpenDay, Is.EqualTo(30));
+            Assert.That(game.Schedule(game.Tasks[3].Id, 0, 12), Is.False);
+            Assert.That(game.Assign(game.Tasks[3].Id, 0), Is.False);
+            Assert.That(game.BuildPrioritySchedule()[3].StartDay, Is.GreaterThanOrEqualTo(30));
+            var restored = Reload(game);
+            Assert.That(restored.Tasks[3].StageOpenDay, Is.EqualTo(30));
+            Assert.That(restored.Tasks[3].StageTargetDay, Is.EqualTo(36));
+            game.Groups[0].ResearchChance = 100;
+            data.Balance.PersonnelDailyTriggerChancePercent = 0;
+            for (int i = 0; i < 54 && !game.HasPortfolio; i++)
             {
                 game.AcknowledgeNews();
                 if (game.Company.Pending != null) game.DecideCompanyOpportunity(false);
-                if (game.Company.Research[field].Retry && !game.ResearchInProgress(field))
-                    Assert.That(game.StartResearch(field, ResearchPath.Foundation), Is.True);
+                if (game.Day <= 30) Assert.That(game.HasPortfolio, Is.False);
                 game.AdvanceDay();
             }
             Assert.That(game.HasPortfolio, Is.True, $"D{game.Day} {game.Groups[0].State}");
-            Assert.That(game.Resources, Is.EqualTo(initial));
+            Assert.That(game.Resources, Is.LessThan(initial));
+            Assert.That(game.Day, Is.InRange(31, 55));
+            foreach (var task in game.Tasks)
+            {
+                Assert.That(task.RequiredWork, Is.GreaterThanOrEqualTo(3));
+                Assert.That(task.StartedDay, Is.GreaterThanOrEqualTo(task.StageOpenDay));
+            }
         }
 
         [Test]
@@ -343,7 +358,7 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Client(id).Name, Is.EqualTo(name));
             game.DecideCompanyOpportunity(true);
             game.Company.NextOpportunityDay = 100;
-            foreach (var task in game.Tasks) task.RequiredWork = 1;
+            foreach (var task in game.Tasks) { task.RequiredWork = 1; task.StageOpenDay = 0; }
             for (int i = 0; i < 16 && !game.Groups[0].RewardClaimed; i++) game.AdvanceDay();
             Assert.That(game.Client(id).Deliveries, Is.EqualTo(1));
             Assert.That(game.Client(id).Revenue, Is.EqualTo(price));
@@ -361,6 +376,7 @@ namespace ProjectW.MilestonePrototype.Tests
             foreach (var task in game.Tasks)
             {
                 task.RequiredWork = 1;
+                task.StageOpenDay = 0;
                 task.ScheduledWorker = 0;
             }
             var work = game.Groups[0];
@@ -387,7 +403,7 @@ namespace ProjectW.MilestonePrototype.Tests
             SeedProduct(game);
             game.GrantFirstClientOpportunity();
             game.DecideCompanyOpportunity(true);
-            foreach (var task in game.Tasks) task.ScheduledWorker = 0;
+            foreach (var task in game.Tasks) { task.ScheduledWorker = 0; task.StageOpenDay = 0; }
             game.Groups[0].SoftDeadline = 95;
             game.Groups[0].HardDeadline = 96;
             var employee = game.Crew[0];
@@ -432,6 +448,52 @@ namespace ProjectW.MilestonePrototype.Tests
                 NotificationCenter.ShowActivityCard(log)), Is.True);
             Assert.That(game.Groups, Is.Empty);
             Assert.That(game.Resources, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void DatesOnlyProgressOnScheduleAndResumeAtTheSameSpeed()
+        {
+            var host = new GameObject("Schedule clock test");
+            try
+            {
+                var ui = host.AddComponent<ProjectWUiController>();
+                var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                var game = Startup(2);
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var type = typeof(ProjectWUiController);
+                void Set(string key, object value) => type.GetField(key, flags).SetValue(ui, value);
+                object Get(string key) => type.GetField(key, flags).GetValue(ui);
+                void Call(string key, params object[] args) => type.GetMethod(key, flags).Invoke(ui, args);
+                Set("game", game);
+                Set("root", tree);
+                Set("appRoot", tree.Q<VisualElement>("app-root"));
+                Call("BindShell");
+                tree.Q<VisualElement>("desktop-screen").style.display = DisplayStyle.Flex;
+                Set("automationEnabled", true);
+                Set("simulationSpeed", 2);
+                Set("simulationPaused", false);
+                Set("simulatedDayElapsed", .2f);
+                foreach (var page in new[] { "overview", "crew", "codex", "history", "mail", "settings" })
+                {
+                    Call("Navigate", page);
+                    Call("UpdateAutomaticSimulation", (float)Get("lastAutomationUpdateAt") + .1f);
+                    Call("AdvanceDay");
+                    Assert.That(game.Day, Is.EqualTo(1), page);
+                    Assert.That(Get("simulatedDayElapsed"), Is.EqualTo(.2f), page);
+                }
+                Call("HandleNextDayButton");
+                Assert.That(Get("activePage"), Is.EqualTo("schedule"));
+                Assert.That(Get("simulationSpeed"), Is.EqualTo(2));
+                Call("UpdateAutomaticSimulation", (float)Get("lastAutomationUpdateAt") + .1f);
+                Assert.That((float)Get("simulatedDayElapsed"), Is.EqualTo(.3f).Within(.01f));
+                Set("simulationPaused", true);
+                Call("Navigate", "mail");
+                Call("Navigate", "schedule");
+                Call("UpdateAutomaticSimulation", (float)Get("lastAutomationUpdateAt") + .1f);
+                Assert.That((float)Get("simulatedDayElapsed"), Is.EqualTo(.3f).Within(.01f));
+            }
+            finally { Object.DestroyImmediate(host); }
         }
 
         [Test]
@@ -687,7 +749,7 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Resources, Is.EqualTo(funds));
             Assert.That(game.Groups[1].RewardCredits, Is.EqualTo(payment));
             game.Company.NextOpportunityDay = 100;
-            foreach (var task in game.Tasks) if (task.GroupId == game.Groups[1].Id) task.RequiredWork = 1;
+            foreach (var task in game.Tasks) if (task.GroupId == game.Groups[1].Id) { task.RequiredWork = 1; task.StageOpenDay = 0; }
             for (int i = 0; i < 16 && !game.Groups[1].RewardClaimed; i++) game.AdvanceDay();
             Assert.That(game.Company.Clients[0], Is.EqualTo(1));
             Assert.That(game.Company.Research[0].Revision, Is.EqualTo(1));
@@ -1101,9 +1163,9 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(small, Is.EqualTo(74));
             Assert.That(medium, Is.EqualTo(21));
             Assert.That(large, Is.EqualTo(5));
-            Assert.That(MilestoneSimulation.ProjectDurationDays(1, 6, 0), Is.InRange(14, 28));
-            Assert.That(MilestoneSimulation.ProjectDurationDays(2, 6, 0), Is.InRange(42, 90));
-            Assert.That(MilestoneSimulation.ProjectDurationDays(3, 6, 0), Is.GreaterThanOrEqualTo(91));
+            Assert.That(MilestoneSimulation.ProjectDurationDays(1, 6, 0), Is.InRange(36, 45));
+            Assert.That(MilestoneSimulation.ProjectDurationDays(2, 6, 0), Is.InRange(60, 90));
+            Assert.That(MilestoneSimulation.ProjectDurationDays(3, 6, 0), Is.InRange(120, 180));
             Assert.That(MilestoneSimulation.ProjectScaleFromRoll(99, 1), Is.EqualTo(1));
         }
 

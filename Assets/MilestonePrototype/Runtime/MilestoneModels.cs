@@ -72,6 +72,8 @@ namespace ProjectW.MilestonePrototype
         public int Difficulty;
         public float LastOutput;
         public TaskOutcome LastOutcome;
+        public int StageOpenDay;
+        public int StageTargetDay;
         public int ScheduledDay;
         public int ScheduledWorker = -1;
         public string ScheduledEmployeeId;

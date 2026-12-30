@@ -308,8 +308,11 @@ namespace ProjectW.MilestonePrototype
             RefreshSimulationControls();
         }
 
+        private bool OnSchedule => activePage == "schedule";
+
         private void HandleNextDayButton()
         {
+            if (!OnSchedule) { Navigate("schedule"); return; }
             if (game.IsCompany) { ToggleCompanySpeedMenu(); return; }
             if (!automationEnabled)
             {
@@ -596,6 +599,11 @@ namespace ProjectW.MilestonePrototype
             CaptureGanttPosition();
             if (deskScroll != null && activePage != page)
                 deskScroll.scrollOffset = new Vector2(0f, 0f);
+            if (activePage != page)
+            {
+                lastAutomationUpdateAt = Time.unscaledTime;
+                if (companySpeedMenu != null) companySpeedMenu.style.display = DisplayStyle.None;
+            }
             activePage = page;
             if (deskTabs != null)
             {
@@ -641,7 +649,7 @@ namespace ProjectW.MilestonePrototype
             resourceLabel.text = game.IsCompany ? MilestoneSimulation.Woon(game.Resources) : $"RESOURCES  {game.Resources:N0}";
             nextDayButton.SetEnabled(!game.IsLost && !popupPaused &&
                 (automationEnabled || game.CanAdvanceDay));
-            nextDayButton.text = automationEnabled
+            nextDayButton.text = !OnSchedule ? "일정으로 →" : automationEnabled
                 ? simulationPaused || popupPaused ? "일시정지" : $"{simulationSpeed}×"
                 : !game.CanAdvanceDay
                     ? "결정 필요"
@@ -652,6 +660,8 @@ namespace ProjectW.MilestonePrototype
                 ProjectWUiProjection.SecondsPerDay(simulationSpeed) - simulatedDayElapsed);
             commandHint.text = popupPaused
                 ? "팝업 확인 중 · 자동 진행 일시정지"
+                : !OnSchedule
+                ? "시간 정지 · 업무 일정 화면에서만 날짜가 진행됩니다."
                 : automationEnabled && simulationPaused
                 ? "자동 진행 일시정지 · 배속을 선택하면 재개합니다."
                 : !game.CanAdvanceDay
@@ -812,6 +822,10 @@ namespace ProjectW.MilestonePrototype
             int startDay = ProjectWUiProjection.ActiveHistoryStartDay(game.Day, earliestStartedDay);
             int timelineDays = ProjectWUiProjection.ActiveHistoryDayCount(startDay, game.Day,
                 TimelineDays, TimelineDays - 4);
+            if (game.IsCompany)
+                foreach (WorkGroup work in works)
+                    if (work.CompanyPlannedDurationDays > 0 && !ProjectWUiProjection.IsTerminalWork(work.State))
+                        timelineDays = Math.Max(timelineDays, work.HardDeadline - startDay + 1);
             ganttRenderedStartDay = startDay;
 
             var body = Box("gantt-body");
@@ -1114,6 +1128,8 @@ namespace ProjectW.MilestonePrototype
             var overlay = Box("modal-overlay");
             var dialog = CreatePopupLayout(task.Name, $"{workName} · {StateLabel(task.State)}",
                 out ScrollView scroll, out VisualElement footer);
+            if (task.StageOpenDay > 0)
+                scroll.Add(Text($"단계 착수 가능 D{task.StageOpenDay} · 목표 D{task.StageTargetDay} · {task.RequiredWork:0.#}인일", "body"));
             scroll.Add(Badge(StateLabel(task.State),
                 task.State == TaskState.Complete ? "success" :
                 task.State == TaskState.Failed ? "error" :
@@ -2911,6 +2927,7 @@ namespace ProjectW.MilestonePrototype
 
         private void AdvanceDay()
         {
+            if (!OnSchedule) return;
             if (!game.CanAdvanceDay) { ShowBlockingModalIfNeeded(); return; }
             if (skipToNextEvent) game.AdvanceToNextEvent();
             else game.AdvanceDay();
@@ -3206,7 +3223,7 @@ namespace ProjectW.MilestonePrototype
                 automaticPopupPaused = popupVisible;
                 RefreshChrome();
             }
-            if (!ProjectWUiProjection.ShouldAdvanceAutomatically(
+            if (!OnSchedule || !ProjectWUiProjection.ShouldAdvanceAutomatically(
                     automationEnabled, simulationPaused, popupVisible, game.IsLost))
             {
                 UpdateNextDayProgress();
