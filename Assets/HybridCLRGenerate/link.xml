@@ -50,6 +50,7 @@
     <type fullname="UnityEngine.UIElements.DisplayStyle" preserve="all" />
     <type fullname="UnityEngine.UIElements.EventBase" preserve="all" />
     <type fullname="UnityEngine.UIElements.EventCallback`1" preserve="all" />
+    <type fullname="UnityEngine.UIElements.GeometryChangedEvent" preserve="all" />
     <type fullname="UnityEngine.UIElements.IEventHandler" preserve="all" />
     <type fullname="UnityEngine.UIElements.IResolvedStyle" preserve="all" />
     <type fullname="UnityEngine.UIElements.IStyle" preserve="all" />
@@ -63,10 +64,12 @@
     <type fullname="UnityEngine.UIElements.Painter2D" preserve="all" />
     <type fullname="UnityEngine.UIElements.PanelSettings" preserve="all" />
     <type fullname="UnityEngine.UIElements.PickingMode" preserve="all" />
+    <type fullname="UnityEngine.UIElements.PointerCancelEvent" preserve="all" />
     <type fullname="UnityEngine.UIElements.PointerCaptureHelper" preserve="all" />
     <type fullname="UnityEngine.UIElements.PointerDownEvent" preserve="all" />
     <type fullname="UnityEngine.UIElements.PointerEventBase`1" preserve="all" />
     <type fullname="UnityEngine.UIElements.PointerMoveEvent" preserve="all" />
+    <type fullname="UnityEngine.UIElements.PointerType" preserve="all" />
     <type fullname="UnityEngine.UIElements.PointerUpEvent" preserve="all" />
     <type fullname="UnityEngine.UIElements.Position" preserve="all" />
     <type fullname="UnityEngine.UIElements.ScrollView" preserve="all" />
@@ -86,9 +89,16 @@
     <type fullname="UnityEngine.UIElements.VisualElement" preserve="all" />
     <type fullname="UnityEngine.UIElements.VisualTreeAsset" preserve="all" />
   </assembly>
+  <assembly fullname="UnityEngine.UnityWebRequestModule">
+    <type fullname="UnityEngine.Networking.DownloadHandler" preserve="all" />
+    <type fullname="UnityEngine.Networking.UnityWebRequest" preserve="all" />
+    <type fullname="UnityEngine.Networking.UnityWebRequest/Result" preserve="all" />
+    <type fullname="UnityEngine.Networking.UnityWebRequestAsyncOperation" preserve="all" />
+  </assembly>
   <assembly fullname="mscorlib">
     <type fullname="System.Action" preserve="all" />
     <type fullname="System.Action`1" preserve="all" />
+    <type fullname="System.ArgumentException" preserve="all" />
     <type fullname="System.ArgumentNullException" preserve="all" />
     <type fullname="System.ArgumentOutOfRangeException" preserve="all" />
     <type fullname="System.Array" preserve="all" />
@@ -107,10 +117,14 @@
     <type fullname="System.Diagnostics.DebuggerBrowsableAttribute" preserve="all" />
     <type fullname="System.Diagnostics.DebuggerBrowsableState" preserve="all" />
     <type fullname="System.Diagnostics.DebuggerHiddenAttribute" preserve="all" />
+    <type fullname="System.Double" preserve="all" />
     <type fullname="System.Enum" preserve="all" />
     <type fullname="System.Exception" preserve="all" />
     <type fullname="System.Func`2" preserve="all" />
+    <type fullname="System.Globalization.CultureInfo" preserve="all" />
+    <type fullname="System.Globalization.NumberStyles" preserve="all" />
     <type fullname="System.IDisposable" preserve="all" />
+    <type fullname="System.IFormatProvider" preserve="all" />
     <type fullname="System.IO.Directory" preserve="all" />
     <type fullname="System.IO.File" preserve="all" />
     <type fullname="System.IO.Path" preserve="all" />
@@ -133,6 +147,7 @@
     <type fullname="System.Single" preserve="all" />
     <type fullname="System.String" preserve="all" />
     <type fullname="System.StringComparison" preserve="all" />
+    <type fullname="System.StringSplitOptions" preserve="all" />
     <type fullname="System.Type" preserve="all" />
     <type fullname="System.ValueType" preserve="all" />
   </assembly>
