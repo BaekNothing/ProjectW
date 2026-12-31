@@ -838,6 +838,7 @@ namespace ProjectW.MilestonePrototype
                 foreach (WorkGroup work in works)
                     if (work.CompanyPlannedDurationDays > 0 && !ProjectWUiProjection.IsTerminalWork(work.State))
                         timelineDays = Math.Max(timelineDays, work.HardDeadline - startDay + 1);
+            if (game.IsCompany) timelineDays = Math.Max(timelineDays, game.NextPayrollDay - startDay + 2);
             ganttRenderedStartDay = startDay;
 
             var body = Box("gantt-body");
@@ -873,6 +874,8 @@ namespace ProjectW.MilestonePrototype
                         estimates.FirstOrDefault(item => item != null && item.TaskId == task.Id),
                         startDay, timelineDays, terminalDay);
             }
+            if (game.IsCompany && settlementLabel != null)
+                AddSettlementMarkers(timeline, startDay, timelineDays);
             timelineScroll.Add(timeline);
             body.Add(labels);
             body.Add(timelineScroll);
@@ -1259,6 +1262,34 @@ namespace ProjectW.MilestonePrototype
             close.clicked += () => ClosePopup(overlay);
             footer.Add(close);
             ShowFloatingPopup(overlay, dialog);
+        }
+
+        private void AddSettlementMarkers(VisualElement timeline, int startDay, int days)
+        {
+            const float width = 200f;
+            for (int day = GameCalendar.SettlementDay(startDay, game.CalendarOffset);
+                 day < startDay + days; day = GameCalendar.SettlementDay(day + 1, game.CalendarOffset))
+            {
+                float center = (day - startDay + .5f) * DayWidth;
+                var line = Box("settlement-line");
+                line.style.left = center;
+                line.pickingMode = PickingMode.Ignore;
+                timeline.Add(line);
+
+                int amount = game.SettlementAmount(day);
+                string prefix = day >= game.Day ? "예상 " : "정산 ";
+                var note = Box("settlement-note");
+                note.style.width = width;
+                note.style.left = Math.Max(0f, Math.Min(center - width * .5f, days * DayWidth - width));
+                note.pickingMode = PickingMode.Ignore;
+                var coin = Text("W", "settlement-coin");
+                coin.pickingMode = PickingMode.Ignore;
+                var value = Text(prefix + (amount > 0 ? "+" : "") + MilestoneSimulation.Woon(amount), "settlement-value");
+                value.pickingMode = PickingMode.Ignore;
+                note.Add(coin);
+                note.Add(value);
+                timeline.Add(note);
+            }
         }
 
         private VisualElement TimelineRow(int startDay, int timelineDays, bool workRow)

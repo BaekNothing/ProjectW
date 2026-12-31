@@ -189,7 +189,11 @@
 .gantt-horizontal { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .gantt-horizontal > .unity-scroll-view__vertical-scroller { display: none; }
 .gantt-date-row { position: relative; height: 72px; min-height: 72px; flex-shrink: 0; }
-.gantt-date-cell { position: absolute; top: 0; height: 72px; min-width: 64px; margin: 0; padding: 16px 0 0 0; border-right-width: 1px; border-bottom-width: 1px; border-color: var(--timeline-grid); -unity-text-align: middle-center; color: var(--text-secondary); font-size: 16px; }
+.gantt-date-cell { position: absolute; top: 0; height: 72px; min-width: 64px; margin: 0; padding: 0 0 22px 0; border-right-width: 1px; border-bottom-width: 1px; border-color: var(--timeline-grid); -unity-text-align: middle-center; color: var(--text-secondary); font-size: 16px; }
+.settlement-line { position: absolute; top: 68px; bottom: 0; width: 1px; background-color: var(--success); opacity: 0.65; }
+.settlement-note { position: absolute; top: 47px; height: 21px; flex-direction: row; justify-content: center; align-items: center; }
+.settlement-coin { margin: 0; padding: 0; width: 17px; height: 17px; border-radius: 9px; border-width: 1px; border-color: var(--success); background-color: var(--success-soft); color: var(--success); font-size: 11px; -unity-font-style: bold; -unity-text-align: middle-center; }
+.settlement-value { margin: 0; padding: 1px 5px; border-radius: 5px; font-size: 13px; color: var(--text-primary); background-color: var(--success-soft); }
 .gantt-date-cell.is-today { background-color: var(--accent-soft); color: var(--accent); -unity-font-style: bold; }
 .gantt-date-cell.is-weekend { background-color: var(--surface-raised); }
 .gantt-date-cell.is-saturday { color: #526f9a; }

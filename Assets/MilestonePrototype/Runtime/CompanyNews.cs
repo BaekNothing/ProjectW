@@ -6,6 +6,7 @@ namespace ProjectW.MilestonePrototype
     {
         public int Receivables, Payroll, Rent, Interest, Principal, ServiceNet, Contracts, Profit, Balance;
         public int ShortfallDay, PayrollGap, DebtGap;
+        public int LastSettlementDelta;
         public int SettlementDelta => Receivables + ServiceNet - Payroll - Rent - Interest;
     }
 
@@ -81,6 +82,23 @@ namespace ProjectW.MilestonePrototype
 
         public CashOutlook NextSettlement() => ForecastThrough(NextPayrollDay);
 
+        public int SettlementAmount(int date)
+        {
+            if (date >= Day) return ForecastThrough(date).LastSettlementDelta;
+            int amount = 0;
+            for (int i = Company.Ledger.Count - 1; i >= 0; i--)
+            {
+                CompanyLedgerEntry entry = Company.Ledger[i];
+                if (entry.Day < date) break;
+                if (entry.Day != date) continue;
+                string category = entry.Category;
+                if (category == "급여" || category == "임대료" || category == "대출 이자" ||
+                    category == "업무 완료 수입 · 외주 정산" || category == "서비스 매출" || category == "서비스 운영비")
+                    amount += entry.Amount;
+            }
+            return amount;
+        }
+
         private CashOutlook ForecastThrough(int end)
         {
             var result = new CashOutlook();
@@ -120,7 +138,8 @@ namespace ProjectW.MilestonePrototype
                     result.Rent += rent;
                     result.Interest += interest;
                     result.Payroll += payroll;
-                    cash += receipts + services - rent - interest - payroll;
+                    result.LastSettlementDelta = receipts + services - rent - interest - payroll;
+                    cash += result.LastSettlementDelta;
                     services = 0;
                     result.PayrollGap = Math.Max(result.PayrollGap, -cash);
                     lastSettlement = date;

@@ -405,6 +405,8 @@ namespace ProjectW.MilestonePrototype.Tests
             game.Company.PendingServiceCosts = 20;
             int net = 360 - game.TotalPayroll() - game.CompanyRules.Offices[0].Rent - 25;
             Assert.That(game.NextSettlement().SettlementDelta, Is.EqualTo(net));
+            Assert.That(game.SettlementAmount(2), Is.EqualTo(net));
+            Assert.That(game.SettlementAmount(33), Is.EqualTo(net - 360));
             game.AdvanceDay();
             Assert.That(game.Date(game.Day), Is.EqualTo("01/24"));
             Assert.That(game.Resources, Is.EqualTo(initial + 500));
@@ -413,6 +415,7 @@ namespace ProjectW.MilestonePrototype.Tests
             game.AdvanceDay();
             Assert.That(game.Resources, Is.EqualTo(initial + 500 + net));
             Assert.That(game.Date(game.NextPayrollDay), Is.EqualTo("02/24"));
+            Assert.That(game.SettlementAmount(2), Is.EqualTo(net));
             Assert.That(game.NextSettlement().Receivables, Is.Zero);
             Assert.That(game.NextSettlement().ServiceNet, Is.Zero);
             Assert.That(game.Company.Payable, Is.Zero);
