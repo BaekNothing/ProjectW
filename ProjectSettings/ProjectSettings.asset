@@ -75,8 +75,8 @@ PlayerSettings:
   androidResizeableActivity: 1
   androidDefaultWindowWidth: 1920
   androidDefaultWindowHeight: 1080
-  androidMinimumWindowWidth: 1280
-  androidMinimumWindowHeight: 720
+  androidMinimumWindowWidth: 320
+  androidMinimumWindowHeight: 240
   androidFullscreenMode: 1
   androidAutoRotationBehavior: 2
   androidPredictiveBackSupport: 0

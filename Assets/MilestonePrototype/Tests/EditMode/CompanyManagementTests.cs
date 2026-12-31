@@ -1378,6 +1378,15 @@ namespace ProjectW.MilestonePrototype.Tests
 
         private sealed class BulletinWindow : EditorWindow { }
 
+        [Test]
+        public void AndroidSplitScreenAllowsSmallWindowsBeforePanelScaling()
+        {
+            // Android can crop the activity before the panel sees a resize.
+            Assert.That(PlayerSettings.Android.resizeableActivity, Is.True);
+            Assert.That(PlayerSettings.Android.minimumWindowWidth, Is.InRange(1, 320));
+            Assert.That(PlayerSettings.Android.minimumWindowHeight, Is.InRange(1, 240));
+        }
+
         [UnityEngine.TestTools.UnityTest]
         public System.Collections.IEnumerator WorkspaceReflowsWithoutLosingControlsOrOpenDialog()
         {
@@ -1410,7 +1419,7 @@ namespace ProjectW.MilestonePrototype.Tests
                 var errors = new System.Collections.Generic.List<string>();
                 foreach (var size in new[] { new Vector2(1920,1080), new Vector2(1280,720),
                     new Vector2(1024,768), new Vector2(960,480), new Vector2(844,390), new Vector2(667,375),
-                    new Vector2(568,320), new Vector2(390,844) })
+                    new Vector2(568,320), new Vector2(590,570), new Vector2(390,844) })
                 {
                     tree.style.width = size.x;
                     tree.style.height = size.y;
