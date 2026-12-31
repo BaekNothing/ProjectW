@@ -83,6 +83,18 @@ namespace ProjectW.MilestonePrototype
 
         public static int CalendarDay(int day, int offset) => DateKey(day, offset) % 100;
 
+        public static int FoundingPeriod(int day, int offset)
+        {
+            int months = MonthIndex(day, offset) - MonthIndex(1, offset);
+            // Clamp a 29th–31st founding date to the last day of shorter months.
+            if (CalendarDay(day, offset) < CalendarDay(1, offset) && CalendarDay(day + 1, offset) != 1)
+                months--;
+            return months / 4;
+        }
+
+        public static bool IsAnniversary(int day, int offset) =>
+            day > 1 && DateKey(day, offset) % 10000 == DateKey(1, offset) % 10000;
+
         public static int SettlementDay(int day, int offset)
         {
             int current = CalendarDay(day, offset);

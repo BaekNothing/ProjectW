@@ -7,6 +7,61 @@ namespace ProjectW.MilestonePrototype
     {
         public CriticalEventDefinition[] CompanyStories => criticalEvents;
 
+        private const string ServiceRival = "rival-launch";
+        private const string ClientRival = "rival-price";
+
+        private static string[] SampleStories(string[] source, int count, Random rng)
+        {
+            var pool = new string[source.Length];
+            for (int i = 0; i < source.Length; i++) pool[i] = source[i];
+            var result = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                int pick = rng.Next(source.Length - i);
+                result[i] = pool[pick];
+                pool[pick] = pool[source.Length - i - 1];
+            }
+            return result;
+        }
+
+        internal void InitializeStoryPool()
+        {
+            var ids = new string[criticalEvents.Length + 2];
+            for (int i = 0; i < criticalEvents.Length; i++) ids[i] = criticalEvents[i].Id;
+            ids[criticalEvents.Length] = ServiceRival;
+            ids[criticalEvents.Length + 1] = ClientRival;
+            var rng = new Random(Company.Seed ^ 0x1ad57);
+            int minimum = (ids.Length * 3 + 9) / 10;
+            Company.RunStories = SampleStories(ids, minimum + rng.Next(ids.Length / 2 - minimum + 1), rng);
+            Company.PeriodStories = null;
+            EnsureStoryPeriod();
+        }
+
+        private void EnsureStoryPeriod()
+        {
+            int period = GameCalendar.FoundingPeriod(Day, CalendarOffset);
+            if (period == Company.StoryPeriod && Company.PeriodStories != null && Company.PeriodStories.Length > 0 &&
+                Company.StoryRollDays != null && Company.StoryRollDays.Length == Company.PeriodStories.Length) return;
+            Company.StoryPeriod = period;
+            Company.PeriodStories = SampleStories(Company.RunStories, (Company.RunStories.Length + 1) / 2,
+                new Random(Company.Seed ^ 0x513b7 ^ unchecked(period * 1000003)));
+            Company.StoryRollDays = new int[Company.PeriodStories.Length];
+        }
+
+        // Call only after target, progression and cooldown checks. A miss consumes this period's roll.
+        private bool RollNaturalStory(string id)
+        {
+            for (int i = 0; i < Company.PeriodStories.Length; i++)
+            {
+                if (Company.PeriodStories[i] != id || Company.StoryRollDays[i] != 0) continue;
+                Company.StoryRollDays[i] = Day;
+                // Market updates and work rolls must not change the odds on reload.
+                int seed = Company.Seed ^ 0x3ce761 ^ unchecked(Company.StoryPeriod * 1000003) ^ (i * 7919);
+                return new Random(seed).Next(100) < (id == "succession" ? 25 : 10);
+            }
+            return false;
+        }
+
         private int SelectCompanyTemplate(WorkRole specialty)
         {
             int count = 0;
@@ -66,7 +121,7 @@ namespace ProjectW.MilestonePrototype
             if (condition == "Tech") return "기술 보유";
             if (condition == "Service") return "서비스 운영 중";
             if (condition == "Office") return "사무실 입주";
-            if (condition == "Tired") return "피로 55 이상 직원";
+            if (condition == "Tired") return "대표 외 피로 55 이상 재직자";
             return null;
         }
 
@@ -87,7 +142,7 @@ namespace ProjectW.MilestonePrototype
                     if (service.Stage != CompanyServiceStage.Closed) return true;
             if (condition == "Tired")
                 foreach (CrewMember member in Crew)
-                    if (!member.Departed && member.Fatigue >= 55) return true;
+                    if (!member.Departed && !member.Representative && member.Fatigue >= 55) return true;
             if (condition == "Work")
                 foreach (WorkGroup group in Groups)
                     if (group.State == WorkState.Available || group.State == WorkState.InProgress) return true;
@@ -112,6 +167,8 @@ namespace ProjectW.MilestonePrototype
         private bool StoryAvailable(CriticalEventDefinition story) =>
             Company.Pending == null && !HasPendingPersonnelDecision && !HasPendingIncidentDecision &&
             !StorySeen(story.Id, false) && BusinessPhase >= MinimumPhase(story) &&
+            (story.Id != "weekend" || GameCalendar.IsAnniversary(Day, CalendarOffset)) &&
+            (story.Id != "burnout" || MeetsStoryCondition("Tired")) &&
             MeetsStoryCondition(story.Id == "audit" ? "Contract" : story.Condition);
 
         private bool StoryDue => Company.LastStoryDay == 0 || Day - Company.LastStoryDay >= 7;
@@ -137,40 +194,13 @@ namespace ProjectW.MilestonePrototype
                 CheckRival();
                 if (Company.Pending != null) return;
             }
-            if (allowMajor && BusinessPhase == 4 && Day >= Company.NextFounderReview && CofounderIndex >= 0 &&
-                !StorySeen("succession", false))
-            {
-                Company.NextFounderReview = Day + 90;
-                if (Company.Next(100) < 25)
-                    foreach (var story in criticalEvents)
-                        if (story.Id == "succession" && Day >= story.StartDay && StartCompanyStory(story)) return;
-            }
-            bool Natural(CriticalEventDefinition story) => story.Id != "succession" &&
-                story.StartDay <= Day && StoryAvailable(story);
-            // Put discovery and runway decisions ahead of routine office incidents.
-            if (BusinessPhase <= 1)
-                foreach (var story in criticalEvents)
-                    if ((story.Id == "discovery" || story.Id == "network" || story.Id == "incubator") &&
-                        Natural(story) && StartCompanyStory(story)) return;
-            bool majorSlot = false;
-            if (allowMajor)
-                foreach (CriticalEventDefinition story in criticalEvents)
-                    if (MajorStory(story.Id) && Natural(story))
-                    {
-                        majorSlot = true;
-                        break;
-                    }
-            bool Eligible(CriticalEventDefinition story) => MajorStory(story.Id) == majorSlot && Natural(story);
-            int count = 0;
-            foreach (CriticalEventDefinition story in criticalEvents)
-                if (Eligible(story)) count++;
-            if (count == 0) return;
-            int pick = Company.Next(count);
-            foreach (CriticalEventDefinition story in criticalEvents)
-                if (Eligible(story) && pick-- == 0)
+            for (int pass = allowMajor ? 0 : 1; pass <= 1; pass++)
+                foreach (string id in Company.PeriodStories)
                 {
-                    StartCompanyStory(story);
-                    return;
+                    if (MajorStory(id) != (pass == 0)) continue;
+                    foreach (var story in criticalEvents)
+                        if (story.Id == id && story.StartDay <= Day && StoryAvailable(story) &&
+                            RollNaturalStory(id) && StartCompanyStory(story)) return;
                 }
         }
 
@@ -230,12 +260,6 @@ namespace ProjectW.MilestonePrototype
 
         private void ResolveStoryOption(string story, string option)
         {
-            if (option == "weekend-b" || option == "burnout-b")
-            {
-                if (option == "weekend-b") Company.RetreatDay = Day;
-                else Company.BurnoutRestDay = Day;
-                BuildPrioritySchedule();
-            }
             if (story == "network" && option == "network-meet") Company.Connections += 2;
             if (story == "incubator" && option == "incubator-mentor") Company.Connections++;
             if (story == "discovery")
@@ -347,7 +371,8 @@ namespace ProjectW.MilestonePrototype
                     if (node.Id == story.FirstNodeId) subject = node.Subject;
                 var card = Section(fate, known ? "사건 호출 · " + subject : "해금 조건 · ‘" + subject + "’ 해결");
                 card.Add(Text("최소 단계 · " + MilestoneSimulation.PhaseName(MilestoneSimulation.MinimumPhase(story)) +
-                    "  /  " + MilestoneSimulation.StoryConditionLabel(story.Id == "audit" ? "Contract" : story.Condition), "muted"));
+                    "  /  " + MilestoneSimulation.StoryConditionLabel(story.Id == "audit" ? "Contract" : story.Condition) +
+                    (story.Id == "weekend" ? " · 창립기념일" : ""), "muted"));
                 CompanyAction(card, !known ? "미해금" : seen ? "이번 회차 발생" : ready ? "발동" : "조건 미충족",
                     () => TriggerFate(fate, overlay), ready);
                 scroll.Add(card);

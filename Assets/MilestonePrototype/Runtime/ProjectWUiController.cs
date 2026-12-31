@@ -75,6 +75,7 @@ namespace ProjectW.MilestonePrototype
         private bool automaticPopupPaused;
         private bool showFormerCrew;
         private int selectedCrewIndex;
+        private float crewTabOffset;
         private int popupSequence;
         private int simulationSpeed = 1;
         private float simulatedDayElapsed;
@@ -1422,7 +1423,8 @@ namespace ProjectW.MilestonePrototype
             pageContent.Add(toolbar);
 
             var nameTabs = new ScrollView(ScrollViewMode.Horizontal);
-            var nameTabRow = Box("button-row");
+            nameTabs.AddToClassList("crew-name-tabs");
+            var nameTabRow = Box("crew-name-row");
             for (int index = 0; index < game.Crew.Count; index++)
             {
                 int crewIndex = index;
@@ -1432,6 +1434,7 @@ namespace ProjectW.MilestonePrototype
                     selectedCrewIndex == crewIndex ? "primary" : "secondary");
                 tab.clicked += () =>
                 {
+                    crewTabOffset = nameTabs.scrollOffset.x;
                     selectedCrewIndex = crewIndex;
                     Navigate("crew");
                 };
@@ -1439,6 +1442,8 @@ namespace ProjectW.MilestonePrototype
             }
             nameTabs.Add(nameTabRow);
             pageContent.Add(nameTabs);
+            if (crewTabOffset > 0f)
+                nameTabs.schedule.Execute(() => nameTabs.scrollOffset = new Vector2(crewTabOffset, 0f));
 
             if (selectedCrewIndex >= 0 && selectedCrewIndex < game.Crew.Count)
                 pageContent.Add(BuildCrewPersonnelCard(selectedCrewIndex));

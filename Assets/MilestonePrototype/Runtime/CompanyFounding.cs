@@ -241,13 +241,14 @@ namespace ProjectW.MilestonePrototype
             if (!HasPortfolio || IsLost || HasPendingCriticalChoice || HasPendingPersonnelDecision || Company.Pending != null || Day < Company.NextRivalDay || !StoryDue || !MajorDue ||
                 MarketWorkActive(CompanyOpportunityKind.Defense)) return;
             foreach (CompanyService service in Company.Services)
-                if (service.Stage != CompanyServiceStage.Closed && service.Customers >= 15 && Day - service.LaunchDay >= 28)
+                if (service.Stage != CompanyServiceStage.Closed && service.Customers >= 15 && Day - service.LaunchDay >= 28 &&
+                    RollNaturalStory(ServiceRival))
                 {
                     OpenRival(service.Industry, service.Id, service.Customers / 3);
                     return;
                 }
             for (int i = 0; i < Company.Clients.Length; i++)
-                if (Company.Clients[i] >= 3)
+                if (Company.Clients[i] >= 3 && RollNaturalStory(ClientRival))
                 {
                     OpenRival(i, null, Company.Clients[i] / 2);
                     return;

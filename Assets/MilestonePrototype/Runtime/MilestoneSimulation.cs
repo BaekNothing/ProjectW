@@ -112,7 +112,8 @@ namespace ProjectW.MilestonePrototype
         public string Date(int day) => GameCalendar.Date(day, CalendarOffset);
         public Weekday WeekdayOn(int day) => GameCalendar.WeekdayAt(day, CalendarOffset);
         public Weekday CurrentWeekday => WeekdayOn(Day);
-        public bool IsCompanyHoliday(int day) => IsCompany && day > 0 && (Company.RetreatDay == day || Company.BurnoutRestDay == day);
+        public bool IsCompanyHoliday(int day) => IsCompany && day > 0 &&
+            (Company.RetreatDay == day || Company.BurnoutRestDay == day || GameCalendar.IsAnniversary(day, CalendarOffset));
         public bool IsDayOff(int day) => IsCompany ? IsCompanyHoliday(day) || GameCalendar.IsDayOff(day, CalendarOffset) : IsWeekendDay(day);
         public int UnscheduledCheckupResourceCost => balance.UnscheduledCheckupResourceCost;
         public MedicalResult[] PendingMedicalResults { get; private set; } = new MedicalResult[0];
@@ -816,7 +817,12 @@ namespace ProjectW.MilestonePrototype
             RefreshStates();
             LastReport.Lines.Add(IsCompany ? "차고에서 기업을 창업했습니다." : "첫 번째 개척 기지가 가동되었습니다.");
             Log(IsCompany ? "기업 운영을 시작했습니다." : "캠페인을 시작했습니다.");
-            if (IsCompany) { Company.PeakEmployees = ActiveEmployees; RecordCompanyEvent(Company.FoundingStory ?? "기업 설립"); }
+            if (IsCompany)
+            {
+                InitializeStoryPool();
+                Company.PeakEmployees = ActiveEmployees;
+                RecordCompanyEvent(Company.FoundingStory ?? "기업 설립");
+            }
             DeliverWeeklyFieldReport();
             TriggerCriticalEvent();
         }
@@ -3036,6 +3042,7 @@ namespace ProjectW.MilestonePrototype
             Day++;
             if (IsCompany)
             {
+                EnsureStoryPeriod();
                 ReviewCareers();
                 if (IsLost) { LastReport = report; return report; }
             }
@@ -4568,6 +4575,11 @@ namespace ProjectW.MilestonePrototype
                 ((CompanyRandom)proposalRandom).State = Company.ProposalRandomState;
             }
             Day = Math.Max(1, snapshot.Day);
+            if (IsCompany)
+            {
+                if (Company.RunStories == null || Company.RunStories.Length == 0) InitializeStoryPool();
+                else EnsureStoryPeriod();
+            }
             Resources = Math.Max(0, snapshot.Resources);
             Tasks.Clear(); Tasks.AddRange(snapshot.Tasks);
             Groups.Clear(); Groups.AddRange(snapshot.Groups);

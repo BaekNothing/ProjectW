@@ -32,6 +32,7 @@ namespace ProjectW.MilestonePrototype
                 game.Company.Seed = game.Company.RunId * 731;
                 game.Company.RandomState = game.Company.Seed;
                 game.Company.CalendarOffset = GameCalendar.StartOffset(game.Company.Seed);
+                game.InitializeStoryPool();
                 ProjectWSaveStore.SaveCompanyMeta(companyProfile);
                 ProjectWSaveStore.SaveCampaign(CampaignSaveKey, game.CreateSnapshot());
             }

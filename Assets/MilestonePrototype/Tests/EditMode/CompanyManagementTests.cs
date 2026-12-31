@@ -131,9 +131,59 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void StoryPoolsAreUniqueStableAndRenewAfterFourCalendarMonths()
+        {
+            var game = Startup(1, 322);
+            game.Company.CalendarOffset = -4;
+            int total = game.CompanyStories.Length + 2;
+            var run = game.Company.RunStories;
+            var period = game.Company.PeriodStories;
+            Assert.That(run.Length, Is.InRange((total * 3 + 9) / 10, total / 2));
+            Assert.That(run, Is.Unique);
+            Assert.That(period, Is.Unique.And.SubsetOf(run));
+            Assert.That(period.Length, Is.EqualTo((run.Length + 1) / 2));
+            Assert.That(Startup(2, 322).Company.RunStories, Is.EqualTo(run));
+            Assert.That(Startup(1, 731).Company.RunStories, Is.Not.EqualTo(run));
+            var save = game.CreateSnapshot();
+            save.Day = 120; // April 30
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.Company.PeriodStories, Is.EqualTo(period));
+            save.Day++;
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.Company.StoryPeriod, Is.EqualTo(1));
+            Assert.That(game.Company.PeriodStories, Is.Not.EqualTo(period).And.SubsetOf(run));
+            Assert.That(Reload(game).Company.PeriodStories, Is.EqualTo(game.Company.PeriodStories));
+            save.Company.RunStories = null;
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.Company.RunStories, Is.EqualTo(run));
+            // October 31 to February 28
+            Assert.That(GameCalendar.FoundingPeriod(120, 299), Is.Zero);
+            Assert.That(GameCalendar.FoundingPeriod(121, 299), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FailedRollStaysSpentWhileIneligibleStoriesWaitAcrossReload()
+        {
+            var game = Startup(1, 322);
+            game.Company.CalendarOffset = -4;
+            int repair = System.Array.IndexOf(game.Company.PeriodStories, "repair");
+            int network = System.Array.IndexOf(game.Company.PeriodStories, "network");
+            for (int day = 1; day < 10; day++) game.AdvanceDay();
+            Assert.That(game.Company.StoryRollDays[repair], Is.EqualTo(10));
+            Assert.That(game.StorySeen("repair", false), Is.False);
+            Assert.That(game.Company.StoryRollDays[network], Is.Zero);
+            game.ChooseCriticalEvent(game.ActiveCriticalNode().Choices[0].Id);
+            game = Reload(game);
+            while (game.Day < 17 && game.CanAdvanceDay) game.AdvanceDay();
+            Assert.That(game.Company.StoryRollDays[repair], Is.EqualTo(10));
+            Assert.That(game.Company.StoryRollDays[network], Is.EqualTo(17));
+        }
+
+        [Test]
         public void NaturalStoriesShareWeeklySpacingAndMajorCooldownAcrossReload()
         {
-            var game = Startup(1);
+            var game = Startup(1, 322); // clinic and network pass their first-period rolls
+            game.Company.CalendarOffset = -4;
             game.Company.NextOpportunityDay = 1000;
             game.Company.LastMajorDay = 1;
             for (int i = 1; i < 17; i++)
@@ -486,27 +536,41 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Groups[0].State, Is.EqualTo(WorkState.Failed));
         }
 
-        [TestCase("같이 걷는 길", "weekend-b", true)]
-        [TestCase("멈출 용기", "burnout-b", true)]
-        [TestCase("같이 걷는 길", "weekend-a", false)]
-        public void RestEventCanCloseTheOfficeForToday(string fate, string choice, bool closed)
+        [Test]
+        public void OnlyAnniversariesCloseTheOfficeAndBurnoutNeedsAnEmployedColleague()
         {
+            var solo = Startup(1);
+            solo.Crew[0].Fatigue = 80;
+            Assert.That(solo.TriggerFate("멈출 용기"), Is.False);
             var game = Startup(2);
             game.Company.CalendarOffset = 0;
             Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
             game.Crew[0].Fatigue = 60;
+            Assert.That(game.TriggerFate("같이 걷는 길"), Is.False);
+            Assert.That(game.TriggerFate("멈출 용기"), Is.False);
+            game.Crew[1].Fatigue = 55;
+            game.Crew[1].Departed = true;
+            Assert.That(game.TriggerFate("멈출 용기"), Is.False);
+            game.Crew[1].Departed = false;
             game.Groups[0].AllOut = true;
             game.SetExecutiveMode(1);
             Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
-            Assert.That(game.TriggerFate(fate), Is.True);
-            Assert.That(game.ChooseCriticalEvent(choice), Is.True);
+            Assert.That(game.TriggerFate("멈출 용기"), Is.True);
+            Assert.That(game.ChooseCriticalEvent("burnout-b"), Is.True);
             game = Reload(game);
-            Assert.That(game.IsDayOff(1), Is.EqualTo(closed));
-            if (closed) Assert.That(game.BuildPrioritySchedule()[0].StartDay, Is.GreaterThan(1));
+            Assert.That(game.IsDayOff(1), Is.False);
             game.AdvanceDay();
-            Assert.That(game.Day, Is.EqualTo(2));
-            Assert.That(game.IsCompanyHoliday(2), Is.False);
-            Assert.That(game.Tasks[0].Progress > 0, Is.EqualTo(!closed));
+            Assert.That(game.Tasks[0].Progress, Is.Positive);
+            Assert.That(game.IsCompanyHoliday(365), Is.False);
+            Assert.That(game.IsCompanyHoliday(366), Is.True);
+            Assert.That(game.IsCompanyHoliday(367), Is.False);
+            Assert.That(game.IsCompanyHoliday(1097), Is.True);
+            var save = game.CreateSnapshot();
+            save.Day = 366;
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.TriggerFate("같이 걷는 길"), Is.True);
+            Assert.That(game.ChooseCriticalEvent("weekend-b"), Is.True);
+            Assert.That(Reload(game).IsCompanyHoliday(366), Is.True);
         }
 
         [Test]
@@ -1139,6 +1203,41 @@ namespace ProjectW.MilestonePrototype.Tests
         private sealed class BulletinWindow : EditorWindow { }
 
         [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator CrewNamesStayOnOneScrollableRow()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) yield break;
+            var window = ScriptableObject.CreateInstance<BulletinWindow>();
+            var host = new GameObject("Crew name tabs");
+            try
+            {
+                var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                var ui = host.AddComponent<ProjectWUiController>();
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var type = typeof(ProjectWUiController);
+                type.GetField("game", flags).SetValue(ui, Startup(3));
+                type.GetField("root", flags).SetValue(ui, tree);
+                type.GetField("appRoot", flags).SetValue(ui, tree.Q<VisualElement>("app-root"));
+                type.GetMethod("BindShell", flags).Invoke(ui, null);
+                tree.Q<VisualElement>("desktop-screen").style.display = DisplayStyle.Flex;
+                type.GetMethod("Navigate", flags).Invoke(ui, new object[] { "crew" });
+                var tabs = tree.Q<ScrollView>(className: "crew-name-tabs");
+                var row = tabs.Q<VisualElement>(className: "crew-name-row");
+                Assert.That(row.childCount, Is.EqualTo(3));
+                tabs.style.width = 180;
+                window.ShowUtility();
+                window.rootVisualElement.Add(tree);
+                yield return null;
+                yield return null;
+                Assert.That(row[2].worldBound.y, Is.EqualTo(row[0].worldBound.y).Within(1));
+                Assert.That(row[2].worldBound.x, Is.GreaterThan(row[1].worldBound.x));
+                Assert.That(tabs.horizontalScroller.highValue, Is.Positive);
+                Assert.That(tabs.verticalScroller.highValue, Is.LessThanOrEqualTo(0));
+            }
+            finally { window.Close(); Object.DestroyImmediate(host); }
+        }
+
+        [UnityEngine.TestTools.UnityTest]
         public System.Collections.IEnumerator TemporaryArtIsClippedAndAngled()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) yield break;
@@ -1284,12 +1383,19 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void ServiceCompetitionCanBeBeatenByDeliveringTheDefense()
         {
-            var game = Startup(3);
+            var game = Startup(3, 67);
+            game.Company.CalendarOffset = -4;
             SeedProduct(game);
             game.Company.NextRivalDay = 7;
             game.Company.Services.Add(new CompanyService { Id = "active", Industry = 0,
                 Customers = 50, Quality = 90, LaunchDay = -30, Stage = CompanyServiceStage.Growth });
-            for (int day = 1; day < 7; day++) game.AdvanceDay();
+            for (int day = 1; day < 7; day++)
+            {
+                game.AdvanceDay();
+                game.AcknowledgeNews();
+            }
+            Assert.That(game.Day, Is.EqualTo(7));
+            Assert.That(game.Company.Pending, Is.Not.Null);
             Assert.That(game.Company.Pending.TargetServiceId, Is.EqualTo("active"));
             int customers = game.Company.Services[0].Customers;
             Assert.That(game.ResolveRival(1), Is.True);
@@ -1335,7 +1441,7 @@ namespace ProjectW.MilestonePrototype.Tests
         [TestCase(2, 2)]
         public void RivalDefenseCostsMoneyOrActualWork(int response, int remaining)
         {
-            var game = Startup(2);
+            var game = Startup(2, 17);
             game.Company.CalendarOffset = -4; // Start January 1, before the first settlement window.
             SeedProduct(game);
             game.Company.NextRivalDay = 7;
@@ -2020,7 +2126,7 @@ namespace ProjectW.MilestonePrototype.Tests
         [Test]
         public void NaturalStoryStopsTimeAndUnlocksItsFateForAnotherRun()
         {
-            var game = Startup(1);
+            var game = Startup(1, 6);
             game.Company.CalendarOffset = -4; // Start January 1, before the first settlement window.
             for (int day = 1; day < 10; day++) game.AdvanceDay();
             Assert.That(game.Day, Is.EqualTo(10));
@@ -2059,10 +2165,13 @@ namespace ProjectW.MilestonePrototype.Tests
                 game.Company.Debt = 1;
                 game.Company.Services.Add(new CompanyService { Id = "test", Customers = 15 });
                 game.Crew[0].Fatigue = 60;
+                game.Crew[1].Fatigue = 60;
                 SeedProduct(game);
                 game.Groups.Add(new WorkGroup { State = WorkState.Available, CompanyKind = CompanyOpportunityKind.Contract });
                 var save = game.CreateSnapshot();
                 save.Day = 3700;
+                if (story.Id == "weekend")
+                    while (!game.IsCompanyHoliday(save.Day)) save.Day++;
                 save.Resources = 2000;
                 Assert.That(game.Restore(save), Is.True);
                 int funds = game.Resources;
