@@ -29,6 +29,14 @@
                 </ui:VisualElement>
                 <ui:VisualElement class="topbar-status">
                     <ui:Label name="day-label" text="--/--" class="status-pill" />
+                    <ui:VisualElement name="project-counts" class="project-counts" tooltip="여유 · 지연 가능 · 위험">
+                        <ui:VisualElement class="project-dot project-green" />
+                        <ui:Label name="project-green" text="0" />
+                        <ui:VisualElement class="project-dot project-yellow" />
+                        <ui:Label name="project-yellow" text="0" />
+                        <ui:VisualElement class="project-dot project-red" />
+                        <ui:Label name="project-red" text="0" />
+                    </ui:VisualElement>
                     <ui:VisualElement class="cash-summary status-accent">
                         <ui:Label name="resource-label" text="RESOURCES 0" class="cash-amount" />
                         <ui:Label name="settlement-label" class="cash-forecast" />

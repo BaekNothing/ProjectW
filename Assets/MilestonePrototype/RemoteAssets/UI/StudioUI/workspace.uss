@@ -40,6 +40,12 @@
 .status-pill { min-height: 44px; margin-right: 8px; padding: 11px 15px; border-radius: 10px; background-color: var(--surface-raised); color: var(--text-secondary); -unity-font-style: bold; font-size: 17px; }
 .status-accent { background-color: var(--accent-soft); color: var(--accent); }
 
+.project-counts { flex-direction: row; align-items: center; margin-right: 8px; padding: 8px 6px; border-radius: 10px; background-color: var(--surface-raised); }
+.project-counts .unity-label { margin: 0 6px 0 4px; color: var(--text-primary); font-size: 16px; -unity-font-style: bold; }
+.project-dot { margin-left: 6px; width: 10px; height: 10px; border-radius: 5px; }
+.project-green { background-color: #51956e; }
+.project-yellow { background-color: #d6a338; }
+.project-red { background-color: #c35e59; }
 .cash-summary { margin-right: 8px; padding: 5px 14px; border-radius: 10px; align-items: flex-end; }
 .cash-amount { margin: 0; color: var(--accent); font-size: 17px; -unity-font-style: bold; }
 .cash-forecast { margin: 0; color: var(--text-secondary); font-size: 14px; }

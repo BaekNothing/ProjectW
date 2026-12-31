@@ -595,7 +595,9 @@ namespace ProjectW.MilestonePrototype
                 if (task.GroupId == group.Id) task.Deadline = group.HardDeadline;
         }
 
-        private static int StageQuality(WorkTask task)
+        private static int StageQuality(WorkTask task) => StageQuality(task, task.EffortPercent);
+
+        private static int StageQuality(WorkTask task, int effort)
         {
             int days = 0, variation = 0;
             if (task.Records != null)
@@ -606,12 +608,89 @@ namespace ProjectW.MilestonePrototype
                     if (record.Outcome == TaskOutcome.GreatSuccess) variation += 18;
                     if (record.Outcome == TaskOutcome.Failure) variation -= 32;
                 }
-            int score = 62 + (task.EffortPercent - 100) * 33 / 160 + variation / Math.Max(1, days)
+            int score = 62 + (effort - 100) * 33 / 160 + variation / Math.Max(1, days)
                 - (int)(task.ForcedCompletionPenalty * 60);
-            return Math.Max(QualityFloor(task.EffortPercent), Math.Min(100, score));
+            return Math.Max(QualityFloor(effort), Math.Min(100, score));
         }
 
-        private void EvaluateDeliverable(WorkGroup group)
+        public WorkGroup PendingDelivery
+        {
+            get
+            {
+                foreach (WorkGroup work in Groups)
+                    if (!string.IsNullOrEmpty(work.ReviewTaskId)) return work;
+                return null;
+            }
+        }
+
+        private bool OpenDeliveryReviews(TaskScheduleEstimate[] schedule)
+        {
+            bool opened = false;
+            foreach (WorkGroup work in Groups)
+            {
+                if (work.CompanyKind != CompanyOpportunityKind.Contract || !work.HasDeliverable ||
+                    work.HardDeadline != Day || work.DeliveryExtended || work.RewardClaimed ||
+                    work.State == WorkState.Locked || work.State == WorkState.Failed || work.State == WorkState.Complete) continue;
+                WorkTask last = null;
+                foreach (WorkTask task in Tasks)
+                {
+                    if (task.GroupId != work.Id || !task.Required || task.State == TaskState.Complete) continue;
+                    if (last != null || task.State == TaskState.Failed) { last = null; break; }
+                    last = task;
+                }
+                if (last == null) continue;
+                work.ReviewTaskId = last.Id;
+                var estimate = FindPriorityEstimate(schedule, schedule.Length, last.Id);
+                work.ExtensionDay = Math.Max(Day + 14, (estimate?.CompletionDay ?? Day) + 7);
+                work.QualityAdjustment = Company.Next(41) - 20;
+                EvaluateDeliverable(work, last);
+                opened = true;
+            }
+            return opened;
+        }
+
+        public bool ResolveDelivery(WorkGroup work, bool extend)
+        {
+            if (!IsCompany || IsLost || work == null || PendingDelivery != work) return false;
+            WorkTask last = null;
+            foreach (WorkTask task in Tasks)
+                if (task.Id == work.ReviewTaskId) { last = task; break; }
+            if (last == null) return false;
+            work.ReviewTaskId = null;
+            var report = new DayReport();
+            if (extend)
+            {
+                work.DeliveryExtended = true;
+                work.HardDeadline = work.ExtensionDay;
+                foreach (WorkTask task in Tasks)
+                    if (task.GroupId == work.Id) task.Deadline = work.HardDeadline;
+                ChangeDeliveryTrust(work, 10);
+                RecordCompanyEvent(work.Name + " · 납기 연장 " + Date(work.HardDeadline) +
+                    " · 현재 " + QualityGrade(work.DueQuality) + "등급 · 기대 " + QualityGrade(work.ExpectedQuality) + "등급");
+            }
+            else
+            {
+                work.AcceptedPartial = true;
+                AddRecord(last, "대표", RecordKind.Output, $"납기일 현 상태로 납품 · 진행률 {last.Completion * 100:0}%");
+                last.CompletedDay = Day;
+                last.State = TaskState.Complete;
+                last.ScheduledDay = 0;
+                last.ScheduledWorker = -1;
+                RefreshStates();
+                TryGrantWorkReward(work, report);
+            }
+            if (PendingDelivery == null) CloseDay(report);
+            else foreach (string line in report.Lines) Log(line);
+            return true;
+        }
+
+        private void ChangeDeliveryTrust(WorkGroup work, int penalty)
+        {
+            ResearchAsset asset = Company.Research[work.CompanyIndustry];
+            asset.TrustPenalty = Math.Max(0, Math.Min(30, asset.TrustPenalty + penalty));
+        }
+
+        private void EvaluateDeliverable(WorkGroup group, WorkTask preview = null)
         {
             if (!group.HasDeliverable || group.FinalQuality > 0) return;
             float total = 0, sum = 0, floor = 0;
@@ -619,17 +698,30 @@ namespace ProjectW.MilestonePrototype
             foreach (WorkTask task in Tasks)
             {
                 if (task.GroupId != group.Id || !task.Required) continue;
-                if (task.OutputQuality == 0) task.OutputQuality = StageQuality(task);
+                int effort = task.EffortPercent;
+                int quality = task.OutputQuality;
+                if (task == preview || (group.AcceptedPartial && task.Progress < task.EffectiveRequiredWork))
+                {
+                    // Only actual production counts. Below the base workload the unfinished fraction earns no points.
+                    effort = Math.Min(effort, (int)(100 * Math.Max(0f, task.Progress - task.ContextCostDays) / Math.Max(.01f, task.RequiredWork)));
+                    quality = StageQuality(task, Math.Max(100, effort)) * Math.Min(100, effort) / 100;
+                }
+                else if (quality == 0) quality = StageQuality(task);
+                if (preview == null) task.OutputQuality = quality;
                 total += task.RequiredWork;
-                sum += task.RequiredWork * task.OutputQuality;
-                floor += task.RequiredWork * QualityFloor(task.EffortPercent);
-                details += $"\n{task.Name} · {task.EffortPercent}% 투입 · {task.OutputQuality}점";
+                sum += task.RequiredWork * quality;
+                floor += task.RequiredWork * (effort < 100 ? QualityFloor(100) * effort / 100 : QualityFloor(effort));
+                details += $"\n{task.Name} · {effort}% 투입 · {quality}점";
             }
             if (total <= 0) return;
-            group.BaseQuality = (int)(sum / total + .5f);
-            group.QualityAdjustment = Company.Next(41) - 20;
-            group.FinalQuality = Math.Min(100, Math.Max(CeilPositive(floor / total),
-                (group.BaseQuality * (100 + group.QualityAdjustment) + 50) / 100));
+            int average = (int)(sum / total + .5f);
+            if (preview == null && !group.AcceptedPartial && !group.DeliveryExtended)
+                group.QualityAdjustment = Company.Next(41) - 20;
+            int score = Math.Min(100, Math.Max(CeilPositive(floor / total),
+                (average * (100 + group.QualityAdjustment) + 50) / 100));
+            if (preview != null) { group.DueQuality = score; return; }
+            group.BaseQuality = average;
+            group.FinalQuality = group.AcceptedPartial ? group.DueQuality : score;
             string grade = QualityGrade(group.FinalQuality);
             string sign = group.QualityAdjustment > 0 ? "+" : "";
             PublishNews($"산출물 {grade}등급 · {group.FinalQuality}점", group.Name +
@@ -669,6 +761,8 @@ namespace ProjectW.MilestonePrototype
             int portfolioGain = Math.Max(1, group.CompanyScale);
             if (group.CompanyKind == CompanyOpportunityKind.Contract)
             {
+                if (group.AcceptedPartial && group.FinalQuality < group.ExpectedQuality) ChangeDeliveryTrust(group, 15);
+                else if (!group.DeliveryExtended || group.FinalQuality >= group.ExpectedQuality) ChangeDeliveryTrust(group, -5);
                 DeliverContract(group);
                 ResearchAsset product = Company.Research[industry];
                 product.Contracts++;

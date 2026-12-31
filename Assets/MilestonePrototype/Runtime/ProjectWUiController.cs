@@ -626,6 +626,7 @@ namespace ProjectW.MilestonePrototype
             burst = deadlinePen = null;
             highlightedWork = null;
             pageContent.Clear();
+            TaskScheduleEstimate[] schedule = null;
             switch (page)
             {
                 case "overview": BuildOverview(); break;
@@ -637,7 +638,23 @@ namespace ProjectW.MilestonePrototype
                     else BuildCodex();
                     break;
                 case "settings": BuildSettings(); break;
-                default: BuildSchedule(); break;
+                default:
+                    schedule = game.BuildPrioritySchedule();
+                    BuildSchedule(schedule);
+                    break;
+            }
+            var counts = desktopScreen.Q<VisualElement>("project-counts");
+            if (counts != null)
+            {
+                counts.style.display = game.IsCompany ? DisplayStyle.Flex : DisplayStyle.None;
+                if (game.IsCompany)
+                {
+                    ProjectWUiProjection.ProjectCounts(game, schedule ?? game.BuildPrioritySchedule(),
+                        out int green, out int yellow, out int red);
+                    counts.Q<Label>("project-green").text = green.ToString();
+                    counts.Q<Label>("project-yellow").text = yellow.ToString();
+                    counts.Q<Label>("project-red").text = red.ToString();
+                }
             }
             RefreshChrome();
             ShowBlockingModalIfNeeded();
@@ -647,7 +664,8 @@ namespace ProjectW.MilestonePrototype
         private void RefreshChrome()
         {
             bool popupPaused = automationEnabled && HasOpenPopup();
-            dayLabel.text = $"{game.Date(game.Day)} · {MilestoneSimulation.WeekdayName(game.CurrentWeekday)}요일";
+            dayLabel.text = game.IsCompanyHoliday(game.Day) ? game.Date(game.Day) + " · 전사 휴일" :
+                $"{game.Date(game.Day)} · {MilestoneSimulation.WeekdayName(game.CurrentWeekday)}요일";
             resourceLabel.text = game.IsCompany ? MilestoneSimulation.Woon(game.Resources) : $"RESOURCES  {game.Resources:N0}";
             if (settlementLabel != null)
             {
@@ -778,7 +796,7 @@ namespace ProjectW.MilestonePrototype
 
         private static string Signed(int value) => value > 0 ? $"+{value}" : value.ToString();
 
-        private void BuildSchedule()
+        private void BuildSchedule(TaskScheduleEstimate[] estimates)
         {
             SetPageHeader("TASK SYSTEM", "일정과 우선순위");
             var toolbar = Box("page-toolbar");
@@ -807,7 +825,6 @@ namespace ProjectW.MilestonePrototype
             List<WorkGroup> works = game.Groups.Where(game.IsWorkVisible)
                 .Where(group => ProjectWUiProjection.MatchesSchedule(group.State, showEndedWorks))
                 .OrderBy(group => group.Priority).ThenBy(group => group.Id).ToList();
-            TaskScheduleEstimate[] estimates = game.BuildPrioritySchedule();
             if (!string.IsNullOrEmpty(focusedTaskId))
             {
                 WorkTask selected = game.Tasks.FirstOrDefault(item => item.Id == focusedTaskId);
@@ -854,7 +871,8 @@ namespace ProjectW.MilestonePrototype
             for (int offset = 0; offset < timelineDays; offset++)
             {
                 int day = startDay + offset;
-                Label cell = Text($"{game.Date(day)}\n{MilestoneSimulation.WeekdayName(game.WeekdayOn(day))}", "gantt-date-cell");
+                string weekday = game.IsCompanyHoliday(day) ? "휴일" : MilestoneSimulation.WeekdayName(game.WeekdayOn(day));
+                Label cell = Text($"{game.Date(day)}\n{weekday}", "gantt-date-cell");
                 cell.style.width = DayWidth;
                 cell.style.left = offset * DayWidth;
                 cell.EnableInClassList("is-today", day == game.Day);
@@ -978,7 +996,7 @@ namespace ProjectW.MilestonePrototype
 
             var row = TimelineRow(startDay, timelineDays, true);
             AddDeadlineMarker(row, work.SoftDeadline, startDay, timelineDays, "soft");
-            AddDeadlineMarker(row, work.HardDeadline, startDay, timelineDays, "hard");
+            if (!work.PortfolioTarget) AddDeadlineMarker(row, work.HardDeadline, startDay, timelineDays, "hard");
             timeline.Add(row);
         }
 
@@ -1125,7 +1143,8 @@ namespace ProjectW.MilestonePrototype
             inspector.AddToClassList("desk-note");
             inspector.Add(Text(task.Name, "summary-title"));
             int slack = task.Deadline == int.MaxValue ? 0 : task.Deadline - (projection.EndDayExclusive - 1);
-            inspector.Add(Badge(task.Deadline == int.MaxValue ? "상시" :
+            if (work != null && work.PortfolioTarget) inspector.Add(Badge("기초 연구 · 마감 제한 없음", "neutral"));
+            else inspector.Add(Badge(task.Deadline == int.MaxValue ? "상시" :
                 $"마감 {game.Date(task.Deadline)} · 여유 {slack}일", task.Deadline != int.MaxValue && slack <= 0 ? "warning" : "neutral"));
             int index = TaskPortraitCrewIndex(task);
             if (index >= 0)
@@ -1166,7 +1185,9 @@ namespace ProjectW.MilestonePrototype
                 out ScrollView scroll, out VisualElement footer);
             if (game.IsCompany && work != null && work.HasDeliverable)
             {
-                if (task.OutputQuality > 0)
+                if (work.AcceptedPartial && task.Progress < task.EffectiveRequiredWork)
+                    scroll.Add(Text($"현 상태 납품 · 진행률 {task.Completion * 100:0}% · 산출물 {task.OutputQuality}점", "summary-title"));
+                else if (task.OutputQuality > 0)
                     scroll.Add(Text($"투입 {task.EffortPercent}% · 산출물 {task.OutputQuality}점", "summary-title"));
                 else if (!ended && task.State != TaskState.Complete && task.State != TaskState.Failed)
                 {
@@ -1176,7 +1197,7 @@ namespace ProjectW.MilestonePrototype
                     {
                         float total = task.RequiredWork * effort.Value / 100f + task.ContextCostDays;
                         preview.text = $"기본 {task.RequiredWork:0.#}인일 · 적용 후 {total:0.#}인일 · 남은 {total - task.Progress:0.#}인일" +
-                            (work.CompanyKind == CompanyOpportunityKind.Research ? " · 연구 기한 연동" : " · 납기 고정");
+                            (work.PortfolioTarget ? " · 목표일 초과 가능" : work.CompanyKind == CompanyOpportunityKind.Research ? " · 연구 기한 연동" : " · 납기 고정");
                     }
                     AddEffortPicker(scroll, effort, Preview, task);
                     Preview();
@@ -1205,7 +1226,9 @@ namespace ProjectW.MilestonePrototype
                     ? $"예상 일일 산출 {estimate.ExpectedDailyOutput:0.#}"
                     : "현재 산출 기준"));
             metrics.Add(Metric("일정", schedule, estimate?.StartReason ?? "현재 기록 기준"));
-            metrics.Add(Metric("마감", deadline,
+            if (work != null && work.PortfolioTarget)
+                metrics.Add(Metric("연구 목표일", game.Date(work.SoftDeadline), "초과해도 계속 연구"));
+            else metrics.Add(Metric("마감", deadline,
                 task.Deadline != int.MaxValue && projection.EndDayExclusive - 1 > task.Deadline
                     ? $"예상 {projection.EndDayExclusive - 1 - task.Deadline}일 지연"
                     : "예상 범위 내"));
@@ -1277,7 +1300,8 @@ namespace ProjectW.MilestonePrototype
                 scroll.Add(Text(entry.Parallel ? "병행 작업으로 수행" : "주 작업으로 수행", "body"));
                 scroll.Add(Text(string.IsNullOrEmpty(entry.Text) ? "기록된 설명 없음" : entry.Text, "muted"));
             }
-            if (task.Deadline != int.MaxValue)
+            WorkGroup work = game.Groups.FirstOrDefault(item => item.Id == task.GroupId);
+            if (task.Deadline != int.MaxValue && work?.PortfolioTarget != true)
                 CompanyAction(footer, $"{game.Date(task.Deadline)} 마감 · 배치 확인", () =>
                 {
                     ClosePopup(overlay);
@@ -3067,6 +3091,7 @@ namespace ProjectW.MilestonePrototype
             if (game.IsCompany && game.Company.ChoosingPolicy) { ShowPolicy(); return; }
             if (game.IsCompany && game.Company.Ended) { ShowCompanyEnd(); return; }
             if (game.IsCompany && game.Company.ChoosingResearch) { ShowResearchSelection(); return; }
+            if (game.IsCompany && game.PendingDelivery != null) { ShowDeliveryReview(game.PendingDelivery); return; }
             if (game.IsCompany && game.Company.FirstUnreadNews > 0) { ShowBusinessNews(); return; }
             if (game.IsCompany && game.Company.Pending != null) { ShowCompanyOpportunity(); return; }
             if (game.IsLost)
@@ -3081,6 +3106,34 @@ namespace ProjectW.MilestonePrototype
                 return;
             }
             ShowIncidentModalIfNeeded();
+        }
+
+        private void ShowDeliveryReview(WorkGroup work)
+        {
+            if (HasOpenPopup()) return;
+            WorkTask last = game.Tasks.FirstOrDefault(task => task.Id == work.ReviewTaskId);
+            if (last == null) return;
+            var overlay = Box("modal-overlay");
+            var dialog = CreatePopupLayout("납기일 · 마지막 작업이 남았습니다", game.Date(game.Day) + " · " + work.Name,
+                out ScrollView scroll, out VisualElement footer);
+            string grade = MilestoneSimulation.QualityGrade(work.DueQuality);
+            string target = MilestoneSimulation.QualityGrade(work.ExpectedQuality);
+            scroll.Add(Text($"지금 납품하면 {grade}등급 · {work.DueQuality}점     /     고객 기대 {target}등급 · {work.ExpectedQuality}점 이상", "summary-title"));
+            scroll.Add(Text($"{last.Name} · {last.Completion * 100:0}% 진행 · 남은 작업 {last.RemainingWork:0.#}인일", "body"));
+            scroll.Add(Text($"오늘 납품 · 현재 등급 확정 · {game.Date(game.NextPayrollDay)}에 {MilestoneSimulation.Woon(work.RewardCredits)} 입금 예정", "body"));
+            scroll.Add(Text(work.DueQuality < work.ExpectedQuality ? "기대 미달로 이 분야 견적 수주율 −15%p" : "기대 충족 · 납기 지연 없음", "muted"));
+            scroll.Add(Text($"연장 협상 · {game.Date(work.ExtensionDay)}까지 작업을 계속하고 완성본으로 다시 평가합니다.", "body"));
+            scroll.Add(Text($"목표 투입 {last.EffortPercent}% · 납기일과 동일한 품질 보정 {work.QualityAdjustment:+#;-#;0}% 적용", "muted"));
+            scroll.Add(Text("지연으로 이 분야 견적 수주율 −10%p · 기대 충족 시 5%p 회복 · 연장 기한 초과 시 계약 실패", "muted"));
+            void Decide(bool extend)
+            {
+                if (!game.ResolveDelivery(work, extend)) return;
+                ClosePopup(overlay);
+                SaveAndRefresh(activePage);
+            }
+            CompanyAction(footer, grade + "등급으로 납품", () => Decide(false));
+            CompanyAction(footer, "납기 연장 협상", () => Decide(true));
+            ShowModal(overlay, dialog);
         }
 
         private void ShowLeaveWarning()
@@ -3818,6 +3871,9 @@ namespace ProjectW.MilestonePrototype
         {
             if (work.State == WorkState.Failed) return "하드 마감 초과 · 미완료 종료";
             if (work.State != WorkState.Complete) return "진행 중 · 결과 평가 대기";
+            if (work.PortfolioTarget) return "기초 연구 완료";
+            if (work.AcceptedPartial) return "납기일 현 상태 납품";
+            if (work.DeliveryExtended) return "연장 협의 후 납품";
             if (endDay <= work.SoftDeadline) return "소프트 마감 내 완료 · 우수";
             if (endDay <= work.HardDeadline) return "하드 마감 내 완료 · 보통";
             return "마감 후 완료 · 지연";

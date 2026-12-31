@@ -182,6 +182,7 @@ namespace ProjectW.MilestonePrototype
         public int SalesCursor;
         public int NextSalesDay;
         public bool VisitDeferred;
+        public int RetreatDay, BurnoutRestDay;
         public bool AllowanceSet;
         public int RepresentativeAllowance;
         public string LeaveWarning;

@@ -230,6 +230,12 @@ namespace ProjectW.MilestonePrototype
 
         private void ResolveStoryOption(string story, string option)
         {
+            if (option == "weekend-b" || option == "burnout-b")
+            {
+                if (option == "weekend-b") Company.RetreatDay = Day;
+                else Company.BurnoutRestDay = Day;
+                BuildPrioritySchedule();
+            }
             if (story == "network" && option == "network-meet") Company.Connections += 2;
             if (story == "incubator" && option == "incubator-mentor") Company.Connections++;
             if (story == "discovery")

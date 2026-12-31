@@ -112,7 +112,8 @@ namespace ProjectW.MilestonePrototype
         public string Date(int day) => GameCalendar.Date(day, CalendarOffset);
         public Weekday WeekdayOn(int day) => GameCalendar.WeekdayAt(day, CalendarOffset);
         public Weekday CurrentWeekday => WeekdayOn(Day);
-        public bool IsDayOff(int day) => IsCompany ? GameCalendar.IsDayOff(day, CalendarOffset) : IsWeekendDay(day);
+        public bool IsCompanyHoliday(int day) => IsCompany && day > 0 && (Company.RetreatDay == day || Company.BurnoutRestDay == day);
+        public bool IsDayOff(int day) => IsCompany ? IsCompanyHoliday(day) || GameCalendar.IsDayOff(day, CalendarOffset) : IsWeekendDay(day);
         public int UnscheduledCheckupResourceCost => balance.UnscheduledCheckupResourceCost;
         public MedicalResult[] PendingMedicalResults { get; private set; } = new MedicalResult[0];
         public string ActiveCriticalEventId { get; private set; }
@@ -166,7 +167,7 @@ namespace ProjectW.MilestonePrototype
             mail.IsPersonnelRequest && !mail.Resolved && mail.ArrivalDay <= Day);
         public bool HasPendingPersonnelDecision => PendingPersonnelRequest != null;
         public bool CanAdvanceDay => !IsLost && (!IsCompany || (!Company.ChoosingTeam && !Company.ChoosingPolicy &&
-            !Company.ChoosingResearch && Company.FirstUnreadNews == 0 && string.IsNullOrEmpty(Company.LeaveWarning) && Company.Pending == null)) && !MustResolveCriticalChoice &&
+            !Company.ChoosingResearch && PendingDelivery == null && Company.FirstUnreadNews == 0 && string.IsNullOrEmpty(Company.LeaveWarning) && Company.Pending == null)) && !MustResolveCriticalChoice &&
                                      !HasPendingIncidentDecision && !HasPendingPersonnelDecision;
 
         public int NextEventDay
@@ -364,6 +365,7 @@ namespace ProjectW.MilestonePrototype
             {
                 if (!IsWorkVisible(group) || group.State == WorkState.Complete ||
                     group.State == WorkState.Failed) continue;
+                if (group.PortfolioTarget) continue;
                 int remaining = group.HardDeadline - Day;
                 bool urgent = remaining <= 5;
                 bool allOut = remaining <= 2;
@@ -2898,16 +2900,19 @@ namespace ProjectW.MilestonePrototype
             if (IsLost || (IsCompany && !CanAdvanceDay)) return report;
 
             // Capture the same plan for manual, automatic and multi-day advancement.
-            if (IsCompany) BuildPrioritySchedule();
+            TaskScheduleEstimate[] schedule = IsCompany ? BuildPrioritySchedule() : null;
             bool weekendRest = IsDayOff(Day);
             bool regularFridayCheckup = IsRegularCheckupDay(Day);
             BeginPersonnelAbsences(report);
             ApplyStaffingRecoveryPolicy(report, weekendRest);
-            ApplyScheduledAssignments(report);
-            ApplyPriorityPreemption(report);
-            ApplyLearnedAssignments(report);
-            ApplyCompetencyAssignments(report);
-            ApplyAutomaticParallelSupport(report);
+            if (!IsCompanyHoliday(Day))
+            {
+                ApplyScheduledAssignments(report);
+                ApplyPriorityPreemption(report);
+                ApplyLearnedAssignments(report);
+                ApplyCompetencyAssignments(report);
+                ApplyAutomaticParallelSupport(report);
+            }
             var pausedCrew = new bool[Crew.Count];
             var pausedConditions = new string[Crew.Count];
             var pausedInjury = new bool[Crew.Count];
@@ -2923,7 +2928,7 @@ namespace ProjectW.MilestonePrototype
                 pausedAbsenceKinds[crewIndex] = member.ActiveAbsenceKind;
                 pausedMedicalLeave[crewIndex] = medicalLeave;
                 startingFatigue[crewIndex] = member.Fatigue;
-                bool dayOff = weekendRest && !allOutAssignment && !ExecutiveWeekend(member, Day);
+                bool dayOff = IsCompanyHoliday(Day) || weekendRest && !allOutAssignment && !ExecutiveWeekend(member, Day);
                 pausedCrew[crewIndex] = dayOff || member.ManagementOnly ||
                                         medicalLeave && !allOutAssignment ||
                                         member.InjuryDays > 0 || member.PersonalLeaveDays > 0 ||
@@ -3006,12 +3011,27 @@ namespace ProjectW.MilestonePrototype
                 dailyResult.Outcome = task.LastOutcome;
                 dailyTaskResults[dailyTaskResultCount++] = dailyResult;
             }
-            ApplyGreatSuccessSpillover(dailyTaskResults, dailyTaskResultCount, report);
-            ResolveCloseoutPriorityTasks(report, pausedCrew);
-            ResolveStalledParallelTasks(report);
+            if (!IsCompanyHoliday(Day))
+            {
+                ApplyGreatSuccessSpillover(dailyTaskResults, dailyTaskResultCount, report);
+                ResolveCloseoutPriorityTasks(report, pausedCrew);
+                ResolveStalledParallelTasks(report);
+            }
             ResolveDailyCrewRelationships(dailyTaskResults, dailyTaskResultCount, report, weekendRest);
 
             if (IsCompany) UpdateDailyHealth(dailyTaskResults, dailyTaskResultCount, pausedAbsenceKinds);
+            // A delivery made at close must still enter today's settlement.
+            if (IsCompany && OpenDeliveryReviews(schedule))
+            {
+                foreach (string line in report.Lines) Log(line);
+                LastReport = report;
+                return report;
+            }
+            return CloseDay(report);
+        }
+
+        private DayReport CloseDay(DayReport report)
+        {
             ApplyPayroll(report);
             Day++;
             if (IsCompany)
@@ -3527,7 +3547,7 @@ namespace ProjectW.MilestonePrototype
             WorkGroup work = ParentWork(task);
             if (work?.Id == PlanningWorkId) return task.Risk;
             if (work?.SoftDeadlineMissed == true ||
-                work != null && work.HardDeadline - Day <= 2 && task.State != TaskState.Complete)
+                work != null && !work.PortfolioTarget && work.HardDeadline - Day <= 2 && task.State != TaskState.Complete)
                 return RiskLevel.High;
             if (task.AssignedCharacter >= 0 && Crew[task.AssignedCharacter].Fatigue >= 55)
                 return RiskLevel.High;
@@ -3716,7 +3736,7 @@ namespace ProjectW.MilestonePrototype
             foreach (WorkGroup work in Groups)
             {
                 if (!IsWorkVisible(work) || work.State == WorkState.Complete || work.State == WorkState.Failed ||
-                    work.SoftDeadline <= 0) continue;
+                    work.PortfolioTarget || work.SoftDeadline <= 0) continue;
                 int previous = 0, projected = 0;
                 string critical = null;
                 foreach (WorkTask task in Tasks)
@@ -3781,7 +3801,7 @@ namespace ProjectW.MilestonePrototype
                 while (remaining > 0)
                 {
                     bool weekend = IsDayOff(day);
-                    if ((!weekend || allOut || ExecutiveWeekend(member, day)) && !(day >= start && day < until))
+                    if (!IsCompanyHoliday(day) && (!weekend || allOut || ExecutiveWeekend(member, day)) && !(day >= start && day < until))
                     {
                         if (remaining == estimate.DurationDays) estimate.StartDay = day;
                         remaining--;
@@ -3952,7 +3972,7 @@ namespace ProjectW.MilestonePrototype
             return true;
         }
 
-        private static TaskScheduleEstimate FindPriorityEstimate(
+        internal static TaskScheduleEstimate FindPriorityEstimate(
             TaskScheduleEstimate[] estimates, int count, string taskId)
         {
             for (int index = 0; index < count; index++)
@@ -5378,7 +5398,7 @@ namespace ProjectW.MilestonePrototype
             {
                 if (group.Id == PlanningWorkId) continue;
                 if (group.State == WorkState.Complete || group.State == WorkState.Failed) continue;
-                if (group.AwaitingAcceptance || group.RevealDay > Day) continue;
+                if (group.AwaitingAcceptance || group.RevealDay > Day || group.PortfolioTarget) continue;
                 if (Day > group.SoftDeadline && !group.SoftDeadlineMissed)
                 {
                     group.SoftDeadlineMissed = true;
@@ -6072,7 +6092,11 @@ namespace ProjectW.MilestonePrototype
                     Math.Min(1f, task.ForcedCompletionPenalty));
                 if (task.DelayDays < 0) task.DelayDays = 0;
                 WorkGroup group = ParentWork(task);
-                if (group != null) task.Deadline = group.HardDeadline;
+                if (group != null)
+                {
+                    if (group.PortfolioTarget) group.SoftDeadlineMissed = false;
+                    task.Deadline = group.HardDeadline;
+                }
             }
             for (int i = 0; i < Crew.Count; i++)
             {

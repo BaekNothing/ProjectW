@@ -48,7 +48,7 @@ namespace ProjectW.MilestonePrototype
             {
                 if (work == null || string.IsNullOrEmpty(work.CompanyOpportunityId) ||
                     work.State == WorkState.Complete || work.State == WorkState.Failed ||
-                    work.HardDeadline == int.MaxValue) continue;
+                    work.PortfolioTarget || work.HardDeadline == int.MaxValue) continue;
                 if (nearest == null || work.HardDeadline < nearest.HardDeadline) nearest = work;
             }
             return nearest;
@@ -152,7 +152,30 @@ namespace ProjectW.MilestonePrototype
         {
             if (work == null) return string.Empty;
             if (work.Id == MilestoneSimulation.PlanningWorkId) return "상시";
+            if (work.PortfolioTarget) return "목표 " + GameCalendar.Date(work.SoftDeadline, calendarOffset);
             return GameCalendar.Date(work.HardDeadline, calendarOffset);
+        }
+
+        public static void ProjectCounts(MilestoneSimulation game, TaskScheduleEstimate[] schedule,
+            out int green, out int yellow, out int red)
+        {
+            green = yellow = red = 0;
+            foreach (WorkGroup work in game.Groups)
+            {
+                if (!work.HasDeliverable || IsTerminalWork(work.State) || !game.IsWorkVisible(work)) continue;
+                int end = 0;
+                bool unstaffed = false;
+                foreach (WorkTask task in game.Tasks)
+                {
+                    if (task.GroupId != work.Id || !task.Required || task.State == TaskState.Complete) continue;
+                    TaskScheduleEstimate estimate = MilestoneSimulation.FindPriorityEstimate(schedule, schedule.Length, task.Id);
+                    if (estimate == null || estimate.WorkerIndex < 0) { unstaffed = true; break; }
+                    end = Math.Max(end, estimate.CompletionDay);
+                }
+                if (unstaffed || end == 0 || (!work.PortfolioTarget && end > work.HardDeadline)) red++;
+                else if (end > work.SoftDeadline - 3) yellow++;
+                else green++;
+            }
         }
 
         public static DashboardProjection Dashboard(MilestoneSimulation game)
@@ -192,7 +215,7 @@ namespace ProjectW.MilestonePrototype
                     TaskScheduleEstimate estimate = estimates.FirstOrDefault(item =>
                         item != null && item.TaskId == task.Id);
                     int completionDay = estimate == null ? game.Day : estimate.CompletionDay;
-                    if (completionDay > task.Deadline) delayed++;
+                    if (!group.PortfolioTarget && completionDay > task.Deadline) delayed++;
                 }
                 if (task.AssignedCharacter >= 0 && task.AssignedCharacter < activeCrew.Length &&
                     task.State != TaskState.Complete)

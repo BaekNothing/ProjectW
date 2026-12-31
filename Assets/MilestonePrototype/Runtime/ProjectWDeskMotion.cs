@@ -89,7 +89,7 @@ namespace ProjectW.MilestonePrototype
         }
 
         public static bool DeadlineRisk(WorkGroup work, int today) =>
-            work.Id != MilestoneSimulation.PlanningWorkId && work.HardDeadline > 0 &&
+            work.Id != MilestoneSimulation.PlanningWorkId && !work.PortfolioTarget && work.HardDeadline > 0 &&
             work.HardDeadline - today <= 1 && !ProjectWUiProjection.IsTerminalWork(work.State);
     }
 

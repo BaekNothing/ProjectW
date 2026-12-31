@@ -220,6 +220,11 @@ namespace ProjectW.MilestonePrototype
         public ResearchPath Research;
         public int ResearchChance;
         public int CompanyPlannedDurationDays;
+        public bool PortfolioTarget => CompanyKind == CompanyOpportunityKind.Research && Research == ResearchPath.Foundation;
+        public string ReviewTaskId;
+        public int DueQuality, ExtensionDay;
+        public bool DeliveryExtended, AcceptedPartial;
+        public int ExpectedQuality => CompanyScale >= 3 ? 85 : CompanyScale == 2 ? 70 : 55;
         public int FinalQuality;
         public int QualityAdjustment;
         public int BaseQuality;

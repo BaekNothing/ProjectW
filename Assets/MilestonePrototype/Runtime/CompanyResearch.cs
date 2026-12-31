@@ -9,6 +9,7 @@ namespace ProjectW.MilestonePrototype
     {
         public int Revision, Generation, Stability, Productivity, Commercial, Performance;
         public int Innovation, Hype, Spent, Contracts, LastSuccess, FundedRevision;
+        public int TrustPenalty;
         public bool Retry;
         public int CraftBonus;
         public int Quality => Math.Min(100, 30 + CraftBonus + Stability * 12 + Productivity * 8 + Performance * 8 + Generation * 10);

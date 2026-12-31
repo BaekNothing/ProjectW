@@ -205,7 +205,7 @@ namespace ProjectW.MilestonePrototype
             SalesResult(group.Name + " 완료 · 담당 영업 역량 " + skill + " · " + CompanyOpportunityName(Company.Pending));
         }
 
-        public int QuoteChance(int tier) => Math.Max(5, Math.Min(98, Company.Pending.BidChance - tier * 18));
+        public int QuoteChance(int tier) => Math.Max(5, Math.Min(98, Company.Pending.BidChance - tier * 18 - Company.Research[Company.Pending.Industry].TrustPenalty));
         public int QuotePrice(int tier) => Math.Max(1, Company.Pending.Reward * (100 + tier * 20) / 100);
 
         public bool SubmitQuote(int tier)
@@ -553,6 +553,8 @@ namespace ProjectW.MilestonePrototype
             {
                 desk.Add(Text(game.CompanyRules.Industries[field].Name + " · 거래처 " + company.Clients[field] +
                     "곳 · 영업도 직원의 근무 시간을 씁니다.", "body"));
+                if (company.Research[field].TrustPenalty > 0)
+                    desk.Add(Text($"납품 신뢰 하락 · 견적 수주율 −{company.Research[field].TrustPenalty}%p · 정상 납품 시 5%p 회복", "muted"));
                 CompanyAction(desk, "플랫폼 탐색 · 1인일 · 무료", () => BeginSales(field, 0));
                 CompanyAction(desk, "기업 방문 · 3인일 · 200,000 WN", () => BeginSales(field, 1), game.Resources >= 2);
                 CompanyAction(desk, "거래처 소개 · 2인일 · 무료", () => BeginSales(field, 2), company.Clients[field] > 0 || company.Connections > 0);
