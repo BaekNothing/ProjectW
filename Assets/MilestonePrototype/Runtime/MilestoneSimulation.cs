@@ -1877,7 +1877,7 @@ namespace ProjectW.MilestonePrototype
                 mail.PersonnelCrewIndex < 0 || mail.PersonnelCrewIndex >= Crew.Count) return false;
             if (approve && !CanApprovePersonnelRequest(mail)) return false;
             CrewMember member = Crew[mail.PersonnelCrewIndex];
-            if (member.Departed) return false;
+            if (member.Departed || member.Representative) return false;
 
             if (approve) ApplyApprovedPersonnelRequest(member, mail.PersonnelKind);
             else ApplyRejectedPersonnelRequest(mail.PersonnelCrewIndex, member, mail.PersonnelKind);
@@ -2180,7 +2180,7 @@ namespace ProjectW.MilestonePrototype
 
         public int AnnualLeaveEntitlement(CrewMember member)
         {
-            if (member == null) return 0;
+            if (member == null || member.Representative) return 0;
             int elapsed = Math.Max(0, CrewTenureDays(member) - 1);
             int years = elapsed / 365;
             return years == 0 ? Math.Min(11, elapsed / 30) : Math.Min(25, 15 + (years - 1) / 2);
@@ -2194,10 +2194,10 @@ namespace ProjectW.MilestonePrototype
             return Math.Max(0, AnnualLeaveEntitlement(member) - Math.Max(0, used));
         }
 
-        private static bool CanScheduleLeave(CrewMember member) => !member.Departed &&
+        private static bool CanScheduleLeave(CrewMember member) => !member.Departed && !member.Representative &&
             member.PersonalLeaveDays <= 0 && member.InjuryDays <= 0 && member.PlannedLeaveStartDay <= 0;
 
-        private static bool CanRequestSpecialLeave(CrewMember member) => !member.Departed &&
+        private static bool CanRequestSpecialLeave(CrewMember member) => !member.Departed && !member.Representative &&
             member.PersonalLeaveDays <= 0 && member.InjuryDays <= 0;
 
         public static bool PrioritizesAnnualLeave(CrewMember member) =>
@@ -3290,11 +3290,11 @@ namespace ProjectW.MilestonePrototype
         public PersonnelRequestKind PersonnelTriggerFor(CrewMember member, out int severity)
         {
             severity = 0;
-            if (member == null || member.Departed) return PersonnelRequestKind.None;
+            if (member == null || member.Departed || member.Representative) return PersonnelRequestKind.None;
             PersonnelRequestKind kind = PersonnelRequestKind.None;
 
-            if (!member.Representative && (member.Dissatisfaction >= balance.PersonnelJobChangeDissatisfaction ||
-                member.Trust <= balance.PersonnelJobChangeTrust))
+            if (member.Dissatisfaction >= balance.PersonnelJobChangeDissatisfaction ||
+                member.Trust <= balance.PersonnelJobChangeTrust)
             {
                 severity = 10 + Math.Max(
                     member.Dissatisfaction - balance.PersonnelJobChangeDissatisfaction,
@@ -3491,6 +3491,7 @@ namespace ProjectW.MilestonePrototype
         public int CurrentBaseSalary(CrewMember member)
         {
             if (member == null || member.Departed) return 0;
+            if (IsCompany && member.Representative && Company.AllowanceSet) return Company.RepresentativeAllowance;
             return (member.FoundingMember ? balance.BaseSalary / 2 : balance.BaseSalary) +
                    Math.Max(0, member.Experience) / balance.ExperiencePerSalaryIncrease *
                    balance.SalaryIncrease + Math.Max(0, member.SalaryAdjustment);
@@ -3513,10 +3514,12 @@ namespace ProjectW.MilestonePrototype
             else if (Day % balance.PayrollIntervalDays != 0) return;
             int payroll = TotalPayroll();
             ChangeFunds(-payroll, "급여");
-            report.Lines.Add(IsCompany ? $"급여 지급: 월 기본급 합계 {Woon(payroll)}" : $"급여 지급: 월 기본급 합계 -{payroll}자원");
+            report.Lines.Add(IsCompany ? $"급여 지급: 월 지급액 합계 {Woon(payroll)}" : $"급여 지급: 월 지급액 합계 -{payroll}자원");
             foreach (CrewMember member in Crew)
                 if (!member.Departed)
-                    member.History.Add($"{Date(Day)}: 기본급 {CurrentBaseSalary(member)} 지급");
+                    member.History.Add(member.Representative
+                        ? $"{Date(Day)} 대표 수당 {Woon(CurrentBaseSalary(member))} 지급"
+                        : $"{Date(Day)}: 기본급 {CurrentBaseSalary(member)} 지급");
         }
 
         public RiskLevel EffectiveRisk(WorkTask task)
@@ -4632,7 +4635,14 @@ namespace ProjectW.MilestonePrototype
             if (IsCompany)
                 foreach (MailEvent mail in Mail)
                 {
-                    if (!mail.IsPersonnelRequest || mail.Resolved || mail.PersonnelKind != PersonnelRequestKind.Vacation) continue;
+                    if (!mail.IsPersonnelRequest || mail.Resolved) continue;
+                    if (mail.PersonnelCrewIndex >= 0 && mail.PersonnelCrewIndex < Crew.Count && Crew[mail.PersonnelCrewIndex].Representative)
+                    {
+                        mail.Resolved = mail.Read = true;
+                        mail.Instruction = "대표는 직접 수당과 근무 방식을 설정합니다.";
+                        continue;
+                    }
+                    if (mail.PersonnelKind != PersonnelRequestKind.Vacation) continue;
                     bool scheduled = TryScheduleAnnualLeave(mail.PersonnelCrewIndex);
                     mail.Resolved = true;
                     mail.Read = true;

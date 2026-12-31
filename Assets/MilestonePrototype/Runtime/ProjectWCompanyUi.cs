@@ -409,7 +409,7 @@ namespace ProjectW.MilestonePrototype
                     var row = Box("management-option-row");
                     var copy = Box("management-option-copy");
                     copy.Add(Text(member.PersonnelName + " · " + RoleLabel(member.Specialty), "summary-title"));
-                    copy.Add(Text($"월 급여 {MilestoneSimulation.Woon(game.CurrentBaseSalary(member))} · 숙련 {member.Skill} · 경험 {member.Experience}", "muted"));
+                    copy.Add(Text((member.Representative ? "월 수당 " : "월 급여 ") + $"{MilestoneSimulation.Woon(game.CurrentBaseSalary(member))} · 숙련 {member.Skill} · 경험 {member.Experience}", "muted"));
                     row.Add(copy);
                     Button educate = ActionButton("교육 시작", "secondary");
                     educate.SetEnabled(game.Resources >= game.CompanyRules.TrainingCost);

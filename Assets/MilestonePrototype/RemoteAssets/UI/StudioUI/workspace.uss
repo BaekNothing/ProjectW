@@ -43,6 +43,7 @@
 .cash-summary { margin-right: 8px; padding: 5px 14px; border-radius: 10px; align-items: flex-end; }
 .cash-amount { margin: 0; color: var(--accent); font-size: 17px; -unity-font-style: bold; }
 .cash-forecast { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.cash-forecast.is-deficit { color: var(--error); }
 .workspace { flex-grow: 1; flex-direction: row; }
 .sidebar { position: relative; width: 196px; min-width: 182px; padding: 16px 10px; background-color: var(--surface-panel); border-right-width: 0; }
 .sidebar-label { margin: 8px 10px 12px 10px; font-size: 15px; letter-spacing: 1.6px; color: var(--text-secondary); -unity-font-style: bold; }

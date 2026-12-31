@@ -493,6 +493,71 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void RunwayUsesConfirmedReceiptsOnceAndIncludesPrincipal()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 18;
+            var save = game.CreateSnapshot();
+            int cost = -game.NextSettlement().SettlementDelta;
+            save.Resources = cost;
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.CashRunway(), Is.EqualTo("1개월 미만"));
+            game.Company.PendingContracts = 2 * cost;
+            Assert.That(game.CashRunway(), Is.EqualTo("약 2개월"));
+            game.Company.PendingContracts = 20 * cost;
+            Assert.That(game.CashRunway(), Is.EqualTo("12개월 이상"));
+            game.Company.Debt = game.Company.LoanBalances[0] = 20 * cost;
+            game.Company.LoanDates[0] = game.Day + 40;
+            Assert.That(game.CashRunway(), Is.EqualTo("약 1개월"));
+        }
+
+        [Test]
+        public void RepresentativeSetsFixedPayIncludingZeroAtSettlement()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 19;
+            int cash = game.Resources;
+            int original = game.NextSettlement().SettlementDelta;
+            Assert.That(game.SetRepresentativeAllowance(-1), Is.False);
+            Assert.That(game.SetRepresentativeAllowance(0), Is.True);
+            game = Reload(game);
+            game.Crew[0].Experience = 999;
+            Assert.That(game.CurrentBaseSalary(game.Crew[0]), Is.Zero);
+            Assert.That(game.NextSettlement().SettlementDelta, Is.EqualTo(original + 25));
+            Assert.That(game.SetRepresentativeAllowance(37), Is.True);
+            Assert.That(game.Resources, Is.EqualTo(cash));
+            Assert.That(game.NextSettlement().SettlementDelta, Is.EqualTo(original - 12));
+            game.AdvanceDay();
+            Assert.That(game.Resources, Is.EqualTo(cash + original - 12));
+        }
+
+        [Test]
+        public void LegacyRepresentativeKeepsPayAndStopsEmployeeRequests()
+        {
+            var game = Venture();
+            var save = game.CreateSnapshot();
+            save.Day = 370;
+            save.Company.AllowanceSet = false;
+            var leader = save.Crew[0];
+            leader.SalaryAdjustment = 7;
+            leader.PlannedLeaveStartDay = 371;
+            leader.PersonalLeaveDays = leader.PlannedLeaveDays = 2;
+            leader.ActiveAbsenceKind = PersonnelRequestKind.Illness;
+            save.Mail = new[] { new MailEvent { Id = "raise", IsPersonnelRequest = true,
+                PersonnelCrewIndex = 0, PersonnelKind = PersonnelRequestKind.SalaryIncrease, ArrivalDay = 369 } };
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.HasPendingPersonnelDecision, Is.False);
+            Assert.That(game.CurrentBaseSalary(leader), Is.EqualTo(32));
+            Assert.That(leader.PersonalLeaveDays + leader.PlannedLeaveDays + leader.PlannedLeaveStartDay, Is.Zero);
+            Assert.That(game.AnnualLeaveEntitlement(leader), Is.Zero);
+            Assert.That(game.TryScheduleAnnualLeave(0), Is.False);
+            leader.Experience = 999;
+            Assert.That(game.PersonnelTriggerFor(leader, out _), Is.EqualTo(PersonnelRequestKind.None));
+            leader.HealthLoss = 95;
+            Assert.That(game.PersonnelTriggerFor(leader, out _), Is.EqualTo(PersonnelRequestKind.None));
+        }
+
+        [Test]
         public void SettlementPaysOnceAtCloseIncludingServiceAndDebtInterest()
         {
             var game = Venture();
@@ -704,14 +769,14 @@ namespace ProjectW.MilestonePrototype.Tests
             SeedProduct(game);
             game.GrantFirstClientOpportunity();
             game.DecideCompanyOpportunity(true);
-            foreach (var task in game.Tasks) { task.ScheduledWorker = 0; task.StageOpenDay = 0; }
+            foreach (var task in game.Tasks) { task.ScheduledWorker = 1; task.StageOpenDay = 0; }
             game.Groups[0].SoftDeadline = 95;
             game.Groups[0].HardDeadline = 96;
-            var employee = game.Crew[0];
+            var employee = game.Crew[1];
             employee.Personality = personality;
             employee.Perks = new[] { perk };
             int remaining = game.AnnualLeaveRemaining(employee);
-            Assert.That(game.TryScheduleAnnualLeave(0), Is.EqualTo(allowed));
+            Assert.That(game.TryScheduleAnnualLeave(1), Is.EqualTo(allowed));
             if (!allowed)
             {
                 Assert.That(game.AnnualLeaveRemaining(employee), Is.EqualTo(remaining));
@@ -720,7 +785,7 @@ namespace ProjectW.MilestonePrototype.Tests
                 Assert.That(game.CanAdvanceDay, Is.True);
                 game.Groups[0].SoftDeadline = 200;
                 game.Groups[0].HardDeadline = 220;
-                Assert.That(game.TryScheduleAnnualLeave(0), Is.True);
+                Assert.That(game.TryScheduleAnnualLeave(1), Is.True);
                 return;
             }
             Assert.That(game.AnnualLeaveRemaining(employee), Is.LessThan(remaining));
@@ -1270,7 +1335,7 @@ namespace ProjectW.MilestonePrototype.Tests
             CampaignSnapshot snapshot = game.CreateSnapshot();
             snapshot.Day = day;
             Assert.That(game.Restore(snapshot), Is.True);
-            Assert.That(game.AnnualLeaveEntitlement(game.Crew[0]), Is.EqualTo(entitlement));
+            Assert.That(game.AnnualLeaveEntitlement(game.Crew[1]), Is.EqualTo(entitlement));
         }
 
         [Test]
@@ -1287,33 +1352,33 @@ namespace ProjectW.MilestonePrototype.Tests
             snapshot.Company.LastStoryDay = 94;
             snapshot.Company.NextOpportunityDay = 1000;
             Assert.That(game.Restore(snapshot), Is.True);
-            Assert.That(game.AnnualLeaveRemaining(game.Crew[0]), Is.EqualTo(3));
-            Assert.That(game.TryScheduleAnnualLeave(0), Is.True);
-            Assert.That(game.TryScheduleAnnualLeave(0), Is.False);
+            Assert.That(game.AnnualLeaveRemaining(game.Crew[1]), Is.EqualTo(3));
+            Assert.That(game.TryScheduleAnnualLeave(1), Is.True);
+            Assert.That(game.TryScheduleAnnualLeave(1), Is.False);
             Assert.That(game.HasPendingPersonnelDecision, Is.False);
-            Assert.That(game.AnnualLeaveRemaining(game.Crew[0]), Is.Zero);
+            Assert.That(game.AnnualLeaveRemaining(game.Crew[1]), Is.Zero);
             Assert.That(game.SystemLog.Exists(log => NotificationCenter.IsAnnualLeaveNotice(log)), Is.True);
 
             string json = JsonUtility.ToJson(game.CreateSnapshot());
             var restored = new MilestoneSimulation(data, 513);
             Assert.That(restored.Restore(JsonUtility.FromJson<CampaignSnapshot>(json)), Is.True);
-            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[0]), Is.Zero);
-            Assert.That(restored.Crew[0].PlannedLeaveDays, Is.EqualTo(3));
-            Assert.That(restored.Crew[0].PlannedLeaveStartDay, Is.EqualTo(96));
+            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[1]), Is.Zero);
+            Assert.That(restored.Crew[1].PlannedLeaveDays, Is.EqualTo(3));
+            Assert.That(restored.Crew[1].PlannedLeaveStartDay, Is.EqualTo(96));
             for (int day = 94; day <= 98; day++)
             {
                 Assert.That(restored.CanAdvanceDay, Is.True);
                 restored.AdvanceDay();
             }
-            Assert.That(restored.Crew[0].PersonalLeaveDays, Is.EqualTo(2));
+            Assert.That(restored.Crew[1].PersonalLeaveDays, Is.EqualTo(2));
             restored.AdvanceDay();
             restored.AdvanceDay();
-            Assert.That(restored.Crew[0].PersonalLeaveDays, Is.Zero);
-            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[0]), Is.Zero);
+            Assert.That(restored.Crew[1].PersonalLeaveDays, Is.Zero);
+            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[1]), Is.Zero);
             CampaignSnapshot anniversary = restored.CreateSnapshot();
             anniversary.Day = 366;
             Assert.That(restored.Restore(anniversary), Is.True);
-            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[0]), Is.EqualTo(15));
+            Assert.That(restored.AnnualLeaveRemaining(restored.Crew[1]), Is.EqualTo(15));
         }
 
         [TestCase(PersonnelRequestKind.Illness)]
@@ -1322,13 +1387,13 @@ namespace ProjectW.MilestonePrototype.Tests
         {
             var game = new MilestoneSimulation(513);
             game.Mail.Add(new MailEvent { Id = "special-leave", ArrivalDay = game.Day,
-                IsPersonnelRequest = true, PersonnelKind = kind, PersonnelCrewIndex = 0 });
+                IsPersonnelRequest = true, PersonnelKind = kind, PersonnelCrewIndex = 1 });
             Assert.That(game.CanAdvanceDay, Is.False);
             Assert.That(game.OpenPersonnelInterview("special-leave"), Is.True);
             Assert.That(game.ResolvePersonnelRequest("special-leave", true), Is.True);
-            Assert.That(game.Crew[0].PersonalLeaveDays, Is.GreaterThan(0));
-            Assert.That(game.Crew[0].ActiveAbsenceKind, Is.EqualTo(kind));
-            Assert.That(game.Crew[0].AnnualLeaveUsed, Is.Zero);
+            Assert.That(game.Crew[1].PersonalLeaveDays, Is.GreaterThan(0));
+            Assert.That(game.Crew[1].ActiveAbsenceKind, Is.EqualTo(kind));
+            Assert.That(game.Crew[1].AnnualLeaveUsed, Is.Zero);
             Assert.That(game.CanAdvanceDay, Is.True);
         }
 
@@ -1347,16 +1412,16 @@ namespace ProjectW.MilestonePrototype.Tests
             game.GrantFirstClientOpportunity();
             Assert.That(game.DecideCompanyOpportunity(true), Is.True);
             game.Company.NextOpportunityDay = 1000;
-            Assert.That(game.Crew[0].Health, Is.EqualTo(100));
-            game.Crew[0].HealthLoss = loss;
-            game.Crew[0].Mental = 10;
-            game.Crew[0].Fatigue = 80;
-            game.AdjustCrewFatigueLimit(0, 100);
-            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            Assert.That(game.Crew[1].Health, Is.EqualTo(100));
+            game.Crew[1].HealthLoss = loss;
+            game.Crew[1].Mental = 10;
+            game.Crew[1].Fatigue = 80;
+            game.AdjustCrewFatigueLimit(1, 100);
+            Assert.That(game.Assign(game.Tasks[0].Id, 1), Is.True);
             game.AdvanceDay();
-            Assert.That(game.Crew[0].InjuryDays, Is.Zero);
-            Assert.That(game.Crew[0].Health, Is.EqualTo(95 - loss));
-            Assert.That(Reload(game).Crew[0].Health, Is.EqualTo(95 - loss));
+            Assert.That(game.Crew[1].InjuryDays, Is.Zero);
+            Assert.That(game.Crew[1].Health, Is.EqualTo(95 - loss));
+            Assert.That(Reload(game).Crew[1].Health, Is.EqualTo(95 - loss));
             if (!ill)
             {
                 Assert.That(game.PendingPersonnelRequest?.PersonnelKind, Is.Not.EqualTo(PersonnelRequestKind.Illness));
@@ -1397,7 +1462,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void RecoveryUsesSickLeaveEvenOnLastDayAndCapsAtFullHealth()
         {
             var game = Startup(2);
-            var employee = game.Crew[0];
+            var employee = game.Crew[1];
             employee.HealthLoss = 14;
             employee.PersonalLeaveDays = 1;
             employee.ActiveAbsenceKind = PersonnelRequestKind.Illness;

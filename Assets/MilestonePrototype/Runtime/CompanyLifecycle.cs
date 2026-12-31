@@ -29,8 +29,37 @@ namespace ProjectW.MilestonePrototype
                     member.Representative = true;
                     needRepresentative = false;
                 }
+                if (member.Representative && !member.Departed) InitializeRepresentative(member);
                 if (member.EntryAge <= 0) member.EntryAge = member.Representative ? 30 : 25 + new CompanyRandom(Company.Seed + i * 137).Next(16);
             }
+        }
+
+        private void InitializeRepresentative(CrewMember member)
+        {
+            if (!Company.AllowanceSet)
+            {
+                Company.RepresentativeAllowance = CurrentBaseSalary(member);
+                Company.AllowanceSet = true;
+            }
+            if (member.PlannedLeaveStartDay > 0 && !string.IsNullOrEmpty(Company.LeaveWarning) &&
+                Company.LeaveWarning.StartsWith(member.Name + " · 연차 ", StringComparison.Ordinal))
+            {
+                Company.LeaveWarning = Company.LeaveTaskId = null;
+                Company.LeaveHardRisk = false;
+            }
+            member.PlannedLeaveStartDay = member.PlannedLeaveDays = member.PersonalLeaveDays = 0;
+            member.ActiveAbsenceKind = PersonnelRequestKind.None;
+            member.AnnualLeaveUsed = 0;
+        }
+
+        public const int MaxRepresentativeAllowance = 10000;
+
+        public bool SetRepresentativeAllowance(int amount)
+        {
+            int index = RepresentativeIndex;
+            if (!IsCompany || IsLost || index < 0 || amount < 0 || amount > MaxRepresentativeAllowance) return false;
+            Company.RepresentativeAllowance = amount;
+            return true;
         }
 
         public bool ChooseRepresentative(int index)

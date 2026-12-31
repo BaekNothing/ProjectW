@@ -82,6 +82,17 @@ namespace ProjectW.MilestonePrototype
 
         public CashOutlook NextSettlement() => ForecastThrough(NextPayrollDay);
 
+        public string CashRunway()
+        {
+            // Use the first cash gap, including principal due between settlements.
+            int gap = ForecastThrough(Day + 365).ShortfallDay;
+            if (gap == 0) return "12개월 이상";
+            int days = gap - Day;
+            if (days <= 0) return "자금 소진";
+            if (days < 30) return "1개월 미만";
+            return $"약 {(days + 15) / 30}개월";
+        }
+
         public int SettlementAmount(int date)
         {
             if (date >= Day) return ForecastThrough(date).LastSettlementDelta;

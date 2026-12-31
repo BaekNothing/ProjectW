@@ -656,7 +656,8 @@ namespace ProjectW.MilestonePrototype
                 {
                     int delta = game.NextSettlement().SettlementDelta;
                     string sign = delta > 0 ? "+" : "";
-                    settlementLabel.text = $"{game.Date(game.NextPayrollDay)} 예상 {sign}{MilestoneSimulation.Woon(delta)}";
+                    settlementLabel.EnableInClassList("is-deficit", delta < 0);
+                    settlementLabel.text = $"{game.Date(game.NextPayrollDay)} 예상 {sign}{MilestoneSimulation.Woon(delta)} · {game.CashRunway()}";
                 }
             }
             nextDayButton.SetEnabled(!game.IsLost && !popupPaused &&
@@ -1450,6 +1451,19 @@ namespace ProjectW.MilestonePrototype
                         crew.ExecutiveMode == executiveMode, () => { if (game.SetExecutiveMode(executiveMode)) SaveAndRefresh("crew"); });
                 }
                 card.Add(modes);
+                int allowance = game.CurrentBaseSalary(crew);
+                card.Add(Text($"대표 월 수당 · {MilestoneSimulation.Woon(allowance)} · 매월 24일 지급", "summary-title"));
+                var pay = Box("management-actions");
+                void Amount(string label, int value) => CompanyAction(pay, label, () =>
+                {
+                    if (game.SetRepresentativeAllowance(value)) SaveAndRefresh("crew");
+                }, value >= 0 && value <= MilestoneSimulation.MaxRepresentativeAllowance && value != allowance);
+                Amount("무급", 0);
+                Amount("−100만", allowance - 10);
+                Amount("−10만", allowance - 1);
+                Amount("+10만", allowance + 1);
+                Amount("+100만", allowance + 10);
+                card.Add(pay);
                 card.Add(Text("주말 근무는 건강을 더 소모합니다. 경영 전담은 현재 배정과 예약을 해제하고 의사결정만 맡습니다. 1인 기업은 실무 복귀 전까지 작업이 멈춥니다.", "muted"));
             }
             card.style.width = Length.Percent(100f);
@@ -1473,8 +1487,8 @@ namespace ProjectW.MilestonePrototype
             var metrics = Box("metric-grid");
             metrics.Add(Metric("근속", game.CrewTenureDays(crew) + "일",
                 crew.Departed ? $"{game.Date(crew.EmploymentEndDay)} 퇴사" : $"{game.Date(crew.EmploymentStartDay)} 입사"));
-            metrics.Add(Metric("현재 기본급", game.IsCompany ? MilestoneSimulation.Woon(game.CurrentBaseSalary(crew)) : game.CurrentBaseSalary(crew).ToString(),
-                crew.SalaryAdjustment == 0 ? "조정 없음" : $"조정 {crew.SalaryAdjustment:+#;-#;0}"));
+            metrics.Add(Metric(crew.Representative ? "월 수당" : "현재 기본급", game.IsCompany ? MilestoneSimulation.Woon(game.CurrentBaseSalary(crew)) : game.CurrentBaseSalary(crew).ToString(),
+                crew.Representative ? "직접 책정" : crew.SalaryAdjustment == 0 ? "조정 없음" : $"조정 {crew.SalaryAdjustment:+#;-#;0}"));
             metrics.Add(Metric("운영 모드", policy.Mode.ToString(), crew.ManagementOnly ? "경영 전담" : crew.RestScheduled ? "휴식 예약됨" : "근무 가능"));
             metrics.Add(Metric("경험", crew.Experience.ToString(), $"일 생산성 {crew.DailyOutput:0.##}"));
             var detailGrid = Box("card-grid");
@@ -1483,12 +1497,12 @@ namespace ProjectW.MilestonePrototype
             condition.Add(Progress("불만", crew.Dissatisfaction));
             condition.Add(Progress("신뢰", crew.Trust));
             condition.Add(Progress("멘탈", crew.Mental));
-            if (game.IsCompany && !crew.Departed)
+            if (game.IsCompany && !crew.Departed && !crew.Representative)
                 condition.Add(Text($"연차 잔여 {game.AnnualLeaveRemaining(crew)} / {game.AnnualLeaveEntitlement(crew)}일", "summary-title"));
-            if (game.IsCompany && !crew.Departed && MilestoneSimulation.PrioritizesAnnualLeave(crew))
+            if (game.IsCompany && !crew.Departed && !crew.Representative && MilestoneSimulation.PrioritizesAnnualLeave(crew))
                 condition.Add(Text((crew.Personality == "대담함" ? "대담함" : "칼퇴주의") +
                     " · 마감이 늦어져도 연차를 사용합니다.", "muted"));
-            condition.Add(Text(crew.PlannedLeaveStartDay > 0
+            if (!crew.Representative) condition.Add(Text(crew.PlannedLeaveStartDay > 0
                 ? $"{game.Date(crew.PlannedLeaveStartDay)} 계획 {(game.IsCompany ? "연차" : "휴가")} · {Math.Max(1, crew.PlannedLeaveDays > 0 ? crew.PlannedLeaveDays : game.VacationDays)}일"
                 : crew.PersonalLeaveDays > 0 ? $"현재 {MilestoneSimulation.AbsenceLabel(crew.ActiveAbsenceKind)} 중 · {crew.PersonalLeaveDays}일 남음" : "예정된 휴가 없음", "caption"));
             personnel.Add(condition);
