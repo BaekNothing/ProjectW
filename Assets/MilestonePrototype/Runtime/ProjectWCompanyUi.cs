@@ -145,6 +145,7 @@ namespace ProjectW.MilestonePrototype
                 $" · 재직 {game.ActiveEmployees} / {game.CompanyCapacity}명");
             cash.AddToClassList("studio-office");
             cash.Add(Box("studio-skyline"));
+            cash.Add(Text($"{game.CompanyYears + 1}년 차 · {MilestoneSimulation.PhaseName(game.BusinessPhase)} 단계 · 인맥 {company.Connections}명", "body"));
             cash.Add(Text(MilestoneSimulation.Woon(game.Resources), "metric-value"));
             cash.Add(Text($"{game.Date(game.NextPayrollDay)} 급여 · {MilestoneSimulation.Woon(game.TotalPayroll())}", "body"));
             var shortcuts = Box("management-actions");
@@ -407,7 +408,7 @@ namespace ProjectW.MilestonePrototype
                     CrewMember selected = member;
                     var row = Box("management-option-row");
                     var copy = Box("management-option-copy");
-                    copy.Add(Text(member.Name + " · " + RoleLabel(member.Specialty), "summary-title"));
+                    copy.Add(Text(member.PersonnelName + " · " + RoleLabel(member.Specialty), "summary-title"));
                     copy.Add(Text($"월 급여 {MilestoneSimulation.Woon(game.CurrentBaseSalary(member))} · 숙련 {member.Skill} · 경험 {member.Experience}", "muted"));
                     row.Add(copy);
                     Button educate = ActionButton("교육 시작", "secondary");
@@ -456,9 +457,15 @@ namespace ProjectW.MilestonePrototype
                 CompanyHistoryEntry entry = company.History[i];
                 history.Add(Text($"{game.Date(entry.Day)} · {entry.Description} · {MilestoneSimulation.Woon(entry.Value)} · {entry.Employees}명", "body"));
             }
-            var ending = Section("회차 종료", "매각 또는 청산을 확정하면 현재 기업 운영이 끝납니다.");
+            var ending = Section("기업의 다음 장", $"창업 {game.CompanyYears}년 경과 · 기업가치 {MilestoneSimulation.Woon(game.CompanyValue)}");
             ending.AddToClassList("desk-note");
-            CompanyAction(ending, "기업 매각 (엑싯)", () => ConfirmCompanyEnd("엑싯"));
+            ending.Add(Text("만 10년 이후 연구 실적과 미지급금 없는 상태에서 매각 또는 상장을 선택할 수 있습니다. 계속 경영해도 됩니다.", "body"));
+            ending.Add(Text($"재직 {game.ActiveEmployees}명 · 매각 5억 WN · 상장 10억 WN 및 회계인 포함 6명", "body"));
+            ending.Add(Text("전문 회계인 채용 조건 · 기업가치 5억 WN, 재직 5명 이상, 사무실 빈자리 1개", "muted"));
+            CompanyAction(ending, game.HasAccountant ? "전문 회계인 재직" : game.AccountantPending ? "회계인 채용 중" : "전문 회계인 채용",
+                () => { if (game.RecruitAccountant()) SaveAndRefresh("overview"); }, game.CanHireAccountant);
+            CompanyAction(ending, "기업 매각 (엑싯)", () => ConfirmCompanyEnd("엑싯"), game.CanSellCompany);
+            CompanyAction(ending, "주식상장", () => ConfirmCompanyEnd("주식상장"), game.CanListCompany);
             CompanyAction(ending, "자발적 청산", () => ConfirmCompanyEnd("청산"));
             var split = Box("card-grid");
             split.Add(history);
@@ -633,6 +640,21 @@ namespace ProjectW.MilestonePrototype
         {
             SetPageHeader("MARKET OPPORTUNITIES", "시장과 사업 기회");
             CompanyState company = game.Company;
+            if (company.DiscoveredField > 0 || game.CompanyYears < 2)
+            {
+                var explore = Section("시장 탐색", $"인맥 {company.Connections}명 · {MilestoneSimulation.PhaseName(game.BusinessPhase)} 단계");
+                if (company.DiscoveredField > 0) explore.Add(Text("발견한 아이템 · " + game.DiscoveryDescription, "body"));
+                if (game.CompanyYears < 2)
+                {
+                    explore.Add(Text("창업 첫 2년은 90일마다 한 번, 자금 확보와 인맥 형성 중 선택하세요. 인맥은 연구 후 소개 영업과 수주에 쓰입니다.", "body"));
+                    if (company.NextExplorationDay > game.Day) explore.Add(Text("다음 탐색 " + game.Date(company.NextExplorationDay), "muted"));
+                    var actions = Box("management-actions");
+                    CompanyAction(actions, "교류회 · 인맥 +1", () => { if (game.ExploreMarket(true)) SaveAndRefresh("codex"); }, game.CanExplore);
+                    CompanyAction(actions, "시장 인터뷰 · +2,000,000 WN", () => { if (game.ExploreMarket(false)) SaveAndRefresh("codex"); }, game.CanExplore);
+                    explore.Add(actions);
+                }
+                pageContent.Add(explore);
+            }
             BuildResearchDesk();
             BuildSalesDesk();
             var timing = Section("기회 일정", "기회는 시장·경쟁·기업 역량 조건을 다시 판정하므로 발생이 보장되지 않습니다.");
@@ -716,7 +738,9 @@ namespace ProjectW.MilestonePrototype
             modalHost.Clear();
             var overlay = Box("modal-overlay");
             overlay.name = "company-end";
-            var dialog = CreatePopupLayout("기업 운영 종료 · " + record.EndReason, $"{record.Days}일 · 기업가치 {MilestoneSimulation.Woon(record.Value)} · 창업자 수령액 {MilestoneSimulation.Woon(record.ExitProceeds)}",
+            var dialog = CreatePopupLayout("기업 운영 종료 · " + record.EndReason, $"{record.Days}일 · 기업가치 {MilestoneSimulation.Woon(record.Value)}" +
+                (record.EndReason == "엑싯" ? " · 창업자 수령액 " + MilestoneSimulation.Woon(record.ExitProceeds) :
+                $" · 창업자 지분 {record.FounderShare}%"),
                 out _, out VisualElement footer);
             CompanyAction(footer, record.Displayed ? "전시 해제" : "명예의 전당에 전시", () =>
             { record.Displayed = !record.Displayed; ProjectWSaveStore.SaveCompanyMeta(companyProfile); ClosePopup(overlay); ShowCompanyEnd(); });

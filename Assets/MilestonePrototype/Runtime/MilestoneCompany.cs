@@ -74,12 +74,20 @@ namespace ProjectW.MilestonePrototype
             {
                 CompanyIndustry industry = CompanyRules.Industries[i];
                 if (Company.MarketSize[i] <= 0) Company.MarketSize[i] = Company.Market[i] > 0 ? Company.Market[i] : 100;
-                if (Company.Economy[i] <= 0) Company.Economy[i] = 100;
+                if (Company.MarketCycleOffset == 0)
+                    Company.MarketCycleOffset = 1 + new CompanyRandom(Company.Seed ^ 0x5d37).Next(120);
+                if (Company.Economy[i] <= 0) Company.Economy[i] = MarketCycleIndex(i, 1);
                 if (Company.Competition[i] <= 0) Company.Competition[i] = Math.Max(1, industry.CompetitionSupply);
-                if (Company.EconomyDirection[i] == 0) Company.EconomyDirection[i] = ((Company.Seed + i) & 1) == 0 ? 1 : -1;
-                if (Company.EconomyPhaseUntil[i] <= Day) Company.EconomyPhaseUntil[i] = Day + 28 + ((Company.Seed + i * 17) & 31);
                 RefreshMarketIndex(i);
             }
+        }
+
+        public int MarketCycleIndex(int field, int day)
+        {
+            int month = GameCalendar.MonthIndex(day, CalendarOffset) - GameCalendar.MonthIndex(1, CalendarOffset);
+            int phase = (Company.MarketCycleOffset - 1 + field * 120 / Company.Market.Length + month) % 120;
+            int wave = phase <= 60 ? phase - 30 : 90 - phase;
+            return 100 + CompanyRules.Industries[field].CycleAmplitude * wave / 30;
         }
 
         private void RefreshMarketIndex(int industry)
@@ -199,6 +207,8 @@ namespace ProjectW.MilestonePrototype
         {
             if (!HasPortfolio || Company.Pending != null || HasPendingCriticalChoice ||
                 Day < Company.NextOpportunityDay || IsLost || Company.FirstUnreadNews > 0) return;
+            // Keep room for deliberate exploration and player-initiated sales between offers.
+            int interval = Math.Max(CompanyRules.OpportunityInterval, BusinessPhase <= 1 ? 28 : 14);
             long marketTotal = 0;
             for (int i = 0; i < Company.Market.Length; i++) marketTotal += Company.Market[i];
             int averageMarket = (int)Math.Min(int.MaxValue,
@@ -213,7 +223,7 @@ namespace ProjectW.MilestonePrototype
                 marketChance = marketChance * Math.Min(100, 35 + trackRecord * 15) / 100;
             }
             if (!guaranteedFirst && Company.Next(100) >= marketChance)
-            { Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval; return; }
+            { Company.NextOpportunityDay = Day + interval; return; }
 
             CompanyOpportunitySource source = CompanyOpportunitySource.ExternalOffer;
             int externalTotal = 0, internalTotal = 0;
@@ -238,11 +248,11 @@ namespace ProjectW.MilestonePrototype
             else if (roll > 75) kind = CompanyOpportunityKind.Loan;
             if (kind == CompanyOpportunityKind.Research)
             {
-                if (ResearchInProgress(industry)) { Company.NextOpportunityDay = Day + 7; return; }
+                if (ResearchInProgress(industry)) { Company.NextOpportunityDay = Day + interval; return; }
                 ResearchPath path = Company.Research[industry].Revision == 0
                     ? ResearchPath.Foundation : ResearchPath.Innovation;
                 if (CanResearch(industry, path)) Company.Pending = ResearchOffer(industry, path);
-                Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval;
+                Company.NextOpportunityDay = Day + interval;
                 return;
             }
             int availableCapacity = ActiveEmployees + Company.Experience[industry] + Company.Technology[industry] * 2;
@@ -279,7 +289,7 @@ namespace ProjectW.MilestonePrototype
                         break;
                     }
             IdentifyClient(Company.Pending);
-            Company.NextOpportunityDay = Day + CompanyRules.OpportunityInterval + Company.Next(4);
+            Company.NextOpportunityDay = Day + interval + Company.Next(4);
         }
 
         public int CompanyOpportunityFieldWeight(int industry, CompanyOpportunitySource source)
@@ -749,18 +759,12 @@ namespace ProjectW.MilestonePrototype
                 for (int i = 0; i < Company.Market.Length; i++)
                 {
                     CompanyIndustry definition = CompanyRules.Industries[i];
-                    Company.MarketSize[i] = Math.Max(1, Company.MarketSize[i] +
-                        Math.Max(1, Company.MarketSize[i] * definition.WeeklyGrowthPermille / 1000));
-                    if (Day >= Company.EconomyPhaseUntil[i])
-                    {
-                        Company.EconomyDirection[i] = Company.Next(100) < 65 ? -Company.EconomyDirection[i] : Company.EconomyDirection[i];
-                        Company.EconomyPhaseUntil[i] = Day + 28 + Company.Next(57);
-                    }
+                    // Bound long-run demand. Weekly compounding otherwise overwhelms the ten-year cycle.
+                    int trend = 100 + Day * definition.WeeklyGrowthPermille / 140;
+                    Company.MarketSize[i] = Math.Min(360, Math.Max(Company.MarketSize[i], trend));
                     int shock = Company.Next(100) < 8 ? Company.Next(21) - 10 : 0;
-                    Company.Economy[i] = Math.Max(100 - definition.CycleAmplitude,
-                        Math.Min(100 + definition.CycleAmplitude,
-                            Company.Economy[i] + Company.EconomyDirection[i] * 3 + shock));
-                    Company.Competition[i] = Math.Max(30, Company.Competition[i] + Company.Next(7) - 3);
+                    Company.Economy[i] = Math.Max(1, MarketCycleIndex(i, Day) + shock);
+                    Company.Competition[i] = Math.Max(60, Math.Min(180, Company.Competition[i] + Company.Next(7) - 3));
                     RefreshMarketIndex(i);
                 }
                 foreach (CompanyService service in Company.Services)
@@ -796,6 +800,7 @@ namespace ProjectW.MilestonePrototype
             if (Company.InsolventSince > 0 && Day - Company.InsolventSince >= CompanyRules.InsolvencyGraceDays)
                 EndCompany("부도");
             if (IsLost) return;
+            ReviewMilestones();
             ReviewFunding();
             FinancialNews();
             CheckRival();
@@ -806,6 +811,7 @@ namespace ProjectW.MilestonePrototype
         public bool EndCompany(string reason)
         {
             if (!IsCompany || Company.Ended) return false;
+            if (reason == "엑싯" && !CanSellCompany || reason == "주식상장" && !CanListCompany) return false;
             Company.EndReason = reason;
             if (reason == "엑싯") Company.ExitProceeds = CompanyValue * Company.FounderShare / 100;
             Company.Pending = null;

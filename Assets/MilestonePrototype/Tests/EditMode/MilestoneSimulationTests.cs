@@ -199,7 +199,7 @@ namespace ProjectW.MilestonePrototype.Tests
                 Resources.Load<TextAsset>("task-system").text);
             data.Balance.PersonnelDailyTriggerChancePercent = 100;
             var game = new MilestoneSimulation(data, 67);
-            game.Crew[0].Dissatisfaction = 100;
+            game.Crew[1].Dissatisfaction = 100;
             CampaignSnapshot snapshot = game.CreateSnapshot();
             snapshot.NextPersonnelChallengeDay = 2;
             Assert.That(game.Restore(snapshot), Is.True);
@@ -223,7 +223,7 @@ namespace ProjectW.MilestonePrototype.Tests
         {
             var game = new MilestoneSimulation(TaskSystemDataLoader.Parse(
                 Resources.Load<TextAsset>("task-system").text), 68);
-            CrewMember member = game.Crew[0];
+            CrewMember member = game.Crew[1];
             member.Dissatisfaction = 0;
             member.Trust = 100;
             member.Fatigue = 0;
@@ -271,7 +271,7 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(data.Balance.PersonnelWorkerCooldownDays, Is.EqualTo(45));
             data.Balance.PersonnelDailyTriggerChancePercent = 100;
             var game = new MilestoneSimulation(data, 69);
-            game.Crew[0].Trust = 0;
+            game.Crew[1].Trust = 0;
             CampaignSnapshot snapshot = game.CreateSnapshot();
             snapshot.NextPersonnelChallengeDay = 2;
             Assert.That(game.Restore(snapshot), Is.True);
@@ -284,7 +284,7 @@ namespace ProjectW.MilestonePrototype.Tests
             CampaignSnapshot after = game.CreateSnapshot();
             Assert.That(after.NextPersonnelChallengeDay,
                 Is.EqualTo(game.Day + data.Balance.PersonnelGlobalCooldownDays));
-            Assert.That(game.Crew[0].LastPersonnelEventDay, Is.EqualTo(game.Day));
+            Assert.That(game.Crew[1].LastPersonnelEventDay, Is.EqualTo(game.Day));
         }
 
         [Test]

@@ -1057,6 +1057,7 @@ namespace ProjectW.MilestonePrototype.Tests
         public void ServiceCompetitionCanBeBeatenByDeliveringTheDefense()
         {
             var game = Startup(3);
+            SeedProduct(game);
             game.Company.NextRivalDay = 7;
             game.Company.Services.Add(new CompanyService { Id = "active", Industry = 0,
                 Customers = 50, Quality = 90, LaunchDay = -30, Stage = CompanyServiceStage.Growth });
@@ -1108,6 +1109,7 @@ namespace ProjectW.MilestonePrototype.Tests
         {
             var game = Startup(2);
             game.Company.CalendarOffset = -4; // Start January 1, before the first settlement window.
+            SeedProduct(game);
             game.Company.NextRivalDay = 7;
             game.Company.Clients[0] = 4;
             for (int i = 0; i < 6; i++) game.AdvanceDay();
@@ -1461,7 +1463,10 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(first.Company.Economy, Is.EqualTo(second.Company.Economy));
             Assert.That(first.Company.Competition, Is.EqualTo(second.Company.Competition));
             Assert.That(first.Company.MarketSize[0], Is.GreaterThan(100));
-            Assert.That(first.Company.Market[0], Is.Not.EqualTo(first.Company.MarketSize[0]));
+            for (int field = 0; field < first.Company.Market.Length; field++)
+                Assert.That(first.Company.Market[field], Is.EqualTo(System.Math.Max(1,
+                    first.Company.MarketSize[field] * first.Company.Economy[field] / first.Company.Competition[field])));
+            Assert.That(first.Company.Market, Is.Not.EqualTo(first.Company.MarketSize));
 
             string json = JsonUtility.ToJson(first.CreateSnapshot());
             var restored = new MilestoneSimulation(1);
@@ -1569,10 +1574,10 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
-        public void CompanyCatalogHasTwentyOnePerCategoryAndEveryPerkHasAnOwner()
+        public void CompanyCatalogHasPhasedStoriesAndEveryPerkHasAnOwner()
         {
             var data = TaskSystemDataLoader.LoadProduction();
-            Assert.That(data.CriticalEvents.Length + 2, Is.EqualTo(21)); // two competitive threats
+            Assert.That(data.CriticalEvents.Length + 2, Is.EqualTo(25)); // two competitive threats
             Assert.That(data.PerkDefinitions.Length, Is.EqualTo(21));
             foreach (var perk in data.PerkDefinitions)
             {
@@ -1587,7 +1592,201 @@ namespace ProjectW.MilestonePrototype.Tests
                 Assert.That(names.Add(story.FateName), Is.True);
                 Assert.That(story.Nodes[0].Choices.Length, Is.GreaterThanOrEqualTo(2));
             }
-            Assert.That(names.Count, Is.EqualTo(21));
+            Assert.That(names.Count, Is.EqualTo(25));
+        }
+
+        [Test]
+        public void FoundingContactsAndResearchDoNotCountAsDelivery()
+        {
+            var game = Startup(2);
+            game.Company.Clients[0] = 4;
+            game.Company.Technology[0] = 2;
+            game.Company.NextRivalDay = 1;
+            Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.Company.Pending, Is.Null);
+            Assert.That(game.BusinessPhase, Is.Zero);
+            foreach (var story in game.CompanyStories)
+                if (MilestoneSimulation.MinimumPhase(story) > 0)
+                    Assert.That(game.CanTriggerFate(story.FateName), Is.False, story.Id);
+            SeedProduct(game, 1);
+            var audit = System.Array.Find(game.CompanyStories, story => story.Id == "audit");
+            Assert.That(game.CanTriggerFate(audit.FateName), Is.False);
+            game.GrantFirstClientOpportunity();
+            Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            Assert.That(game.CanTriggerFate(audit.FateName), Is.True);
+        }
+
+        [TestCase("idea-keep")]
+        [TestCase("idea-parallel")]
+        [TestCase("idea-pivot")]
+        public void DiscoveredItemSurvivesReloadAndChangesOnlySelectedPath(string option)
+        {
+            var game = Startup(2);
+            int primary = game.Company.PrimaryIndustry;
+            Assert.That(game.StartResearch(primary - 1, ResearchPath.Foundation), Is.True);
+            Assert.That(game.TriggerFate("시장 골목의 발견"), Is.True);
+            game = Reload(game);
+            int item = game.Company.DiscoveredField;
+            Assert.That(item, Is.Not.EqualTo(primary));
+            Assert.That(game.ChooseCriticalEvent(option), Is.True);
+            Assert.That(game.ResearchInProgress(primary - 1), Is.True);
+            Assert.That(game.ResearchInProgress(item - 1), Is.EqualTo(option != "idea-keep"));
+            Assert.That(game.Company.PrimaryIndustry, Is.EqualTo(option == "idea-pivot" ? item : primary));
+            if (option == "idea-pivot") Assert.That(game.Groups[1].Priority, Is.Zero);
+            Assert.That(game.ChooseCriticalEvent(option), Is.False);
+        }
+
+        [Test]
+        public void NetworkingIsUsefulButNeverSubstitutesForFirstResearch()
+        {
+            var game = Startup(1);
+            game.Company.Clients[0] = 0;
+            Assert.That(game.ExploreMarket(true), Is.True);
+            Assert.That(game.ExploreMarket(false), Is.False);
+            Assert.That(game.StartProspecting(0, 2), Is.False);
+            Assert.That(game.TriggerFate("복도의 인연"), Is.True);
+            Assert.That(game.ChooseCriticalEvent("network-meet"), Is.True);
+            game = Reload(game);
+            Assert.That(game.Company.Connections, Is.EqualTo(3));
+            SeedProduct(game);
+            Assert.That(game.StartProspecting(0, 2), Is.True);
+        }
+
+        [Test]
+        public void RepresentativeCanWorkSaturdayOrWithdrawAndRecover()
+        {
+            var game = Startup(2);
+            game.Company.ChoosingPolicy = true;
+            Assert.That(game.ChooseRepresentative(1), Is.True);
+            game.Company.ChoosingPolicy = false;
+            Assert.That(game.Crew[0].Representative, Is.False);
+            Assert.That(game.Crew[1].PersonnelName, Does.Contain("(대표)"));
+            game.Company.CalendarOffset = 5; // Saturday 10 January
+            Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
+            var task = game.Tasks[0];
+            Assert.That(game.Assign(task.Id, 1), Is.True);
+            Assert.That(game.SetExecutiveMode(1), Is.True);
+            Assert.That(game.BuildPrioritySchedule()[0].StartDay, Is.EqualTo(1));
+            game.AdvanceDay();
+            Assert.That(task.Progress, Is.Positive);
+            Assert.That(game.Crew[1].Health, Is.LessThan(100));
+            Assert.That(game.SetExecutiveMode(2), Is.True);
+            Assert.That(task.AssignedCharacter, Is.EqualTo(-1));
+            Assert.That(game.Assign(task.Id, 1), Is.False);
+            Assert.That(game.Schedule(task.Id, 1, 5), Is.False);
+            game = Reload(game);
+            Assert.That(game.Crew[1].ManagementOnly, Is.True);
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(game.Crew[1].Health, Is.EqualTo(100));
+            Assert.That(game.SetExecutiveMode(0), Is.True);
+        }
+
+        [Test]
+        public void RetirementHandsOffWorkAndOnlyLeaderRetirementEndsCampaign()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 0;
+            Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
+            Assert.That(game.Assign(game.Tasks[0].Id, 1), Is.True);
+            game.Crew[1].EntryAge = 65;
+            game.AdvanceDay();
+            Assert.That(game.Crew[1].Departed, Is.True);
+            Assert.That(game.Tasks[0].AssignedCharacter, Is.Not.EqualTo(1));
+            Assert.That(game.IsLost, Is.False);
+            game.AcknowledgeNews();
+            game.Crew[0].EntryAge = 65;
+            game.AdvanceDay();
+            Assert.That(game.Company.EndReason, Is.EqualTo("대표 정년퇴임"));
+        }
+
+        [Test]
+        public void FounderCanBurnOutOnWeekend()
+        {
+            var game = Startup(1);
+            game.Company.CalendarOffset = 5;
+            game.Crew[0].HealthLoss = 99;
+            game.SetExecutiveMode(1);
+            game.StartResearch(0, ResearchPath.Foundation);
+            game.Assign(game.Tasks[0].Id, 0);
+            game.AdvanceDay();
+            Assert.That(game.Company.EndReason, Does.Contain("건강"));
+            Assert.That(Reload(game).IsLost, Is.True);
+        }
+
+        [Test]
+        public void DecadeOpensOptionalExitAndListingRequiresAnActualAccountant()
+        {
+            var game = Venture();
+            SeedProduct(game);
+            var save = game.CreateSnapshot();
+            save.Resources = 15000;
+            save.Company.Office = 1;
+            save.Company.CalendarOffset = -4;
+            save.Day = 3652;
+            save.Company.NextOpportunityDay = 9999;
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.CompanyYears, Is.EqualTo(9));
+            Assert.That(game.EndCompany("엑싯"), Is.False);
+            game.AdvanceDay();
+            Assert.That(game.CompanyYears, Is.EqualTo(10));
+            Assert.That(game.CanSellCompany, Is.True);
+            Assert.That(game.CanListCompany, Is.False);
+            Assert.That(game.IsLost, Is.False);
+            Assert.That(game.MarketCycleIndex(0, 1), Is.EqualTo(game.MarketCycleIndex(0, game.Day)));
+            Assert.That(game.MarketCycleIndex(0, 1), Is.Not.EqualTo(game.MarketCycleIndex(0, 1827)));
+            var sale = Reload(game);
+            Assert.That(sale.EndCompany("엑싯"), Is.True);
+            Assert.That(sale.Company.ExitProceeds, Is.Positive);
+            for (int i = 0; i < 2; i++) Assert.That(game.StartRecruitment(), Is.True);
+            for (int day = 0; day < 30 && game.ActiveEmployees < 5; day++) { game.AcknowledgeNews(); game.AdvanceDay(); }
+            Assert.That(game.RecruitAccountant(), Is.True);
+            Assert.That(game.RecruitAccountant(), Is.False);
+            var resumed = Venture();
+            Assert.That(resumed.Restore(JsonUtility.FromJson<CampaignSnapshot>(
+                JsonUtility.ToJson(game.CreateSnapshot()))), Is.True);
+            game = resumed;
+            Assert.That(game.AccountantPending, Is.True);
+            for (int day = 0; day < 30 && !game.HasAccountant; day++) { game.AcknowledgeNews(); game.AdvanceDay(); }
+            Assert.That(game.HasAccountant, Is.True);
+            Assert.That(game.EndCompany("주식상장"), Is.True);
+        }
+
+        [Test]
+        public void IndependenceCanTakeTheWholeExperiencedTeam()
+        {
+            var game = new MilestoneSimulation(731);
+            SeedProduct(game);
+            game.Crew[1].FoundingMember = true;
+            game.Crew[2].Experience = 100;
+            game.Crew[3].Experience = 80;
+            var save = game.CreateSnapshot();
+            save.Day = 3700;
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.TriggerFate("두 번째 창업"), Is.True);
+            Assert.That(game.DepartureDescription, Does.Contain(game.Crew[3].Name));
+            game.Company.RandomState = 1;
+            Assert.That(game.ChooseCriticalEvent("partner-risk"), Is.True);
+            Assert.That(game.ActiveEmployees, Is.EqualTo(1));
+            Assert.That(game.RepresentativeIndex, Is.EqualTo(0));
+        }
+
+        [TestCase(0, 2)]
+        [TestCase(1, 1)]
+        public void PartnerCanLeaveAloneOrWithKeyEmployee(int seed, int remaining)
+        {
+            var game = Startup(3);
+            SeedProduct(game);
+            var save = game.CreateSnapshot();
+            save.Day = 3700;
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.TriggerFate("두 번째 창업"), Is.True);
+            game = Reload(game);
+            game.Company.RandomState = seed;
+            Assert.That(game.ChooseCriticalEvent("partner-risk"), Is.True);
+            Assert.That(game.ActiveEmployees, Is.EqualTo(remaining));
+            Assert.That(game.Crew[0].Departed, Is.False);
         }
 
         [Test]
@@ -1632,12 +1831,18 @@ namespace ProjectW.MilestonePrototype.Tests
                 game.Company.Debt = 1;
                 game.Company.Services.Add(new CompanyService { Id = "test", Customers = 15 });
                 game.Crew[0].Fatigue = 60;
-                game.Groups.Add(new WorkGroup { State = WorkState.Available });
+                SeedProduct(game);
+                game.Groups.Add(new WorkGroup { State = WorkState.Available, CompanyKind = CompanyOpportunityKind.Contract });
+                var save = game.CreateSnapshot();
+                save.Day = 3700;
+                save.Resources = 2000;
+                Assert.That(game.Restore(save), Is.True);
                 int funds = game.Resources;
                 Assert.That(game.TriggerFate(story.FateName), Is.True, story.Id);
                 Assert.That(game.ChooseCriticalEvent(choice.Id), Is.True, choice.Id);
                 var effect = choice.Outcomes[0];
-                Assert.That(game.Resources, Is.EqualTo(funds + effect.ResourceDelta));
+                int cost = choice.Id == "idea-pivot" || choice.Id == "idea-parallel" ? 5 : 0;
+                Assert.That(game.Resources, Is.EqualTo(funds + effect.ResourceDelta - cost), choice.Id);
                 Assert.That(game.Crew[0].Fatigue, Is.EqualTo(60 + effect.FatigueDelta));
                 Assert.That(game.TaskSuccessChanceModifier, Is.EqualTo(effect.SuccessChanceDelta));
                 Assert.That(game.ChooseCriticalEvent(choice.Id), Is.False);
@@ -1667,6 +1872,11 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.TriggerFate("새벽의 복구팀"), Is.False);
             Assert.That(game.Company.UsedCard, Is.Null.Or.Empty);
             game.Company.Services.Add(new CompanyService { Id = "service", Customers = 3 });
+            Assert.That(game.TriggerFate("새벽의 복구팀"), Is.False);
+            SeedProduct(game);
+            var save = game.CreateSnapshot();
+            save.Day = 370;
+            Assert.That(game.Restore(save), Is.True);
             Assert.That(game.TriggerFate("새벽의 복구팀"), Is.True);
         }
 

@@ -383,7 +383,8 @@ namespace ProjectW.MilestonePrototype
                         throw new InvalidOperationException("Every critical event requires an id, start day, first node, and nodes.");
                     if (data.Company != null)
                     {
-                        if (MilestoneSimulation.StoryConditionLabel(definition.Condition) == null ||
+                        if (definition.MinPhase < 0 || definition.MinPhase > 4 ||
+                            MilestoneSimulation.StoryConditionLabel(definition.Condition) == null ||
                             definition.FateName == "첫 거래처" || definition.FateName == "연구실의 인연")
                             throw new InvalidOperationException("Invalid company event condition or reserved fate name.");
                         for (int prior = 0; prior < index; prior++)

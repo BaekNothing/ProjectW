@@ -69,6 +69,18 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
+        public static int MonthIndex(int day, int offset)
+        {
+            int date = DateKey(day, offset);
+            return (date / 10000 - 2026) * 12 + date / 100 % 100 - 1;
+        }
+
+        public static int YearsBetween(int start, int end, int offset)
+        {
+            int a = DateKey(start, offset), b = DateKey(end, offset);
+            return b / 10000 - a / 10000 - (b % 10000 < a % 10000 ? 1 : 0);
+        }
+
         public static int CalendarDay(int day, int offset) => DateKey(day, offset) % 100;
 
         public static int SettlementDay(int day, int offset)
@@ -90,7 +102,11 @@ namespace ProjectW.MilestonePrototype
 
         public static bool IsDayOff(int day, int offset)
         {
-            if (WeekdayAt(day, offset) >= Weekday.Saturday) return true;
+            return WeekdayAt(day, offset) >= Weekday.Saturday || IsHoliday(day, offset);
+        }
+
+        public static bool IsHoliday(int day, int offset)
+        {
             int date = DateKey(day, offset);
             if (date > 20501231)
             {

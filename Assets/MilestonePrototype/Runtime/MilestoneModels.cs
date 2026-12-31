@@ -158,6 +158,11 @@ namespace ProjectW.MilestonePrototype
         public int SalaryAdjustment;
         public bool FoundingMember;
         public bool Representative;
+        public int EntryAge;
+        public bool Accountant;
+        public int ExecutiveMode; // 0 normal, 1 weekends, 2 management only
+        public bool ManagementOnly => Representative && ExecutiveMode == 2;
+        public string PersonnelName => Name + (Representative ? " (대표)" : Accountant ? " (전문 회계인)" : "");
         public int LastPersonnelEventDay;
         public int RecruitmentCompletionDay;
         public RecruitmentQuality RecruitmentQuality;
@@ -166,7 +171,7 @@ namespace ProjectW.MilestonePrototype
         public int EmploymentEndDay;
         public List<string> History = new List<string>();
 
-        public bool Available => !Departed && InjuryDays <= 0 && PersonalLeaveDays <= 0 && !RestScheduled;
+        public bool Available => !Departed && !ManagementOnly && InjuryDays <= 0 && PersonalLeaveDays <= 0 && !RestScheduled;
         public string Condition => Departed ? "퇴사" : PersonalLeaveDays > 0 ? $"{MilestoneSimulation.AbsenceLabel(ActiveAbsenceKind)} {PersonalLeaveDays}일" :
             InjuryDays > 0 ? $"건강 회복 {InjuryDays}일" : Fatigue >= 80 ? "소진" :
             Fatigue >= 55 ? "과로" : Fatigue >= 30 ? "피로" : "정상";
@@ -528,6 +533,7 @@ namespace ProjectW.MilestonePrototype
         public int BaselineCrewIndex;
         public RecruitmentQuality Quality;
         public bool Completed;
+        public bool Accountant;
         public int HiredCrewIndex = -1;
     }
 
@@ -665,6 +671,7 @@ namespace ProjectW.MilestonePrototype
         public string FirstNodeId;
         public string Condition;
         public string FateName;
+        public int MinPhase;
         public CriticalEventNode[] Nodes;
     }
 

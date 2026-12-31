@@ -802,6 +802,7 @@ namespace ProjectW.MilestonePrototype
             else
                 for (int i = 0; i < initialEmployees; i++) Crew.Add(CloneCrewDefinition(data.Crew[i]));
             NormalizeCrewIds();
+            InitializeCareers();
             EnsureCrewRelationships();
             StaffingPlan = CreateDefaultStaffingPlan();
             foreach (MailEvent mail in baseMail)
@@ -1701,6 +1702,7 @@ namespace ProjectW.MilestonePrototype
                 return false;
             if (!string.IsNullOrEmpty(task.StakeholderRequestId)) return false;
             if (crewIndex < 0 || crewIndex >= Crew.Count || day < Math.Max(Day, task.StageOpenDay)) return false;
+            if (IsCompany && (Crew[crewIndex].ManagementOnly || Crew[crewIndex].Departed)) return false;
             if (Tasks.Any(candidate => candidate != task &&
                                       candidate.ScheduledDay == day &&
                                       candidate.ScheduledWorker == crewIndex))
@@ -1970,6 +1972,7 @@ namespace ProjectW.MilestonePrototype
             int delayedWorkCount = 0;
             foreach (WorkTask task in Tasks)
             {
+                if (task.State == TaskState.Complete || task.State == TaskState.Failed) continue;
                 if (task.AssignedCharacter == crewIndex)
                 {
                     WorkGroup work = ParentWork(task);
@@ -2658,6 +2661,8 @@ namespace ProjectW.MilestonePrototype
                         break;
                     }
             if (choice?.Outcomes == null || choice.Outcomes.Length == 0) return false;
+            if (IsCompany && !CanChooseStoryOption(choiceId)) return false;
+            string storyId = ActiveCriticalEventId;
             int totalWeight = 0;
             foreach (CriticalEventOutcome outcome in choice.Outcomes)
                 totalWeight += Math.Max(0, outcome.Weight);
@@ -2700,6 +2705,7 @@ namespace ProjectW.MilestonePrototype
                 ActiveCriticalNodeArrivalDay = Day + random.Next(2, 4);
                 Log($"중요 이벤트 후속 보고 예정: {Date(ActiveCriticalNodeArrivalDay)}");
             }
+            if (IsCompany) ResolveStoryOption(storyId, choiceId);
             return true;
         }
 
@@ -2749,6 +2755,12 @@ namespace ProjectW.MilestonePrototype
         public bool ForceCriticalEvent()
         {
             if (!CanForceCriticalEvent) return false;
+            if (IsCompany)
+            {
+                foreach (var story in criticalEvents)
+                    if (StoryAvailable(story)) return StartCompanyStory(story);
+                return false;
+            }
             CriticalEventDefinition definition = criticalEvents[0];
             foreach (CriticalEventDefinition candidate in criticalEvents)
                 if (candidate.StartDay < definition.StartDay)
@@ -2911,7 +2923,8 @@ namespace ProjectW.MilestonePrototype
                 pausedAbsenceKinds[crewIndex] = member.ActiveAbsenceKind;
                 pausedMedicalLeave[crewIndex] = medicalLeave;
                 startingFatigue[crewIndex] = member.Fatigue;
-                pausedCrew[crewIndex] = weekendRest && !allOutAssignment ||
+                bool dayOff = weekendRest && !allOutAssignment && !ExecutiveWeekend(member, Day);
+                pausedCrew[crewIndex] = dayOff || member.ManagementOnly ||
                                         medicalLeave && !allOutAssignment ||
                                         member.InjuryDays > 0 || member.PersonalLeaveDays > 0 ||
                                         member.Departed || member.RestScheduled;
@@ -2930,7 +2943,7 @@ namespace ProjectW.MilestonePrototype
                         member.ActiveAbsenceKind = PersonnelRequestKind.None;
                     continue;
                 }
-                if (weekendRest && !allOutAssignment)
+                if (dayOff || member.ManagementOnly)
                 {
                     int fatigueRecovery = ScalePerkValue(balance.WeekendFatigueRecovery,
                         PerkMultiplier(member, PerkEffect.WeekendRecovery));
@@ -3001,6 +3014,11 @@ namespace ProjectW.MilestonePrototype
             if (IsCompany) UpdateDailyHealth(dailyTaskResults, dailyTaskResultCount, pausedAbsenceKinds);
             ApplyPayroll(report);
             Day++;
+            if (IsCompany)
+            {
+                ReviewCareers();
+                if (IsLost) { LastReport = report; return report; }
+            }
             CompleteRecruitments(report);
             DeliverProposalResults(report);
             ResolveDueStakeholderClarifications(report);
@@ -3102,6 +3120,12 @@ namespace ProjectW.MilestonePrototype
                 member.LastPersonnelEventDay = Day;
                 member.Departed = false;
                 member.EmploymentStartDay = Day;
+                if (IsCompany)
+                {
+                    member.EntryAge = 23 + new CompanyRandom(Company.Seed + Day + Crew.Count * 137).Next(20);
+                    member.Accountant = request.Accountant;
+                    if (member.Accountant) member.Memo = "전문 회계인 · 상장 준비 및 재무 관리";
+                }
                 member.EmploymentEndDay = 0;
                 member.RecruitmentQuality = quality;
                 member.History.Add($"{Date(Day)}: {member.Name} 합류 · " +
@@ -3156,6 +3180,8 @@ namespace ProjectW.MilestonePrototype
                     member.Fatigue >= balance.PersonnelIllnessFatigue ? -5 :
                     member.Fatigue >= balance.PersonnelVacationFatigue ? -3 :
                     member.Fatigue < 30 ? 2 : 0;
+                if (member.ManagementOnly) recovery = Math.Max(recovery, 8);
+                else if (worked[i] && ExecutiveWeekend(member, Day)) recovery = Math.Min(0, recovery) - 6;
                 member.HealthLoss = Math.Max(0, Math.Min(100, member.HealthLoss - recovery));
             }
         }
@@ -3752,7 +3778,7 @@ namespace ProjectW.MilestonePrototype
                 while (remaining > 0)
                 {
                     bool weekend = IsDayOff(day);
-                    if ((!weekend || allOut) && !(day >= start && day < until))
+                    if ((!weekend || allOut || ExecutiveWeekend(member, day)) && !(day >= start && day < until))
                     {
                         if (remaining == estimate.DurationDays) estimate.StartDay = day;
                         remaining--;
@@ -3945,7 +3971,7 @@ namespace ProjectW.MilestonePrototype
                 int available = PreviewAutomaticAssignee(task.Id, out _);
                 if (available >= 0 && workerFreeDay[available] <= Day) return available;
             }
-            if (IsCompany && planned >= 0 && !Crew[planned].Departed &&
+            if (IsCompany && planned >= 0 && !Crew[planned].Departed && !Crew[planned].ManagementOnly &&
                 CrewPolicy(planned).Mode != CrewOperatingMode.Recovery) return planned;
             AssignmentRule rule = AssignmentRules.FirstOrDefault(candidate => candidate.Matches(task));
             if (rule != null)
@@ -4535,6 +4561,7 @@ namespace ProjectW.MilestonePrototype
             for (int i = restoredCrewCount; !IsCompany && i < baseCrew.Length; i++)
                 Crew.Add(CloneCrewDefinition(baseCrew[i]));
             NormalizeCrewIds();
+            InitializeCareers();
             if (IsCompany) RestoreEmployeeReferences();
             CrewRelationships = snapshot.CrewRelationships ?? new CrewRelationship[0];
             EnsureCrewRelationships();

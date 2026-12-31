@@ -83,17 +83,6 @@ namespace ProjectW.MilestonePrototype
             Company.NextOpportunityDay = Day + 14;
             Company.NextRivalDay = Day + 28;
             Company.FoundingStory = plan.Summary + " · " + CompanyRules.Industries[plan.Field].Name + " · " + Woon(Resources);
-            for (int i = 0; i < Company.Market.Length; i++)
-            {
-                if (i == plan.Boom || i == plan.Slump)
-                {
-                    int direction = i == plan.Boom ? 1 : -1;
-                    Company.EconomyDirection[i] = direction;
-                    Company.Economy[i] += direction * CompanyRules.Industries[i].CycleAmplitude / 2;
-                    Company.Competition[i] = Math.Max(30, Company.Competition[i] - direction * 10);
-                    RefreshMarketIndex(i);
-                }
-            }
             for (int i = 0; i < plan.Roles.Length; i++)
             {
                 string role = plan.Roles[i];
@@ -152,7 +141,7 @@ namespace ProjectW.MilestonePrototype
                 MarketWorkActive(CompanyOpportunityKind.Prospecting)) return false;
             if (!CanSell(field) || Company.ChoosingPolicy || Company.ChoosingResearch) return false;
             int cost = channel == 1 ? 2 : 0;
-            if (Resources < cost || (channel == 2 && Company.Clients[field] == 0)) return false;
+            if (Resources < cost || (channel == 2 && Company.Clients[field] == 0 && Company.Connections == 0)) return false;
             string activity = channel == 0 ? "외주 플랫폼 탐색" : channel == 1 ? "기업 방문" : "거래처 소개 요청";
             if (cost > 0) ChangeFunds(-cost, "영업비 · " + activity);
             AddMarketTask(new WorkGroup { Id = "sales-" + (++Company.OpportunitySequence),
@@ -185,7 +174,7 @@ namespace ProjectW.MilestonePrototype
                 }
                 return;
             }
-            bool fallback = channel == 2 && Company.Clients[field] == 0;
+            bool fallback = channel == 2 && Company.Clients[field] == 0 && Company.Connections == 0;
             if (!StartProspecting(field, fallback ? 0 : channel)) return;
             Company.VisitDeferred = false;
             if (Company.SalesTarget == 2) Company.SalesCursor = (field + 1) % Company.Market.Length;
@@ -204,7 +193,7 @@ namespace ProjectW.MilestonePrototype
                     skill = Crew[task.LastWorker].Competencies[5];
             int channel = group.SalesChannel;
             int chance = 30 + skill * 5 + Math.Min(15, Company.Portfolio[field] * 3 + Company.Clients[field] * 4)
-                + (channel == 2 ? 20 : channel == 1 ? 12 : 0) + (100 - Company.Competition[field]) / 4;
+                + (channel == 2 ? 20 : channel == 1 ? 12 : 0) + (100 - Company.Competition[field]) / 4 + Math.Min(10, Company.Connections * 2);
             int demand = Math.Max(60, Math.Min(200, Company.Market[field]));
             Company.Pending = new CompanyOpportunity { Id = "lead-" + (++Company.OpportunitySequence),
                 Industry = field, Source = CompanyOpportunitySource.Outbound, Kind = CompanyOpportunityKind.Contract,
@@ -249,7 +238,7 @@ namespace ProjectW.MilestonePrototype
 
         private void CheckRival()
         {
-            if (IsLost || HasPendingCriticalChoice || HasPendingPersonnelDecision || Company.Pending != null || Day < Company.NextRivalDay || !StoryDue || !MajorDue ||
+            if (!HasPortfolio || IsLost || HasPendingCriticalChoice || HasPendingPersonnelDecision || Company.Pending != null || Day < Company.NextRivalDay || !StoryDue || !MajorDue ||
                 MarketWorkActive(CompanyOpportunityKind.Defense)) return;
             foreach (CompanyService service in Company.Services)
                 if (service.Stage != CompanyServiceStage.Closed && service.Customers >= 15 && Day - service.LaunchDay >= 28)
@@ -353,12 +342,17 @@ namespace ProjectW.MilestonePrototype
         {
             if (HasOpenPopup()) return;
             var overlay = Box("modal-overlay");
-            var world = new FoundingPlan(game.Company.Seed, 1, game.Company.Market.Length);
             CompanyIndustry[] fields = game.CompanyRules.Industries;
-            var dialog = CreatePopupLayout("누구와 창업할까요?", "호황  " + fields[world.Boom].Name +
-                (fields.Length > 1 ? "    ·    불황  " + fields[world.Slump].Name : ""),
+            int boom = 0, slump = 0;
+            for (int i = 1; i < fields.Length; i++)
+            {
+                if (game.Company.Economy[i] > game.Company.Economy[boom]) boom = i;
+                if (game.Company.Economy[i] < game.Company.Economy[slump]) slump = i;
+            }
+            var dialog = CreatePopupLayout("누구와 창업할까요?", "호황  " + fields[boom].Name +
+                (fields.Length > 1 ? "    ·    불황  " + fields[slump].Name : ""),
                 out ScrollView scroll, out VisualElement footer);
-            scroll.Add(Text("첫 직무가 대표입니다. 창업 멤버는 기본급의 절반을 받습니다. 전문 분야는 경험 1로 시작합니다.", "body"));
+            scroll.Add(Text("다음 화면에서 함께할 창업자 중 대표를 고릅니다. 창업 멤버는 기본급의 절반을 받습니다. 전문 분야는 경험 1로 시작합니다.", "body"));
             for (int size = 1; size <= 3; size++)
             {
                 int selected = size;
@@ -458,6 +452,13 @@ namespace ProjectW.MilestonePrototype
             var dialog = CreatePopupLayout(initial ? "창업 정책 설정" : "경영 정책",
                 initial ? "무작위 추천 정책입니다. 창업 전 자유롭게 변경하세요." : "주력 분야의 제안과 내부 기획 가중치 +50%  ·  회사에서 언제든 변경 가능",
                 out ScrollView scroll, out VisualElement footer);
+            int representative = game.RepresentativeIndex;
+            var leaders = Box("company-section-tabs");
+            if (initial)
+            {
+                scroll.Add(Text("내가 맡을 대표 · 만 65세 정년", "summary-title"));
+                scroll.Add(leaders);
+            }
             var fields = Box("company-section-tabs");
             var times = Box("company-section-tabs");
             var methods = Box("company-section-tabs");
@@ -474,10 +475,20 @@ namespace ProjectW.MilestonePrototype
             scroll.Add(methods);
             scroll.Add(Text("영업 대상", "summary-title"));
             scroll.Add(targets);
-            scroll.Add(Text("주력 미지정 시 유망 분야를 선택합니다. 소개처가 없으면 무료 탐색으로 전환합니다. 영업 업무만 생성하며 견적과 계약은 직접 결정합니다.", "body"));
+            scroll.Add(Text("주력 미지정 시 유망 분야를 선택합니다. 거래처와 인맥이 없으면 무료 탐색으로 전환합니다. 영업 업무만 생성하며 견적과 계약은 직접 결정합니다.", "body"));
             void Refresh()
             {
                 fields.Clear(); times.Clear(); methods.Clear(); targets.Clear();
+                leaders.Clear();
+                if (initial)
+                    for (int i = 0; i < game.Crew.Count; i++)
+                    {
+                        int index = i;
+                        CrewMember person = game.Crew[i];
+                        if (!person.FoundingMember || person.Departed) continue;
+                        PolicyChoice(leaders, person.Name + " · " + RoleLabel(person.Specialty) + " · " +
+                            game.EmployeeAge(person) + "세", representative == i, () => { representative = index; Refresh(); });
+                    }
                 for (int i = 0; i <= state.Market.Length; i++)
                 {
                     int n = i;
@@ -499,6 +510,7 @@ namespace ProjectW.MilestonePrototype
                 if (primary != state.PrimaryIndustry) game.SetCompanyPrimaryIndustry(primary - 1);
                 if (mode != state.SalesMode || initial) state.NextSalesDay = game.Day + (mode > 1 ? mode : 0);
                 state.DefaultEffort = effort.Value;
+                if (initial) game.ChooseRepresentative(representative);
                 state.ChoosingPolicy = false;
                 if (initial) state.ChoosingResearch = true;
                 state.SalesMode = mode;
@@ -523,6 +535,7 @@ namespace ProjectW.MilestonePrototype
         {
             CompanyState company = game.Company;
             var desk = Section("직접 영업", "아래 산업에서 주력 분야를 바꾸면 영업 대상도 바뀝니다.");
+            desk.Add(Text($"인맥 {company.Connections}명 · 수주율 +{Math.Min(10, company.Connections * 2)}%p · 거래처 없이도 인맥으로 소개 가능", "body"));
             if (company.SalesMode > 1)
                 desk.Add(Text(SalesTiming(company.SalesMode) + " · 다음 자동 영업 " +
                     game.Date(Math.Max(company.NextSalesDay, game.Day)) + " 이후 · " + Targets[company.SalesTarget], "body"));
@@ -542,8 +555,8 @@ namespace ProjectW.MilestonePrototype
                     "곳 · 영업도 직원의 근무 시간을 씁니다.", "body"));
                 CompanyAction(desk, "플랫폼 탐색 · 1인일 · 무료", () => BeginSales(field, 0));
                 CompanyAction(desk, "기업 방문 · 3인일 · 200,000 WN", () => BeginSales(field, 1), game.Resources >= 2);
-                CompanyAction(desk, "거래처 소개 · 2인일 · 무료", () => BeginSales(field, 2), company.Clients[field] > 0);
-                desk.Add(Text("기업 방문은 기준액 +20%, 수주율 +12%p입니다. 소개는 거래처 1곳부터 가능하며 수주율이 20%p 오릅니다. 표준 견적 수주율 상한은 90%입니다.", "muted"));
+                CompanyAction(desk, "거래처 소개 · 2인일 · 무료", () => BeginSales(field, 2), company.Clients[field] > 0 || company.Connections > 0);
+                desk.Add(Text("기업 방문은 기준액 +20%, 수주율 +12%p입니다. 소개는 거래처 또는 인맥이 있으면 가능하며 수주율이 20%p 오릅니다. 표준 견적 수주율 상한은 90%입니다.", "muted"));
             }
             else desk.Add(Text("영업할 산업을 주력 분야로 지정하세요.", "body"));
             CompanyAction(desk, "경영 정책", ShowPolicy);

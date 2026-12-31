@@ -190,6 +190,9 @@ namespace ProjectW.MilestonePrototype
         public int[] Clients;
         public int NextRivalDay;
         public int LastStoryDay;
+        public int Connections, NextExplorationDay, DiscoveredField, NextFounderReview;
+        public bool HealthWarning, DecadeAnnounced, SaleAnnounced, ListingAnnounced;
+        public int MarketCycleOffset;
         public int LastMajorDay;
         public string SalesReport;
         public int Seed;

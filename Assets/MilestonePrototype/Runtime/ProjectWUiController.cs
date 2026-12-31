@@ -1402,7 +1402,7 @@ namespace ProjectW.MilestonePrototype
                 int crewIndex = index;
                 CrewMember crew = game.Crew[index];
                 if (crew.Departed && !showFormerCrew) continue;
-                Button tab = ActionButton(crew.Name + (crew.Departed ? " · 퇴사" : string.Empty),
+                Button tab = ActionButton(crew.PersonnelName + (crew.Departed ? " · 퇴사" : string.Empty),
                     selectedCrewIndex == crewIndex ? "primary" : "secondary");
                 tab.clicked += () =>
                 {
@@ -1437,13 +1437,28 @@ namespace ProjectW.MilestonePrototype
         {
             CrewMember crew = game.Crew[crewIndex];
             CrewOperatingPolicy policy = game.CrewPolicy(crewIndex);
-            var card = Section(crew.Name, $"{crew.Personality} · {RoleLabel(crew.Specialty)} 담당");
+            var card = Section(crew.PersonnelName, $"{crew.Personality} · {RoleLabel(crew.Specialty)} 담당");
+            if (game.IsCompany && crew.Representative && !crew.Departed)
+            {
+                string health = crew.Health <= 20 ? "위험" : crew.Health <= 40 ? "주의" : crew.Health <= 70 ? "회복 필요" : "양호";
+                card.Add(Text($"대표 건강 · {health}   /   만 {game.EmployeeAge(crew)}세 · 만 65세 또는 건강 소진 시 은퇴", "body"));
+                var modes = Box("company-section-tabs");
+                for (int i = 0; i < 3; i++)
+                {
+                    int executiveMode = i;
+                    PolicyChoice(modes, i == 0 ? "평일 실무" : i == 1 ? "주말 추가 근무" : "경영 전담 · 회복",
+                        crew.ExecutiveMode == executiveMode, () => { if (game.SetExecutiveMode(executiveMode)) SaveAndRefresh("crew"); });
+                }
+                card.Add(modes);
+                card.Add(Text("주말 근무는 건강을 더 소모합니다. 경영 전담은 현재 배정과 예약을 해제하고 의사결정만 맡습니다. 1인 기업은 실무 복귀 전까지 작업이 멈춥니다.", "muted"));
+            }
             card.style.width = Length.Percent(100f);
 
             var identity = Box("page-toolbar");
             identity.Add(BuildCrewPortrait(crew, "is-large"));
             var identityCopy = Box("summary-row");
             identityCopy.Add(Badge(crew.Condition, ConditionIntent(crew)));
+            if (game.IsCompany) identityCopy.Add(Text($"만 {game.EmployeeAge(crew)}세 · 정년 65세", "muted"));
             identityCopy.Add(Text(crew.Departed ? "퇴사자 인사기록" : "재직 승무원 인사기록", "eyebrow"));
             identityCopy.Add(Text(string.IsNullOrEmpty(crew.Memo) ? "등록된 인사 메모가 없습니다." : crew.Memo, "body"));
             identity.Add(identityCopy);
@@ -1460,7 +1475,7 @@ namespace ProjectW.MilestonePrototype
                 crew.Departed ? $"{game.Date(crew.EmploymentEndDay)} 퇴사" : $"{game.Date(crew.EmploymentStartDay)} 입사"));
             metrics.Add(Metric("현재 기본급", game.IsCompany ? MilestoneSimulation.Woon(game.CurrentBaseSalary(crew)) : game.CurrentBaseSalary(crew).ToString(),
                 crew.SalaryAdjustment == 0 ? "조정 없음" : $"조정 {crew.SalaryAdjustment:+#;-#;0}"));
-            metrics.Add(Metric("운영 모드", policy.Mode.ToString(), crew.RestScheduled ? "휴식 예약됨" : "근무 가능"));
+            metrics.Add(Metric("운영 모드", policy.Mode.ToString(), crew.ManagementOnly ? "경영 전담" : crew.RestScheduled ? "휴식 예약됨" : "근무 가능"));
             metrics.Add(Metric("경험", crew.Experience.ToString(), $"일 생산성 {crew.DailyOutput:0.##}"));
             var detailGrid = Box("card-grid");
             var condition = Section("상태와 관계", "현재 업무 지속 가능성과 조직 관계");
