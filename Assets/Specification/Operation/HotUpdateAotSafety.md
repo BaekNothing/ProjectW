@@ -673,3 +673,15 @@ the hall-of-fame editor uses `TextField(string)` and `TextField.value` accessors
 These dependencies were generated with base v28. The build completed successfully and the APK
 archive contains the embedded HotUpdate DLL, gameplay data, and the three AOT metadata assemblies.
 The v27 UI and remote-content surface is retained. Device smoke testing remains pending.
+
+## Base APK v29 Android split-screen baseline
+
+CompanyManagement §34 requires the panel to receive the available window size. The v28
+Android activity declared a 1280 × 720 px minimum, allowing Android to crop the right or
+bottom edge before StudioUI could reflow. Keep the activity resizable and set its minimum
+to 320 × 240 px in PlayerSettings. This changes the packaged manifest and retains the
+v28 AOT surface. Matching releases require base v29.
+
+Verify the built manifest and resize the split-screen divider on Android while viewing
+market, schedule and personnel. Check notifications, recruitment, speed controls and
+the rightmost cards, then restore full screen without losing the current selection.
