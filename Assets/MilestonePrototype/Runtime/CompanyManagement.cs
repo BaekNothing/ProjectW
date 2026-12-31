@@ -100,6 +100,7 @@ namespace ProjectW.MilestonePrototype
         public string TargetServiceId;
         public string SponsorAttribution;
         public CompanyOpportunityKind Kind;
+        public int Effort;
         public CompanyOpportunitySource Source;
         public int Industry;
         public int Expires;
@@ -224,6 +225,8 @@ namespace ProjectW.MilestonePrototype
         public int[] Technology;
         // Zero means no preference; otherwise this stores the one-based industry index so old saves remain neutral.
         public int PrimaryIndustry;
+        public int DefaultEffort;
+        public int ProjectEffort => DefaultEffort >= 100 && DefaultEffort <= 260 ? DefaultEffort : 100;
         public CompanyOpportunity Pending;
         public List<CompanyService> Services = new List<CompanyService>();
         public List<CompanyLedgerEntry> Ledger = new List<CompanyLedgerEntry>();

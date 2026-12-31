@@ -17,25 +17,54 @@ namespace ProjectW.MilestonePrototype
             var overlay = Box("modal-overlay");
             var dialog = CreatePopupLayout("첫 연구 주제 선택", "시제품 완성 전에는 영업과 투자 유치가 잠겨 있습니다.",
                 out ScrollView scroll, out VisualElement footer);
-            scroll.Add(Text("연구 자체에는 매출이 없습니다. 첫 실패 후 같은 분야 재시도는 무료이며 기한 내 완료하면 성공합니다.", "body"));
-            for (int i = 0; i < game.Company.Research.Length; i++)
+            int field = game.FirstResearchField;
+            var effort = new EffortSelection { Value = game.Company.ProjectEffort };
+            var fields = Box("company-section-tabs");
+            var product = Text("", "summary-title");
+            var budget = Text("", "body");
+            scroll.Add(fields);
+            scroll.Add(product);
+            scroll.Add(Text("빠른 포트폴리오는 영업을 일찍 열고, 집중 연구는 완성도의 최저점을 높입니다. 연구비는 같고 시간이 길어질수록 월 고정비 부담이 커집니다.", "body"));
+            AddEffortPicker(scroll, effort, Refresh);
+            scroll.Add(budget);
+            scroll.Add(Text("연구 자체에는 매출이 없습니다. 실패 후 같은 분야 재시도는 무료입니다.", "muted"));
+            void Refresh()
             {
-                int field = i;
-                var card = Section(game.ProductName(i, 1), game.CompanyRules.Industries[i].Name +
-                    (game.Company.PrimaryIndustry == i + 1 ? " · 주력 분야" : "") + " · 시장 수요 " + game.Company.Market[i]);
-                card.Add(Text("다음 세대  " + game.ProductName(i, 2) + " → " + game.ProductName(i, 3), "muted"));
-                ResearchButton(card, field, ResearchPath.Foundation, overlay);
-                scroll.Add(card);
+                fields.Clear();
+                for (int i = 0; i < game.Company.Research.Length; i++)
+                {
+                    int index = i;
+                    string name = game.CompanyRules.Industries[i].Name + (game.Company.PrimaryIndustry == i + 1 ? " · 주력" : "");
+                    PolicyChoice(fields, name, field == i, () => { field = index; Refresh(); });
+                }
+                product.text = game.ProductName(field, 1) + " · 시장 수요 " + game.Company.Market[field] +
+                    " · 다음 세대 " + game.ProductName(field, 2);
+                budget.text = ResearchBudget(field, ResearchPath.Foundation, effort.Value);
+                footer.Clear();
+                footer.Add(Text("보유 현금  " + MilestoneSimulation.Woon(game.Resources), "body"));
+                int cost = game.ResearchCost(field, ResearchPath.Foundation);
+                CompanyAction(footer, "연구 시작 · " + MilestoneSimulation.Woon(cost), () =>
+                {
+                    if (!game.StartResearch(field, ResearchPath.Foundation, effort.Value)) return;
+                    ClosePopup(overlay);
+                    SaveAndRefresh("schedule");
+                }, game.CanResearch(field, ResearchPath.Foundation) && game.Resources >= cost);
             }
-            footer.Add(Text("보유 현금  " + MilestoneSimulation.Woon(game.Resources), "body"));
+            Refresh();
             ShowModal(overlay, dialog);
+        }
+
+        private string ResearchBudget(int field, ResearchPath path, int effort)
+        {
+            float work = game.ResearchWork(field, path) * effort / 100f;
+            int days = (game.ResearchDuration(path) * effort + 99) / 100;
+            return $"투입 {effort}% · 총 {work:0.#}인일 · 목표 {days}일 · 성공률 {game.ResearchOdds(field, path)}%";
         }
 
         private void ResearchButton(VisualElement parent, int field, ResearchPath path, VisualElement overlay)
         {
             int cost = game.ResearchCost(field, path);
-            parent.Add(Text((path == ResearchPath.Foundation ? "기초 연구" : "목표 기간") + " · " +
-                game.ResearchDuration(path) + "일 목표 · 성공률 " + game.ResearchOdds(field, path) + "%", "body"));
+            parent.Add(Text(ResearchBudget(field, path, game.Company.ProjectEffort), "body"));
             CompanyAction(parent, "연구 시작 · " + MilestoneSimulation.Woon(cost), () =>
             {
                 if (!game.StartResearch(field, path)) return;
@@ -54,7 +83,7 @@ namespace ProjectW.MilestonePrototype
                 ResearchAsset asset = game.Company.Research[i];
                 bool busy = game.ResearchInProgress(i);
                 var card = Section(game.ProductName(i, asset.Generation), game.CompanyRules.Industries[i].Name +
-                    (asset.Revision > 0 ? " · " + asset.Grade + "등급 · " + asset.Generation + "세대 · 연구 " + asset.Revision + "회" : " · 시제품 준비"));
+                    (asset.Revision > 0 ? " · 기술 " + asset.Grade + "등급 · " + asset.Generation + "세대 · 연구 " + asset.Revision + "회" : " · 시제품 준비"));
                 if (busy) card.Add(Badge("연구 진행 중", "accent"));
                 if (asset.Revision == 0)
                 {

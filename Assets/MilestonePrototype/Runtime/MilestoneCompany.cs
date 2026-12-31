@@ -459,6 +459,21 @@ namespace ProjectW.MilestonePrototype
             return true;
         }
 
+        private static int StageWork(int duration, int count, int i)
+        {
+            int span = (i + 1) * duration / count - i * duration / count;
+            return duration >= 36 ? Math.Max(3, (span * 5 + 4) / 9) : Math.Max(1, duration / count);
+        }
+
+        public int ResearchWork(int field, ResearchPath path)
+        {
+            string[] stages = CompanyRules.Industries[field].ResearchStages;
+            int count = stages == null || stages.Length == 0 ? 4 : stages.Length;
+            int total = 0;
+            for (int i = 0; i < count; i++) total += StageWork(ResearchDuration(path), count, i);
+            return total;
+        }
+
         private void CreateCompanyWork(CompanyOpportunity opportunity, string name)
         {
             CompanyIndustry industry = CompanyRules.Industries[opportunity.Industry];
@@ -492,57 +507,123 @@ namespace ProjectW.MilestonePrototype
                     : opportunity.Kind == CompanyOpportunityKind.Service
                         ? new[] { "시장·고객 조사", "제품 설계", "개발", "출시 검증" }
                         : new[] { "고객 요구 분석", "구현", "통합 검수" };
-            // Earlier offers retain their quoted duration. New plans reserve the final review
-            // for day 30 or later, with calendar time for weekends and staff recovery.
-            bool staged = duration >= 36;
-            int finalOffset = Math.Max(29, duration * (stages.Length - 1) / stages.Length);
+            // Nominal spans budget the work only. Dependencies determine actual start dates.
             int saving = opportunity.Kind == CompanyOpportunityKind.Research ? 0 :
                 Company.Technology[opportunity.Industry] / 3 + (contract ? asset.Productivity : 0);
             for (int i = 0; i < stages.Length; i++)
             {
                 int role = roles != null && i < roles.Length ? roles[i] : (i == 0 ? (int)WorkRole.Management : i == stages.Length - 1 ? (int)WorkRole.Analysis : (int)WorkRole.Tech);
                 int competency = competencies != null && i < competencies.Length ? competencies[i] : (role == (int)WorkRole.Tech ? 0 : role == (int)WorkRole.Analysis ? 1 : 5);
-                int offset = i * finalOffset / Math.Max(1, stages.Length - 1);
-                int next = i + 1 == stages.Length ? duration : (i + 1) * finalOffset / (stages.Length - 1);
-                int span = staged ? next - offset : Math.Max(1, duration / stages.Length);
-                int effort = staged ? Math.Max(3, (span * 5 + 4) / 9) : span;
+                int effort = StageWork(duration, stages.Length, i);
                 Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i],
-                    StageOpenDay = staged ? Day + offset : 0,
-                    StageTargetDay = staged ? Day + next - 1 : 0, GroupId = id,
+                    TargetEffort = opportunity.Effort > 0 ? opportunity.Effort : Company.ProjectEffort,
+                    StageOpenDay = Day + i,
+                    StageTargetDay = Day + (i + 1) * duration / stages.Length - 1, GroupId = id,
                     Required = true, RequiredRole = (WorkRole)role,
                     RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
-                    RequiredWork = Math.Max(staged ? (effort + 1) / 2 : 1, effort - saving),
+                    RequiredWork = Math.Max(duration >= 36 ? (effort + 1) / 2 : 1, effort - saving),
                     Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (i - 1),
                     Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
             }
+            UpdateResearchDeadline(group);
             RefreshStates();
         }
 
-        // Company projects are saved in stage order. Close only the gap after the
-        // last completed stage, so refreshing or reopening an old save is idempotent.
+        // Remove saved calendar gates too. Keep a one-day handoff and all explicit reservations.
         private static void AdvanceCompanyStages(System.Collections.Generic.List<WorkTask> stages)
         {
-            if (stages.Count < 2 || stages[0].StageOpenDay <= 0) return;
-            int next = 0;
-            while (next < stages.Count && stages[next].State == TaskState.Complete) next++;
-            if (next == 0 || next == stages.Count) return;
-
-            WorkTask previous = stages[next - 1];
-            if (previous.CompletedDay <= 0 || stages[next].PrerequisiteId != previous.Id) return;
-            int saved = stages[next].StageOpenDay - previous.CompletedDay - 1;
-            if (saved <= 0) return;
-            for (int i = next; i < stages.Count; i++)
+            for (int i = 1; i < stages.Count; i++)
             {
-                WorkTask stage = stages[i];
-                if (stage.StartedDay > 0 || stage.StageOpenDay <= 0 ||
-                    stage.PrerequisiteId != stages[i - 1].Id) break;
-                int shift = saved;
-                if (i == stages.Count - 1)
-                    shift = Math.Min(saved, stage.StageOpenDay - (stages[0].StageOpenDay + 29));
-                if (shift <= 0) break;
-                stage.StageOpenDay -= shift;
-                stage.StageTargetDay -= shift;
+                WorkTask stage = stages[i], previous = stages[i - 1];
+                if (stage.StartedDay > 0 || stage.PrerequisiteId != previous.Id) continue;
+                stage.StageOpenDay = Math.Max(previous.CompletedDay, previous.StageOpenDay) + 1;
             }
+        }
+
+        public static int QualityFloor(int effort) => 25 + (effort - 100) * 60 / 160;
+
+        public static string QualityGrade(int score) => score >= 85 ? "S" : score >= 70 ? "A" :
+            score >= 55 ? "B" : score >= 48 ? "C" : score >= 40 ? "D" : score >= 30 ? "E" : "F";
+
+        public bool CanSetEffort(WorkTask task, int effort)
+        {
+            if (!IsCompany || IsLost || task == null || task.State == TaskState.Failed ||
+                task.State == TaskState.Complete || effort < 100 || effort > 260 || effort % 10 != 0 ||
+                task.Progress + .001f >= task.RequiredWork * (effort / 100f) + task.ContextCostDays) return false;
+            WorkGroup group = ParentWork(task);
+            return group != null && group.HasDeliverable && group.State != WorkState.Failed &&
+                group.State != WorkState.Complete;
+        }
+
+        public bool SetTaskEffort(WorkTask task, int effort)
+        {
+            if (!CanSetEffort(task, effort)) return false;
+            task.TargetEffort = effort;
+            task.ReservedThrough = task.ForecastStart = task.ForecastEnd = 0;
+            UpdateResearchDeadline(ParentWork(task));
+            BuildPrioritySchedule();
+            return true;
+        }
+
+        private void UpdateResearchDeadline(WorkGroup group)
+        {
+            if (group.CompanyKind != CompanyOpportunityKind.Research) return;
+            float basis = 0, weighted = 0;
+            int start = 0;
+            foreach (WorkTask task in Tasks)
+            {
+                if (task.GroupId != group.Id) continue;
+                if (start == 0) start = task.StageOpenDay;
+                basis += task.RequiredWork;
+                weighted += task.RequiredWork * task.EffortPercent;
+            }
+            if (basis <= 0 || start <= 0) return;
+            int days = CeilPositive(group.CompanyPlannedDurationDays * weighted / (100f * basis));
+            group.SoftDeadline = start + days;
+            group.HardDeadline = group.SoftDeadline + Math.Max(7, days / 2);
+            foreach (WorkTask task in Tasks)
+                if (task.GroupId == group.Id) task.Deadline = group.HardDeadline;
+        }
+
+        private static int StageQuality(WorkTask task)
+        {
+            int days = 0, variation = 0;
+            if (task.Records != null)
+                foreach (TaskRecord record in task.Records)
+                {
+                    if (record.Kind != RecordKind.Output || record.Outcome == TaskOutcome.None || record.Output <= 0) continue;
+                    days++;
+                    if (record.Outcome == TaskOutcome.GreatSuccess) variation += 18;
+                    if (record.Outcome == TaskOutcome.Failure) variation -= 32;
+                }
+            int score = 62 + (task.EffortPercent - 100) * 33 / 160 + variation / Math.Max(1, days)
+                - (int)(task.ForcedCompletionPenalty * 60);
+            return Math.Max(QualityFloor(task.EffortPercent), Math.Min(100, score));
+        }
+
+        private void EvaluateDeliverable(WorkGroup group)
+        {
+            if (!group.HasDeliverable || group.FinalQuality > 0) return;
+            float total = 0, sum = 0, floor = 0;
+            string details = "";
+            foreach (WorkTask task in Tasks)
+            {
+                if (task.GroupId != group.Id || !task.Required) continue;
+                if (task.OutputQuality == 0) task.OutputQuality = StageQuality(task);
+                total += task.RequiredWork;
+                sum += task.RequiredWork * task.OutputQuality;
+                floor += task.RequiredWork * QualityFloor(task.EffortPercent);
+                details += $"\n{task.Name} · {task.EffortPercent}% 투입 · {task.OutputQuality}점";
+            }
+            if (total <= 0) return;
+            group.BaseQuality = (int)(sum / total + .5f);
+            group.QualityAdjustment = Company.Next(41) - 20;
+            group.FinalQuality = Math.Min(100, Math.Max(CeilPositive(floor / total),
+                (group.BaseQuality * (100 + group.QualityAdjustment) + 50) / 100));
+            string grade = QualityGrade(group.FinalQuality);
+            string sign = group.QualityAdjustment > 0 ? "+" : "";
+            PublishNews($"산출물 {grade}등급 · {group.FinalQuality}점", group.Name +
+                $"\n가중 평균 {group.BaseQuality}점 · 보정 {sign}{group.QualityAdjustment}% · 하한 {CeilPositive(floor / total)}점" + details);
         }
 
         private void CompleteCompanyWork(WorkGroup group)
@@ -566,11 +647,12 @@ namespace ProjectW.MilestonePrototype
                 }
                 return;
             }
+            EvaluateDeliverable(group);
             if (group.CompanyKind == CompanyOpportunityKind.Maintenance)
             {
                 foreach (CompanyService service in Company.Services)
                     if (service.Id == group.MaintenanceServiceId && service.Stage != CompanyServiceStage.Closed)
-                    { service.Quality = Math.Min(100, service.Quality + 20); RecordCompanyEvent("서비스 품질 개선"); break; }
+                    { service.Quality = Math.Min(100, service.Quality + group.FinalQuality / 3); RecordCompanyEvent("서비스 품질 개선"); break; }
                 return;
             }
             int industry = group.CompanyIndustry;
@@ -591,9 +673,7 @@ namespace ProjectW.MilestonePrototype
             }
             if (group.CompanyKind == CompanyOpportunityKind.Service)
             {
-                int quality = 65;
-                foreach (WorkTask task in Tasks)
-                    if (task.GroupId == group.Id) quality -= (int)(task.ForcedCompletionPenalty * 20);
+                int quality = group.FinalQuality;
                 Company.Services.Add(new CompanyService { Id = group.Id, Industry = industry,
                     LaunchDay = Day, Customers = 10, Quality = Math.Max(20, quality), Stage = CompanyServiceStage.Growth });
                 Company.Portfolio[industry] += portfolioGain;

@@ -67,6 +67,7 @@
 .company-speed-menu { position: absolute; right: 30px; bottom: 72px; width: 166px; padding: 8px; background-color: var(--surface-panel); border-width: 1px; border-color: var(--border-subtle); }
 .finance-trend-row { margin-top: 12px; padding-top: 10px; border-top-width: 1px; border-top-color: var(--border-subtle); }
 .company-section-tabs { flex-direction: row; flex-wrap: wrap; margin-bottom: 0; padding: 6px; border-radius: 8px; background-color: var(--surface-raised); }
+.company-section-tabs.effort-picker > .ds-button { min-width: 86px; padding-left: 6px; padding-right: 6px; height: 44px; min-height: 44px; }
 .company-section-tabs > .ds-button { flex-grow: 1; min-width: 170px; min-height: 54px; height: 54px; margin: 3px; font-size: 16px; }
 .management-alert { min-height: 62px; margin-bottom: 18px; padding: 14px 18px; flex-direction: row; align-items: center; border-left-width: 4px; border-left-color: var(--error); border-radius: 12px; background-color: var(--error-soft); }
 .management-alert > .badge { margin-right: 14px; }

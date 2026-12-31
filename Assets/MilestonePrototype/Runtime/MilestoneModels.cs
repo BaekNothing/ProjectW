@@ -100,7 +100,10 @@ namespace ProjectW.MilestonePrototype
         public string[] SelectedOptionIds;
         public List<TaskRecord> Records = new List<TaskRecord>();
 
-        public float EffectiveRequiredWork => RequiredWork + ContextCostDays;
+        public int TargetEffort;
+        public int OutputQuality;
+        public int EffortPercent => TargetEffort >= 100 && TargetEffort <= 260 ? TargetEffort : 100;
+        public float EffectiveRequiredWork => RequiredWork * (EffortPercent / 100f) + ContextCostDays;
         public float RemainingWork => Math.Max(0f, EffectiveRequiredWork - Progress);
         public float Completion => EffectiveRequiredWork <= 0 ? 1f : Math.Min(1f, Progress / EffectiveRequiredWork);
     }
@@ -212,6 +215,13 @@ namespace ProjectW.MilestonePrototype
         public ResearchPath Research;
         public int ResearchChance;
         public int CompanyPlannedDurationDays;
+        public int FinalQuality;
+        public int QualityAdjustment;
+        public int BaseQuality;
+        public bool HasDeliverable => CompanyPlannedDurationDays > 0 &&
+            (CompanyKind == CompanyOpportunityKind.Research || CompanyKind == CompanyOpportunityKind.Service ||
+             CompanyKind == CompanyOpportunityKind.Maintenance || CompanyKind == CompanyOpportunityKind.Contract ||
+             CompanyKind == CompanyOpportunityKind.Grant);
         public string TrainingEmployeeId;
         public string MaintenanceServiceId;
         public string Id;

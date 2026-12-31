@@ -10,7 +10,8 @@ namespace ProjectW.MilestonePrototype
         public int Revision, Generation, Stability, Productivity, Commercial, Performance;
         public int Innovation, Hype, Spent, Contracts, LastSuccess, FundedRevision;
         public bool Retry;
-        public int Quality => Math.Min(100, 30 + Stability * 12 + Productivity * 8 + Performance * 8 + Generation * 10);
+        public int CraftBonus;
+        public int Quality => Math.Min(100, 30 + CraftBonus + Stability * 12 + Productivity * 8 + Performance * 8 + Generation * 10);
         public int Marketability => Math.Min(100, 15 + Commercial * 20 + Productivity * 5 + Stability * 5);
         public string Grade => Generation >= 3 ? "S" : Revision >= 5 ? "A" : Revision >= 3 ? "B" : "C";
     }
@@ -167,10 +168,12 @@ namespace ProjectW.MilestonePrototype
             PlannedDurationDays = ResearchDuration(path), Cost = ResearchCost(field, path)
         };
 
-        public bool StartResearch(int field, ResearchPath path)
+        public bool StartResearch(int field, ResearchPath path, int effort = 0)
         {
             if (!CanResearch(field, path) || Resources < ResearchCost(field, path)) return false;
+            if (effort != 0 && (effort < 100 || effort > 260 || effort % 10 != 0)) return false;
             Company.Pending = ResearchOffer(field, path);
+            Company.Pending.Effort = effort;
             if (!DecideCompanyOpportunity(true)) return false;
             Company.ChoosingResearch = false;
             return true;
@@ -192,6 +195,7 @@ namespace ProjectW.MilestonePrototype
             }
             string grade = asset.Grade;
             int oldHype = asset.Hype;
+            asset.CraftBonus = Math.Min(30, asset.CraftBonus + Math.Max(0, work.FinalQuality - 55) / 3);
             asset.Revision++;
             asset.LastSuccess = Day;
             asset.Retry = false;
@@ -209,7 +213,7 @@ namespace ProjectW.MilestonePrototype
                 work.Research == ResearchPath.Generation ? 30 : asset.Revision == 1 ? 20 : 8));
             Company.Technology[field]++;
             Company.Portfolio[field]++;
-            string result = ProductName(field, asset.Generation) + " · " + asset.Grade + "등급";
+            string result = ProductName(field, asset.Generation) + " · 기술 " + asset.Grade + "등급";
             RecordCompanyEvent(work.Name + " 성공");
             if (asset.Revision == 1) PublishNews("첫 시제품 공개 · " + CompanyRules.Industries[field].Name,
                 result + " • 외주와 투자 설명회가 열렸습니다. 연구 자체의 매출은 없습니다.");

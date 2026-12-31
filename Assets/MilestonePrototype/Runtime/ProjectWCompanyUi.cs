@@ -602,7 +602,7 @@ namespace ProjectW.MilestonePrototype
             scroll.Add(Text($"{source} · {game.CompanyRules.Industries[opportunity.Industry].Name} · 시장 수요 {opportunity.MarketDemand}", "body"));
             if (opportunity.PlannedDurationDays > 0)
             {
-                scroll.Add(Text($"규모 {opportunity.Scale}단계 · 예상 {opportunity.PlannedDurationDays}일", "body"));
+                scroll.Add(Text($"규모 {opportunity.Scale}단계 · 기본 {opportunity.PlannedDurationDays}일 · 투입 목표 {game.Company.ProjectEffort}%", "body"));
                 scroll.Add(Text($"요구 생산력  {opportunity.RequiredCapacity}", "body"));
             }
             scroll.Add(Text("비용  " + MilestoneSimulation.Woon(opportunity.Cost), "summary-title"));
@@ -620,7 +620,7 @@ namespace ProjectW.MilestonePrototype
                     "% · 후속 투자는 새 연구 성과가 필요합니다.", "body"));
             }
             if (opportunity.Kind == CompanyOpportunityKind.Loan)
-                scroll.Add(Text("90일 뒤 원금 상환 · 매 30일 잔액의 5% 이자", "body"));
+                scroll.Add(Text("90일 뒤 원금 상환 · 매월 24일 잔액의 5% 이자", "body"));
             if (opportunity.Kind == CompanyOpportunityKind.Research)
                 scroll.Add(Text("성공률 " + game.ResearchOdds(opportunity.Industry, opportunity.Research) + "% · 연구 매출 없음", "body"));
             CompanyAction(footer, "수락", () => { if (game.DecideCompanyOpportunity(true)) { ClosePopup(overlay); SaveAndRefresh(activePage); } },

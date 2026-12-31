@@ -1001,8 +1001,11 @@ namespace ProjectW.MilestonePrototype
                 : task.ScheduledWorker >= 0 && task.ScheduledWorker < game.Crew.Count
                     ? $"{game.Crew[task.ScheduledWorker].Name} · 예약"
                     : AutomaticOwner(task);
-            string status = task.State == TaskState.Locked && task.StageOpenDay > game.Day
-                ? $"{game.Date(task.StageOpenDay)}부터 착수 가능" : StateLabel(task.State);
+            string status = task.State == TaskState.Locked && !string.IsNullOrEmpty(task.PrerequisiteId)
+                ? "선행 대기" : StateLabel(task.State);
+            if (game.IsCompany && owner == "미배정" && estimate != null && estimate.WorkerIndex >= 0 &&
+                estimate.WorkerIndex < game.Crew.Count && terminalDay == 0 && task.State != TaskState.Complete)
+                owner = game.Crew[estimate.WorkerIndex].Name + " 예상";
             labelCopy.Add(Text($"{status} · {owner}", "caption"));
             int portraitCrewIndex = TaskPortraitCrewIndex(task);
             if (portraitCrewIndex >= 0) label.Add(BuildCrewPortrait(game.Crew[portraitCrewIndex], "is-small"));
@@ -1160,8 +1163,31 @@ namespace ProjectW.MilestonePrototype
             var overlay = Box("modal-overlay");
             var dialog = CreatePopupLayout(task.Name, $"{workName} · {StateLabel(task.State)}",
                 out ScrollView scroll, out VisualElement footer);
-            if (task.StageOpenDay > 0)
-                scroll.Add(Text($"단계 착수 가능 {game.Date(task.StageOpenDay)} · 목표 {game.Date(task.StageTargetDay)} · {task.RequiredWork:0.#}인일", "body"));
+            if (game.IsCompany && work != null && work.HasDeliverable)
+            {
+                if (task.OutputQuality > 0)
+                    scroll.Add(Text($"투입 {task.EffortPercent}% · 산출물 {task.OutputQuality}점", "summary-title"));
+                else if (!ended && task.State != TaskState.Complete && task.State != TaskState.Failed)
+                {
+                    var effort = new EffortSelection { Value = task.EffortPercent };
+                    var preview = Text("", "body");
+                    void Preview()
+                    {
+                        float total = task.RequiredWork * effort.Value / 100f + task.ContextCostDays;
+                        preview.text = $"기본 {task.RequiredWork:0.#}인일 · 적용 후 {total:0.#}인일 · 남은 {total - task.Progress:0.#}인일" +
+                            (work.CompanyKind == CompanyOpportunityKind.Research ? " · 연구 기한 연동" : " · 납기 고정");
+                    }
+                    AddEffortPicker(scroll, effort, Preview, task);
+                    Preview();
+                    scroll.Add(preview);
+                    CompanyAction(scroll, "이 단계에 적용", () =>
+                    {
+                        if (!game.SetTaskEffort(task, effort.Value)) return;
+                        ClosePopup(overlay);
+                        SaveAndRefresh("schedule");
+                    });
+                }
+            }
             scroll.Add(Badge(StateLabel(task.State),
                 task.State == TaskState.Complete ? "success" :
                 task.State == TaskState.Failed ? "error" :
@@ -1739,7 +1765,8 @@ namespace ProjectW.MilestonePrototype
                 WorkGroup selectedWork = work;
                 List<WorkTask> selectedTasks = tasks;
                 pageContent.Add(CompactListRow(work.Name,
-                    $"{game.Date(endDay)} · 작업 {completedTasks}/{tasks.Count}",
+                    $"{game.Date(endDay)} · 작업 {completedTasks}/{tasks.Count}" +
+                        (work.FinalQuality > 0 ? " · 산출물 " + MilestoneSimulation.QualityGrade(work.FinalQuality) + "등급" : ""),
                     WorkStateLabel(work.State), work.State == WorkState.Complete ? "success" :
                     work.State == WorkState.Failed ? "error" : "accent",
                     () => ShowWorkHistoryPopup(selectedWork, selectedTasks)));
@@ -1767,6 +1794,14 @@ namespace ProjectW.MilestonePrototype
             float output = tasks.Where(task => task.Required).Sum(task => Math.Min(task.Progress, task.EffectiveRequiredWork));
             int completedTasks = tasks.Count(task => task.State == TaskState.Complete);
             var card = Section(work.Name, WorkHistoryEvaluation(work, endDay));
+            if (work.FinalQuality > 0)
+            {
+                string sign = work.QualityAdjustment > 0 ? "+" : "";
+                card.Add(Text($"산출물 {MilestoneSimulation.QualityGrade(work.FinalQuality)}등급 · {work.FinalQuality}점", "summary-title"));
+                card.Add(Text($"가중 평균 {work.BaseQuality}점 · 보정 {sign}{work.QualityAdjustment}%", "body"));
+                foreach (WorkTask stage in tasks)
+                    if (stage.OutputQuality > 0) card.Add(Text($"{stage.Name} · 투입 {stage.EffortPercent}% · {stage.OutputQuality}점", "muted"));
+            }
             AddClientBadge(card, work.ClientId);
             card.Add(Badge(WorkStateLabel(work.State), work.State == WorkState.Complete ? "success" :
                 work.State == WorkState.Failed ? "error" : "accent"));

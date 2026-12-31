@@ -5156,6 +5156,7 @@ namespace ProjectW.MilestonePrototype
             WorkGroup group = ParentWork(task);
             if (group != null)
             {
+                if (IsCompany && group.HasDeliverable) task.OutputQuality = StageQuality(task);
                 TryGrantWorkReward(group, report);
                 if (!string.IsNullOrEmpty(task.StakeholderRequestId))
                     TryScoreStakeholderRequest(task.StakeholderRequestId, report);
@@ -5397,7 +5398,7 @@ namespace ProjectW.MilestonePrototype
                     StakeholderRequestState stakeholder = StakeholderState(group.StakeholderRequestId);
                     stakeholderDelivered = stakeholder != null && stakeholder.FitScore >= 0;
                 }
-                if (IsCompany && !complete && group.CompanyPlannedDurationDays >= 36)
+                if (IsCompany && !complete && group.HasDeliverable)
                     AdvanceCompanyStages(workTasks);
                 if (complete && stakeholderDelivered && workTasks.Any(task => task.Required))
                 {
@@ -5439,6 +5440,8 @@ namespace ProjectW.MilestonePrototype
                 bool workAvailable = group != null && task.StageOpenDay <= Day &&
                                      group.State != WorkState.Locked &&
                                      group.State != WorkState.Failed;
+                if (workAvailable && IsCompany && group.HasDeliverable && task.StartedDay == 0 &&
+                    !AutomaticDependenciesComplete(task)) workAvailable = false;
                 if (!workAvailable)
                 {
                     task.State = TaskState.Locked;

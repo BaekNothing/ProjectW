@@ -58,6 +58,19 @@ namespace ProjectW.MilestonePrototype
 
     public sealed partial class MilestoneSimulation
     {
+        public void PrepareFoundingPolicy()
+        {
+            Company.ChoosingPolicy = true;
+            var choices = new CompanyRandom(Company.Seed ^ 0x34d72);
+            Company.DefaultEffort = 100 + choices.Next(17) * 10;
+            int mode = choices.Next(5);
+            Company.SalesMode = mode < 2 ? mode : mode == 2 ? 7 : mode == 3 ? 14 : 30;
+            Company.SalesChannel = choices.Next(3);
+            Company.SalesTarget = choices.Next(3);
+        }
+
+        public int FirstResearchField => Company.PrimaryIndustry > 0 ? Company.PrimaryIndustry - 1 : 0;
+
         private void FoundCompany(FoundingPlan plan)
         {
             Resources = plan.Capital;
@@ -360,8 +373,7 @@ namespace ProjectW.MilestonePrototype
                     var startup = new MilestoneSimulation(TaskSystemDataLoader.Load(), game.Company.Seed, selected);
                     startup.Company.RunId = game.Company.RunId;
                     startup.Company.Name = game.Company.Name;
-                    startup.Company.ChoosingPolicy = true;
-                    startup.Company.SalesMode = 0;
+                    startup.PrepareFoundingPolicy();
                     startup.SetAutomaticOperations(automationEnabled);
                     if (!ProjectWSaveStore.SaveCampaign(CampaignSaveKey, startup.CreateSnapshot()))
                     {
@@ -393,8 +405,47 @@ namespace ProjectW.MilestonePrototype
             CompanyState state = game.Company;
             var row = Box("company-section-tabs");
             CompanyAction(row, "경영 정책  ·  " + PrimaryName(state.PrimaryIndustry) + "  /  " +
-                SalesTiming(state.SalesMode) + "  /  " + Channels[state.SalesChannel], ShowPolicy);
+                SalesTiming(state.SalesMode) + "  /  " + Channels[state.SalesChannel] + "  /  투입 " + state.ProjectEffort + "%", ShowPolicy);
             pageContent.Add(row);
+        }
+
+        private sealed class EffortSelection
+        {
+            public int Value;
+        }
+
+        private void AddEffortPicker(VisualElement parent, EffortSelection choice, Action changed = null,
+            WorkTask task = null)
+        {
+            var controls = Box("company-section-tabs");
+            controls.AddToClassList("effort-picker");
+            var summary = Text("", "body");
+            parent.Add(summary);
+            parent.Add(controls);
+            void Refresh()
+            {
+                controls.Clear();
+                int value = choice.Value;
+                summary.text = $"목표 {value}%  ·  품질 하한 {MilestoneSimulation.QualityFloor(value)}점 ({MilestoneSimulation.QualityGrade(MilestoneSimulation.QualityFloor(value))})  ·  B등급이 평균";
+                void Option(string name, int next)
+                {
+                    var button = ActionButton(name, next == value ? "primary" : "secondary");
+                    button.SetEnabled(next >= 100 && next <= 260 && (task == null || game.CanSetEffort(task, next)));
+                    button.clicked += () =>
+                    {
+                        choice.Value = next;
+                        Refresh();
+                        changed?.Invoke();
+                    };
+                    controls.Add(button);
+                }
+                Option("−10%", value - 10);
+                Option("속도 100%", 100);
+                Option("균형 180%", 180);
+                Option("완성도 260%", 260);
+                Option("+10%", value + 10);
+            }
+            Refresh();
         }
 
         private void ShowPolicy()
@@ -405,7 +456,7 @@ namespace ProjectW.MilestonePrototype
             int primary = state.PrimaryIndustry, mode = state.SalesMode, target = state.SalesTarget, channel = state.SalesChannel;
             var overlay = Box("modal-overlay");
             var dialog = CreatePopupLayout(initial ? "창업 정책 설정" : "경영 정책",
-                "주력 분야의 제안과 내부 기획 가중치 +50%  ·  회사에서 언제든 변경 가능",
+                initial ? "무작위 추천 정책입니다. 창업 전 자유롭게 변경하세요." : "주력 분야의 제안과 내부 기획 가중치 +50%  ·  회사에서 언제든 변경 가능",
                 out ScrollView scroll, out VisualElement footer);
             var fields = Box("company-section-tabs");
             var times = Box("company-section-tabs");
@@ -413,6 +464,10 @@ namespace ProjectW.MilestonePrototype
             var targets = Box("company-section-tabs");
             scroll.Add(Text("주력 분야", "summary-title"));
             scroll.Add(fields);
+            var effort = new EffortSelection { Value = state.ProjectEffort };
+            scroll.Add(Text("신규 프로젝트 기본 투입", "summary-title"));
+            AddEffortPicker(scroll, effort);
+            scroll.Add(Text("기존 프로젝트는 유지됩니다. 업무 일정에서 단계별로 바꿀 수 있습니다.", "muted"));
             scroll.Add(Text("영업 실행", "summary-title"));
             scroll.Add(times);
             scroll.Add(Text("영업 방식", "summary-title"));
@@ -443,6 +498,7 @@ namespace ProjectW.MilestonePrototype
             {
                 if (primary != state.PrimaryIndustry) game.SetCompanyPrimaryIndustry(primary - 1);
                 if (mode != state.SalesMode || initial) state.NextSalesDay = game.Day + (mode > 1 ? mode : 0);
+                state.DefaultEffort = effort.Value;
                 state.ChoosingPolicy = false;
                 if (initial) state.ChoosingResearch = true;
                 state.SalesMode = mode;
@@ -558,7 +614,7 @@ namespace ProjectW.MilestonePrototype
             {
                 scroll.Add(Text(game.Company.SalesReport, "body"));
                 scroll.Add(Text($"시장 수요 {offer.MarketDemand} · 예상 {offer.PlannedDurationDays}일 · 요구 생산력 {offer.RequiredCapacity}", "body"));
-                scroll.Add(Text("견적은 한 번만 제출합니다. 수주하면 업무 일정에 계약이 추가되며 대금은 납품 후 매월 24일에 받습니다.", "body"));
+                scroll.Add(Text("견적은 한 번만 제출합니다. 수주하면 업무 일정에 계약이 추가되며 대금은 납품 후 매월 24일에 받습니다. 투입 목표를 높여도 계약 납기는 그대로입니다.", "body"));
                 for (int tier = -1; tier <= 1; tier++)
                 {
                     int priceTier = tier;
