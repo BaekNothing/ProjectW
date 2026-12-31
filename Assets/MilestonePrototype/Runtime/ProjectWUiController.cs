@@ -18,6 +18,7 @@ namespace ProjectW.MilestonePrototype
         private const string CampaignSaveKey = "projectw.campaign.v1";
         private const string UiThemeKey = "projectw.ui.theme.v1";
         private const string ReduceMotionKey = "projectw.ui.reduce-motion.v1";
+        private const string TouchLayoutKey = "projectw.ui.large-touch.v1";
         private const int TimelineDays = 21;
         private const float DayWidth = 64f;
         private const int NotificationHistoryLimit = 50;
@@ -68,6 +69,7 @@ namespace ProjectW.MilestonePrototype
         private string activeStakeholderRequestId;
         private bool darkTheme;
         private bool reduceMotion;
+        private bool largeTouch;
         private bool notificationPanelClosing;
         private bool skipToNextEvent;
         private bool automationEnabled;
@@ -109,6 +111,7 @@ namespace ProjectW.MilestonePrototype
 
             darkTheme = PlayerPrefs.GetInt(UiThemeKey, 0) == 1;
             reduceMotion = PlayerPrefs.GetInt(ReduceMotionKey, 0) == 1;
+            largeTouch = PlayerPrefs.GetInt(TouchLayoutKey, 0) == 1;
             automationEnabled = game.IsCompany || PlayerPrefs.GetInt(AutomationKey, 1) == 1;
             game.SetAutomaticOperations(automationEnabled);
             simulationSpeed = ProjectWUiProjection.NormalizeSimulationSpeed(PlayerPrefs.GetInt(SimulationSpeedKey, 1));
@@ -292,6 +295,37 @@ namespace ProjectW.MilestonePrototype
                 button.clicked += () => Navigate(destination);
             }
             historyNavigationButton.clicked += () => Navigate("history");
+            appRoot.RegisterCallback<GeometryChangedEvent>(_ => ApplyViewport());
+            ApplyViewport();
+        }
+
+        private void ApplyViewport()
+        {
+            float width = appRoot.resolvedStyle.width;
+            float height = appRoot.resolvedStyle.height;
+            if (!(width > 0 && height > 0)) return;
+            appRoot.EnableInClassList("compact", width < 1280);
+            appRoot.EnableInClassList("top-navigation", width < 960 || height < 480);
+            appRoot.EnableInClassList("narrow", width < 540 || (width < 600 && height >= 480));
+            appRoot.EnableInClassList("short", height < 640);
+            appRoot.EnableInClassList("large-touch", largeTouch);
+            if (notificationPanel != null)
+                notificationPanel.style.maxHeight = Math.Min(520f, Math.Max(1f, height - 96f));
+        }
+
+        private Button TouchLayoutButton()
+        {
+            string Caption() => largeTouch ? "큰 터치 버튼 · 켜짐" : "큰 터치 버튼 · 꺼짐";
+            var button = ActionButton(Caption(), "secondary");
+            button.clicked += () =>
+            {
+                largeTouch = !largeTouch;
+                PlayerPrefs.SetInt(TouchLayoutKey, largeTouch ? 1 : 0);
+                PlayerPrefs.Save();
+                ApplyViewport();
+                button.text = Caption();
+            };
+            return button;
         }
 
         private void BuildSimulationControls(VisualElement commandBar)
@@ -614,7 +648,7 @@ namespace ProjectW.MilestonePrototype
                 deskTabs.Clear();
                 bool management = game.IsCompany && page == "overview";
                 deskTabs.style.display = management ? DisplayStyle.Flex : DisplayStyle.None;
-                root.Q<VisualElement>(className: "page-header").style.display = management ? DisplayStyle.None : DisplayStyle.Flex;
+                root.Q<VisualElement>(className: "page-header").EnableInClassList("has-section-tabs", management);
             }
             int unread = game.UnreadMailCount();
             Require<Button>("nav-mail").text = unread > 0 ? $"메일  {unread}" : "메일";
@@ -2849,6 +2883,7 @@ namespace ProjectW.MilestonePrototype
             Button theme = ActionButton(darkTheme ? "라이트 테마 사용" : "다크 테마 사용", "secondary");
             theme.clicked += ToggleTheme;
             appearance.Add(theme);
+            appearance.Add(TouchLayoutButton());
             Button motion = ActionButton(reduceMotion ? "기본 모션 사용" : "모션 줄이기", "secondary");
             motion.clicked += ToggleReducedMotion;
             appearance.Add(motion);
@@ -3001,6 +3036,7 @@ namespace ProjectW.MilestonePrototype
             Button close = ActionButton("닫기", "primary");
             close.clicked += () => ClosePopup(overlay);
             scroll.Add(theme);
+            scroll.Add(TouchLayoutButton());
             scroll.Add(motion);
             scroll.Add(reset);
             footer.Add(close);
@@ -3590,6 +3626,25 @@ namespace ProjectW.MilestonePrototype
             dialog.style.width = popupWidth;
             dialog.style.height = popupHeight;
 
+            // The overlay spans the viewport. Keep the same dialog and pending choice on resize.
+            bool manuallyPlaced = false;
+            overlay.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                viewportWidth = overlay.resolvedStyle.width;
+                viewportHeight = overlay.resolvedStyle.height;
+                if (!(viewportWidth > 0 && viewportHeight > 0)) return;
+                popupWidth = Math.Min(manuallyPlaced ? popupWidth : 560f, Math.Max(1f, viewportWidth - 16f));
+                popupHeight = Math.Min(manuallyPlaced ? popupHeight : 620f, Math.Max(1f, viewportHeight - 16f));
+                popupLeft = manuallyPlaced ? Math.Max(8f, Math.Min(popupLeft, viewportWidth - popupWidth - 8f))
+                    : ProjectWUiProjection.CenteredPopupOffset(viewportWidth, popupWidth);
+                popupTop = manuallyPlaced ? Math.Max(8f, Math.Min(popupTop, viewportHeight - popupHeight - 8f))
+                    : ProjectWUiProjection.CenteredPopupOffset(viewportHeight, popupHeight);
+                dialog.style.left = popupLeft;
+                dialog.style.top = popupTop;
+                dialog.style.width = popupWidth;
+                dialog.style.height = popupHeight;
+            });
+
             VisualElement dragHandle = Box("popup-drag-region");
             bool dragging = false;
             int dragPointerId = -1;
@@ -3610,6 +3665,7 @@ namespace ProjectW.MilestonePrototype
             dragHandle.RegisterCallback<PointerMoveEvent>(pointerEvent =>
             {
                 if (!dragging || pointerEvent.pointerId != dragPointerId) return;
+                manuallyPlaced = true;
                 Vector3 delta = pointerEvent.position - dragStart;
                 viewportWidth = root.resolvedStyle.width;
                 viewportHeight = root.resolvedStyle.height;
@@ -3655,6 +3711,7 @@ namespace ProjectW.MilestonePrototype
                 resizeBorder.RegisterCallback<PointerMoveEvent>(pointerEvent =>
                 {
                     if (!resizing || pointerEvent.pointerId != resizePointerId) return;
+                    manuallyPlaced = true;
                     Vector3 delta = pointerEvent.position - resizeStart;
                     viewportWidth = root.resolvedStyle.width;
                     viewportHeight = root.resolvedStyle.height;

@@ -350,3 +350,114 @@
     rotate: 0deg;
     scale: 1 1;
 }
+
+/* Size the shell from the panel, never from a long label or the timeline. */
+.app-root, .desktop-screen, .workspace, .main-panel, .desk-sheet, .page-scroll {
+    min-width: 0; min-height: 0; flex-basis: 0;
+}
+.sidebar, .topbar, .command-bar, .next-day-button, .topbar-status > Button { flex-shrink: 0; }
+.page-content { width: 100%; min-width: 0; }
+.command-copy, .mail-copy, .topbar-status, .cash-summary { min-width: 0; flex-shrink: 1; }
+.command-copy { flex-basis: 0; }
+.page-header.has-section-tabs { display: none; }
+.page-toolbar, .summary-row, .mail-row, .client-row, .finance-chart-legend { flex-wrap: wrap; }
+.page-content .body, .page-content .caption, .page-content .summary-title,
+.page-content .section-title, .page-content .metric-value, .page-content .badge,
+.page-content .ds-button, .cash-forecast, .cash-amount { white-space: normal; max-width: 100%; }
+.page-content .crew-name-row > .ds-button { max-width: none; white-space: nowrap; }
+.page-content .button-row, .page-toolbar > * { max-width: 100%; }
+.page-toolbar .button-row { flex-wrap: wrap; }
+.notification-panel, .notification-toast-host { max-width: 92%; }
+.modal-overlay > .popup-window { max-width: 100%; max-height: 100%; margin: 0; }
+.large-touch .ds-button, .large-touch .icon-button, .large-touch .text-button,
+.large-touch .popup-footer .ds-button { min-height: 62px; font-size: 20px; }
+.large-touch .crew-name-tabs { height: 78px; }
+.large-touch .nav-button { font-size: 22px; }
+
+/* Compact desktop and tablet. Keep the right-hand action reachable. */
+.compact .sidebar { width: 154px; min-width: 154px; padding: 6px; }
+.compact .nav-button { padding: 0 6px; font-size: 18px; }
+.compact .topbar { padding: 0 10px; }
+.compact .brand-lockup { display: none; }
+.compact .topbar-status { flex-grow: 1; justify-content: flex-end; }
+.compact .cash-summary { flex-grow: 1; flex-basis: 0; padding: 4px 6px; }
+.compact .cash-forecast { font-size: 13px; }
+.compact .desk-sheet { margin: 6px; padding: 4px; }
+.compact .desk-tabs { margin: 0 4px 4px 4px; }
+.compact .page-scroll, .compact .command-bar { padding: 0 8px; }
+.compact .page-header { height: 52px; min-height: 52px; padding: 0 12px; }
+.compact .section-card, .compact .metric-card, .compact .page-toolbar { padding: 10px; }
+.compact .page-content .ds-button, .compact .topbar-status .ds-button,
+.compact .company-section-tabs > .ds-button { padding-left: 10px; padding-right: 10px; }
+.compact .company-section-tabs > .ds-button { min-width: 132px; flex-basis: 0; }
+.compact .gantt-labels { width: 260px; min-width: 260px; }
+.compact .management-option-row, .compact .upcoming-row, .compact .ledger-row { flex-wrap: wrap; }
+.compact .management-option-copy, .compact .upcoming-copy { flex-basis: 240px; }
+.compact .ledger-description { flex-basis: 180px; }
+.compact .ledger-amount, .compact .ledger-balance { width: auto; min-width: 126px; }
+
+/* Move navigation above the sheet before the side rail crowds out the timeline. */
+.top-navigation .workspace { flex-direction: column; }
+.top-navigation .sidebar {
+    width: 100%; min-width: 0; flex-direction: row; flex-wrap: wrap; padding: 2px 4px;
+}
+.top-navigation .sidebar-spacer, .top-navigation .boiling-line-sidebar { display: none; }
+.top-navigation .nav-button {
+    flex-grow: 1; flex-basis: 0; min-width: 0; height: 50px; margin: 1px;
+    padding: 0 2px; font-size: 16px; -unity-text-align: middle-center; white-space: normal;
+}
+.top-navigation .nav-button.is-selected { border-left-width: 0; border-bottom-width: 3px; }
+.top-navigation .page-content { padding: 4px 2px 14px 2px; }
+.top-navigation .card-grid > .section-card { flex-basis: 100%; min-width: 0; margin-left: 0; margin-right: 0; }
+.top-navigation .page-toolbar > .button-row { width: 100%; }
+.top-navigation .page-toolbar > .button-row > .ds-button { flex-grow: 1; }
+.top-navigation .status-pill { padding: 10px 4px; font-size: 15px; }
+.top-navigation .project-counts { padding: 6px 2px; }
+.top-navigation .project-dot { margin-left: 3px; }
+.top-navigation .next-day-button { min-width: 134px; padding: 0 8px; }
+.top-navigation .company-speed-menu { right: 8px; }
+
+/* Narrow windows and short landscape displays are independent constraints. */
+.narrow .topbar { height: auto; min-height: 0; padding: 3px 5px; }
+.narrow .topbar-status { flex-wrap: wrap; justify-content: space-between; }
+.narrow .cash-summary { flex-basis: 50%; }
+.narrow .status-pill, .narrow .project-counts { flex-grow: 1; justify-content: center; }
+.narrow .nav-button { flex-basis: 23%; height: 46px; }
+.narrow .company-section-tabs > .ds-button { flex-basis: 44%; min-width: 0; }
+.narrow .page-header { padding-left: 4px; }
+.narrow .page-title { font-size: 21px; }
+.narrow .gantt-labels { width: 44%; min-width: 0; }
+.narrow .gantt-task-label .crew-portrait { display: none; }
+.narrow .gantt-work-label, .narrow .gantt-task-label { padding: 2px; }
+.narrow .page-content .card-grid, .narrow .metric-grid { margin: 0; }
+.narrow .page-content .crew-portrait.is-large { width: 112px; height: 112px; }
+.narrow .command-copy { margin-right: 4px; }
+.narrow .command-copy .muted { font-size: 14px; }
+.narrow .display-title { font-size: 34px; letter-spacing: 2px; }
+.narrow .title-meta-actions { flex-wrap: wrap; justify-content: center; }
+.narrow .title-card { padding: 10px; }
+.narrow .modal-overlay > .section-card, .short .modal-overlay > .section-card { padding: 12px; }
+.short .title-card { padding: 6px; }
+.short .title-eyebrow, .short .title-footer, .short .page-header, .short .command-title { display: none; }
+.short .display-title { font-size: 36px; }
+.short .title-description, .short .title-meta-actions { margin: 4px; }
+.short .topbar { height: auto; min-height: 58px; }
+.short .sidebar { padding: 2px 4px; }
+.short .nav-button { height: 48px; margin: 1px; }
+.short .command-bar { min-height: 60px; }
+.short .company-speed-menu {
+    bottom: 68px; width: 310px; flex-direction: row; flex-wrap: wrap; align-items: flex-start;
+}
+.short .company-speed-menu .ds-button {
+    flex-grow: 1; flex-basis: 86px; min-width: 86px; height: 54px; padding: 0 4px; margin: 2px;
+}
+.short .desk-tabs { margin: 0; }
+.short .company-section-tabs { padding: 0; }
+.short .company-section-tabs > .ds-button { height: 46px; min-height: 46px; }
+.short .desk-tabs .company-section-tabs > .ds-button {
+    min-width: 0; flex-basis: 0; padding: 0 2px; margin: 1px; font-size: 16px; white-space: normal;
+}
+.short .topbar-status > .ds-button { min-width: 74px; padding: 0 4px; }
+.short .desk-sheet { margin: 1px 3px; padding: 2px; }
+.short .popup-footer { padding-top: 2px; }
+.short .popup-window > .section-title { margin-bottom: 4px; }

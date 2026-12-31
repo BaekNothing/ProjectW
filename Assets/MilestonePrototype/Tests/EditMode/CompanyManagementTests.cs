@@ -1203,6 +1203,98 @@ namespace ProjectW.MilestonePrototype.Tests
         private sealed class BulletinWindow : EditorWindow { }
 
         [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator WorkspaceReflowsWithoutLosingControlsOrOpenDialog()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) yield break;
+            var window = ScriptableObject.CreateInstance<BulletinWindow>();
+            var host = new GameObject("Responsive studio");
+            try
+            {
+                var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                var app = tree.Q<VisualElement>("app-root");
+                var ui = host.AddComponent<ProjectWUiController>();
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var type = typeof(ProjectWUiController);
+                void Set(string key, object value) => type.GetField(key, flags).SetValue(ui, value);
+                void Call(string key, params object[] args) => type.GetMethod(key, flags).Invoke(ui, args);
+                var game = Startup(3);
+                game.StartResearch(0, ResearchPath.Foundation);
+                Set("game", game);
+                Set("root", tree);
+                Set("appRoot", app);
+                Set("reduceMotion", true);
+                app.AddToClassList("reduce-motion");
+                Call("BindShell");
+                tree.Q<VisualElement>("title-screen").style.display = DisplayStyle.None;
+                tree.Q<VisualElement>("desktop-screen").style.display = DisplayStyle.Flex;
+                tree.style.position = Position.Absolute;
+                window.ShowUtility();
+                window.rootVisualElement.Add(tree);
+                var errors = new System.Collections.Generic.List<string>();
+                foreach (var size in new[] { new Vector2(1920,1080), new Vector2(1280,720),
+                    new Vector2(1024,768), new Vector2(960,480), new Vector2(844,390), new Vector2(667,375),
+                    new Vector2(568,320), new Vector2(390,844) })
+                {
+                    tree.style.width = size.x;
+                    tree.style.height = size.y;
+                    Set("largeTouch", size.x < 960);
+                    Call("ShowTitle");
+                    yield return null;
+                    yield return null;
+                    foreach (var button in tree.Q("title-screen").Query<Button>().ToList())
+                    {
+                        var rect = button.worldBound;
+                        if (rect.xMin < app.worldBound.xMin - 1 || rect.xMax > app.worldBound.xMax + 1 ||
+                            rect.yMin < app.worldBound.yMin - 1 || rect.yMax > app.worldBound.yMax + 1)
+                            errors.Add($"{size} title {button.text} {rect}");
+                    }
+                    tree.Q("title-screen").style.display = DisplayStyle.None;
+                    tree.Q("desktop-screen").style.display = DisplayStyle.Flex;
+                    foreach (var page in new[] { "overview", "crew", "schedule", "settings", "mail", "codex", "history" })
+                    {
+                        Call("Navigate", page);
+                        yield return null;
+                        yield return null;
+                        Assert.That(app.resolvedStyle.width, Is.EqualTo(size.x).Within(1));
+                        Assert.That(app.resolvedStyle.height, Is.EqualTo(size.y).Within(1));
+                        float bodyHeight = tree.Q("page-scroll").resolvedStyle.height;
+                        if (bodyHeight < 80) errors.Add($"{size} {page} body height {bodyHeight}");
+                        if (page == "schedule") Call("ToggleCompanySpeedMenu");
+                        yield return null;
+                        foreach (var button in app.Query<Button>().ToList())
+                        {
+                            var rect = button.worldBound;
+                            if (rect.width <= 0 || rect.height <= 0) continue;
+                            var scroll = button.GetFirstAncestorOfType<ScrollView>();
+                            if (scroll != null && scroll.mode == ScrollViewMode.Horizontal) continue;
+                            var limit = scroll == null ? app.worldBound : scroll.contentViewport.worldBound;
+                            if (rect.xMin < limit.xMin - 1 || rect.xMax > limit.xMax + 1 ||
+                                (scroll == null && (rect.yMin < limit.yMin - 1 || rect.yMax > limit.yMax + 1)))
+                                errors.Add($"{size} {page} {button.text} {rect} outside {limit}");
+                        }
+                    }
+                }
+                tree.style.width = 1280;
+                tree.style.height = 720;
+                yield return null;
+                Call("ShowTitleOptions");
+                yield return null;
+                var popup = app.Q(className: "popup-window");
+                tree.style.width = 390;
+                tree.style.height = 360;
+                yield return null;
+                yield return null;
+                Assert.That(app.Q(className: "popup-window"), Is.SameAs(popup));
+                Assert.That(popup.worldBound.xMax, Is.LessThanOrEqualTo(app.worldBound.xMax));
+                Assert.That(popup.worldBound.yMax, Is.LessThanOrEqualTo(app.worldBound.yMax));
+                Assert.That(popup.Q(className: "popup-body").resolvedStyle.height, Is.Positive);
+                Assert.That(errors, Is.Empty, string.Join("\n", errors));
+            }
+            finally { window.Close(); Object.DestroyImmediate(host); }
+        }
+
+        [UnityEngine.TestTools.UnityTest]
         public System.Collections.IEnumerator CrewNamesStayOnOneScrollableRow()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) yield break;
