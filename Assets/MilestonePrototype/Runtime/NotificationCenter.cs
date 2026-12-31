@@ -53,6 +53,7 @@ namespace ProjectW.MilestonePrototype
                 log.IndexOf("사고:", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("질병 악화:", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("퇴사:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("납기 위험 · ", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("하드 마감 실패:", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("지급 불능:", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("부도:", start, StringComparison.Ordinal) == start;
@@ -66,6 +67,7 @@ namespace ProjectW.MilestonePrototype
             int start = separator + 2;
             return log.IndexOf("기업 방문 보류", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("사고:", start, StringComparison.Ordinal) == start ||
+                log.IndexOf("납기 위험 · ", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("소프트 마감 초과:", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("하드 마감 실패:", start, StringComparison.Ordinal) == start ||
                 log.IndexOf("제한 마감:", start, StringComparison.Ordinal) == start ||

@@ -110,8 +110,12 @@ namespace ProjectW.MilestonePrototype
         {
             if (Client(work.ClientId) == null) work.ClientId = NewClient(work.CompanyIndustry, false);
             ClientAccount account = Client(work.ClientId);
-            if (!account.Active) Company.Clients[account.Field]++;
-            account.Active = true;
+            if (work.LateDays < 15)
+            {
+                if (!account.Active) Company.Clients[account.Field]++;
+                account.Active = true;
+                PlanClientWork(work);
+            }
             account.Deliveries++;
             account.Revenue += work.RewardCredits;
             Mail.Add(new MailEvent { Id = "delivery-" + work.Id, ClientId = work.ClientId,

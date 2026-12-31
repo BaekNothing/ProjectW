@@ -62,10 +62,10 @@ namespace ProjectW.MilestonePrototype
         public int PlanningHorizonDay => Math.Max(CampaignEndDay, Day + 30);
         public bool IsWon => false;
         public bool IsLost => IsCompany ? Company.Ended : Resources <= 0;
-        public List<WorkTask> Tasks { get; } = new List<WorkTask>();
+        public List<WorkTask> Tasks { get; private set; } = new List<WorkTask>();
         public List<CrewMember> Crew { get; } = new List<CrewMember>();
         public CrewRelationship[] CrewRelationships { get; private set; } = new CrewRelationship[0];
-        public List<WorkGroup> Groups { get; } = new List<WorkGroup>();
+        public List<WorkGroup> Groups { get; private set; } = new List<WorkGroup>();
         public List<MailEvent> Mail { get; } = new List<MailEvent>();
         private readonly List<MailEvent> pendingWeeklyFieldItems = new List<MailEvent>();
         public List<CodexEntry> Codex { get; } = new List<CodexEntry>();
@@ -664,6 +664,7 @@ namespace ProjectW.MilestonePrototype
             int index = ordered.FindIndex(group => group.Id == workId);
             int otherIndex = index + direction;
             if (index < 0 || otherIndex < 0 || otherIndex >= ordered.Count) return false;
+            if (ordered[index].InBreach || ordered[otherIndex].InBreach) return false;
             int priority = ordered[index].Priority;
             ordered[index].Priority = ordered[otherIndex].Priority;
             ordered[otherIndex].Priority = priority;
@@ -680,6 +681,7 @@ namespace ProjectW.MilestonePrototype
         {
             WorkGroup work = Groups.FirstOrDefault(group => group.Id == workId && IsWorkVisible(group));
             if (work == null || work.State == WorkState.Complete || work.State == WorkState.Failed) return false;
+            if (work.InBreach) return false;
             work.Urgent = urgent;
             work.AllOut = allOut;
             return true;
@@ -734,7 +736,7 @@ namespace ProjectW.MilestonePrototype
                     return learnedWorker;
                 }
             }
-            if (!CompetencyAutoAssignment) return -1;
+            if (!CompetencyAutoAssignment && !Delegated(task.RequiredRole)) return -1;
 
             int bestWorker = SelectStaffingWorker(task, false);
             if (bestWorker >= 0)
@@ -1655,6 +1657,8 @@ namespace ProjectW.MilestonePrototype
         {
             if (task == null || task.State != TaskState.Available && task.State != TaskState.Active) return false;
             if (crewIndex < -1 || crewIndex >= Crew.Count) return false;
+            if (OnEmergencyDuty(crewIndex) && task.AssignedCharacter != crewIndex) return false;
+            if (ParentWork(task)?.InBreach == true && task.AssignedCharacter >= 0 && task.AssignedCharacter != crewIndex) return false;
 
             if (crewIndex < 0)
             {
@@ -1686,7 +1690,7 @@ namespace ProjectW.MilestonePrototype
         {
             WorkTask task = Tasks.FirstOrDefault(candidate => candidate.Id == taskId);
             if (task == null || task.State != TaskState.Available && task.State != TaskState.Active) return false;
-            if (IsPlanningPipelineTask(task)) return false;
+            if (IsPlanningPipelineTask(task) || ParentWork(task)?.InBreach == true || OnEmergencyDuty(crewIndex)) return false;
             if (crewIndex < 0 || crewIndex >= Crew.Count || !Crew[crewIndex].Available) return false;
             if (!Tasks.Any(candidate => IsOngoingAssignment(candidate) &&
                                        candidate.AssignedCharacter == crewIndex && !candidate.IsParallelAssignment))
@@ -1709,6 +1713,7 @@ namespace ProjectW.MilestonePrototype
             if (task == null || task.State == TaskState.Complete || task.State == TaskState.Failed)
                 return false;
             if (!string.IsNullOrEmpty(task.StakeholderRequestId)) return false;
+            if (ParentWork(task)?.InBreach == true) return false;
             if (crewIndex < 0 || crewIndex >= Crew.Count || day < Math.Max(Day, task.StageOpenDay)) return false;
             if (IsCompany && (Crew[crewIndex].ManagementOnly || Crew[crewIndex].Departed)) return false;
             if (Tasks.Any(candidate => candidate != task &&
@@ -1741,6 +1746,7 @@ namespace ProjectW.MilestonePrototype
         {
             if (crewIndex < 0 || crewIndex >= Crew.Count ||
                 !Crew[crewIndex].Available) return false;
+            if (OnEmergencyDuty(crewIndex)) return false;
             Crew[crewIndex].RestScheduled = true;
             Crew[crewIndex].History.Add($"{Date(Day)}: 휴식 예약");
             Log($"{Crew[crewIndex].Name} 휴식 예약");
@@ -2050,7 +2056,9 @@ namespace ProjectW.MilestonePrototype
                 : false;
         }
 
-        public bool StartRecruitment(string replacementCrewName)
+        public bool StartRecruitment(string replacementCrewName) => RecruitForRole(replacementCrewName, -1);
+
+        private bool RecruitForRole(string replacementCrewName, int urgentRole)
         {
             if (IsLost) return false;
             if (IsCompany)
@@ -2072,13 +2080,13 @@ namespace ProjectW.MilestonePrototype
             }
             int minimum = Math.Max(1, balance.RecruitmentMinimumDays);
             int maximum = Math.Max(minimum, balance.RecruitmentMaximumDays);
-            WorkRole specialty = former != null ? former.Specialty : (WorkRole)random.Next(0, 4);
+            WorkRole specialty = urgentRole >= 0 ? (WorkRole)urgentRole : former != null ? former.Specialty : (WorkRole)random.Next(0, 4);
             int baselineIndex = IsCompany ? SelectCompanyTemplate(specialty) : FindBaselineCrewIndex(specialty);
             var request = new RecruitmentRequest
             {
                 Id = $"recruitment-{Day}-{Recruitments.Length + 1}",
                 RequestedDay = Day,
-                CompletionDay = Day + random.Next(minimum, maximum + 1),
+                CompletionDay = urgentRole >= 0 ? Day : Day + random.Next(minimum, maximum + 1),
                 CandidateName = CreateRecruitmentCandidateName(),
                 PortraitVersion = CrewPortraitCatalog.CurrentVersion,
                 PortraitSeed = CreateRecruitmentPortraitSeed(),
@@ -2914,6 +2922,7 @@ namespace ProjectW.MilestonePrototype
             if (!IsCompanyHoliday(Day))
             {
                 ApplyScheduledAssignments(report);
+                if (IsCompany) MobilizeContracts();
                 ApplyPriorityPreemption(report);
                 ApplyLearnedAssignments(report);
                 ApplyCompetencyAssignments(report);
@@ -2986,6 +2995,7 @@ namespace ProjectW.MilestonePrototype
                     task.LastOutput = 0f;
                     task.LastOutcome = TaskOutcome.None;
                 }
+            if (IsCompany && !IsCompanyHoliday(Day)) ApplyExternalSupport(report);
             foreach (WorkTask task in Tasks.Where(candidate =>
                          candidate.AssignedCharacter >= 0 &&
                          candidate.State != TaskState.Complete &&
@@ -3061,7 +3071,11 @@ namespace ProjectW.MilestonePrototype
             DeliverScheduledCriticalMail();
             TriggerCriticalEvent();
             AdvanceCompanyDay();
-            if (IsCompany) BuildPrioritySchedule();
+            if (IsCompany)
+            {
+                MobilizeContracts();
+                CheckContractRisk(BuildPrioritySchedule());
+            }
             LastReport = report;
             if (report.Lines.Count == 0) report.Lines.Add("특이사항 없이 하루가 지났습니다.");
             foreach (string line in report.Lines) Log(line);
@@ -3536,6 +3550,11 @@ namespace ProjectW.MilestonePrototype
             if (IsCompany)
             {
                 if (Day != NextPayrollDay) return;
+                if (Company.MissedCount > 0)
+                {
+                    RecordCompanyEvent(MissedSummary);
+                    Company.MissedCount = Company.MissedValue = 0;
+                }
                 SettleCompanyAccounts();
             }
             else if (Day % balance.PayrollIntervalDays != 0) return;
@@ -3567,6 +3586,7 @@ namespace ProjectW.MilestonePrototype
             bool hasWorker = crewIndex >= 0 && crewIndex < Crew.Count;
             bool matched = hasWorker && Crew[crewIndex].Specialty == task.RequiredRole;
             int primaryFatigue = matched ? balance.MatchingFatigue : balance.MismatchedFatigue;
+            if (ParentWork(task)?.InBreach == true) primaryFatigue += 5;
             if (ParentWork(task)?.SoftDeadlineMissed == true)
                 primaryFatigue += balance.SoftDeadlineFatigue;
             bool changesActiveOwner = task.AssignedCharacter >= 0 &&
@@ -3580,7 +3600,7 @@ namespace ProjectW.MilestonePrototype
                     : 0f,
                 PrimaryFatigue = primaryFatigue,
                 ParallelFatigue = primaryFatigue + balance.ParallelFatigue,
-                CanRunInParallel = hasWorker,
+                CanRunInParallel = hasWorker && ParentWork(task)?.InBreach != true && !OnEmergencyDuty(crewIndex),
                 CompetencyMultiplier = hasWorker
                     ? AssignmentEfficiencyMultiplier(Crew[crewIndex], task) : 1f
             };
@@ -3782,7 +3802,7 @@ namespace ProjectW.MilestonePrototype
         public TaskScheduleEstimate[] BuildPrioritySchedule() => PriorityCalendar(null, -1, 0, 0, false);
 
         private TaskScheduleEstimate[] PriorityCalendar(TaskScheduleEstimate[] baseline, int leaveWorker,
-            int leaveStart, int leaveDays, bool annual)
+            int leaveStart, int leaveDays, bool annual, bool preview = false)
         {
             // Compare the same staffing plan twice. Only the worker's calendar changes.
             void ApplyCalendar(WorkTask task, TaskScheduleEstimate estimate)
@@ -3853,7 +3873,7 @@ namespace ProjectW.MilestonePrototype
                 // Show the live finish, but release capacity early only on actual completion.
                 if (IsCompany)
                 {
-                    if (baseline == null)
+                    if (!preview && baseline == null)
                     {
                         int actualStart = task.StartedDay > 0 ? task.StartedDay : Day;
                         if (actualStart >= task.ForecastStart)
@@ -3895,7 +3915,7 @@ namespace ProjectW.MilestonePrototype
                     else
                     {
                         output = worker >= 0 ? ExpectedDailyOutput(task, worker) : 1f;
-                        if (IsCompany && baseline == null)
+                        if (!preview && IsCompany && baseline == null)
                         {
                             task.ForecastEmployeeId = EmployeeId(worker);
                             task.ForecastOutput = output;
@@ -3920,7 +3940,7 @@ namespace ProjectW.MilestonePrototype
                     TaskScheduleEstimate planned = estimates[estimateCount - 1];
                     ApplyCalendar(task, planned);
                     // Carry this finish into the first active forecast, unless pulled forward.
-                    if (IsCompany && baseline == null)
+                    if (!preview && IsCompany && baseline == null)
                     {
                         task.ForecastStart = planned.StartDay;
                         task.ForecastEnd = planned.CompletionDay;
@@ -3952,6 +3972,14 @@ namespace ProjectW.MilestonePrototype
             WorkTask task, TaskScheduleEstimate[] estimates, int estimateCount, out int dependencyDay)
         {
             dependencyDay = Day;
+            if (task.IntegrationGate)
+                foreach (WorkTask branch in Tasks)
+                {
+                    if (branch.GroupId != task.GroupId || branch == task || branch.State == TaskState.Complete) continue;
+                    var finish = FindPriorityEstimate(estimates, estimateCount, branch.Id);
+                    if (finish == null) return false;
+                    dependencyDay = Math.Max(dependencyDay, finish.SuccessorStart);
+                }
             if (!string.IsNullOrEmpty(task.PrerequisiteId))
             {
                 WorkTask blocker = Tasks.FirstOrDefault(item => item.Id == task.PrerequisiteId);
@@ -4009,7 +4037,7 @@ namespace ProjectW.MilestonePrototype
                 int learned = Crew.FindIndex(member => member.Name == rule.CrewName);
                 if (learned >= 0 && learned < Crew.Count && IsStaffingCandidate(task, learned)) return learned;
             }
-            if (!CompetencyAutoAssignment) return -1;
+            if (!CompetencyAutoAssignment && !Delegated(task.RequiredRole) && ParentWork(task)?.InBreach != true) return -1;
             int earliest = int.MaxValue;
             for (int worker = 0; worker < Crew.Count; worker++)
                 if (IsStaffingCandidate(task, worker)) earliest = Math.Min(earliest, workerFreeDay[worker]);
@@ -4042,6 +4070,7 @@ namespace ProjectW.MilestonePrototype
             float output = dailyOutput * balance.PrimaryProgressDays *
                            AssignmentEfficiencyMultiplier(Crew[crewIndex], task) *
                            RelationshipEfficiencyMultiplier(task, crewIndex) * expectedMultiplier;
+            if (ParentWork(task)?.InBreach == true) output *= 1.3f;
             return output > .001f ? output : .001f;
         }
 
@@ -4222,6 +4251,14 @@ namespace ProjectW.MilestonePrototype
         {
             if (depth > Tasks.Count) return false;
             bool delayed = false;
+            if (task.IntegrationGate)
+                foreach (WorkTask other in Tasks)
+                    if (other != task && other.GroupId == task.GroupId && other.Id != task.PrerequisiteId &&
+                        other.State != TaskState.Complete)
+                    {
+                        delayed = true;
+                        ApplyBlockerCompletion(other, ref startDay, ref rolling, depth + 1);
+                    }
             if (!string.IsNullOrEmpty(task.PrerequisiteId))
             {
                 WorkTask blocker = Tasks.FirstOrDefault(candidate => candidate.Id == task.PrerequisiteId);
@@ -4270,6 +4307,14 @@ namespace ProjectW.MilestonePrototype
             }
 
             bool delayed = false;
+            if (task.IntegrationGate)
+                foreach (WorkTask other in Tasks)
+                    if (other != task && other.GroupId == task.GroupId && other.Id != task.PrerequisiteId &&
+                        other.State != TaskState.Complete)
+                    {
+                        delayed = true;
+                        ApplyBlockerCompletion(other, ref startDay, ref rolling, depth + 1);
+                    }
             if (!string.IsNullOrEmpty(task.PrerequisiteId))
             {
                 WorkTask blocker = Tasks.FirstOrDefault(candidate => candidate.Id == task.PrerequisiteId);
@@ -4972,6 +5017,15 @@ namespace ProjectW.MilestonePrototype
                 return;
             }
 
+            WorkGroup contract = ParentWork(task);
+            bool overtime = contract?.InBreach == true;
+            if (overtime)
+            {
+                int pay = OvertimePay(CurrentBaseSalary(member));
+                ChangeFunds(-pay, "야근 수당 · " + contract.Name);
+                contract.NightPay += pay;
+                workdayMultiplier *= 1.3f;
+            }
             if (task.StartedDay <= 0) task.StartedDay = Day;
             task.State = TaskState.Active;
             if (!stakeholderTask && !planningTask)
@@ -5015,6 +5069,7 @@ namespace ProjectW.MilestonePrototype
             int dissatisfaction = AssignmentDissatisfactionGain(member, task,
                 task.IsParallelAssignment);
 
+            if (overtime) { fatigue += 5; dissatisfaction += 3; }
             task.Progress = Math.Min(task.EffectiveRequiredWork, task.Progress + progress);
             task.LastOutput = progress;
             task.LastOutcome = outcome;
@@ -5106,6 +5161,7 @@ namespace ProjectW.MilestonePrototype
                 int worker = waitingAssignee
                     ? task.AssignedCharacter
                     : SelectStaffingWorker(task, true);
+                if (!waitingAssignee && (OnEmergencyDuty(worker) || ParentWork(task)?.InBreach == true)) continue;
                 if (worker < 0 || worker >= Crew.Count ||
                     pausedCrew != null && worker < pausedCrew.Length && pausedCrew[worker]) continue;
                 CrewMember member = Crew[worker];
@@ -5218,8 +5274,8 @@ namespace ProjectW.MilestonePrototype
             task.ScheduledDay = 0;
             task.ScheduledWorker = -1;
             report.Lines.Add($"완료: {task.Name}");
-            AddRecord(task, member.Name, RecordKind.Output, "작업 완료", task.LastWorker);
-            member.History.Add($"{Date(Day)}: {task.Name} 완료");
+            AddRecord(task, member?.Name ?? "프리랜서", RecordKind.Output, "작업 완료", member == null ? -1 : task.LastWorker);
+            member?.History.Add($"{Date(Day)}: {task.Name} 완료");
             UnlockTaskWords(task, report);
             RefreshStates();
             WorkGroup group = ParentWork(task);
@@ -5411,6 +5467,11 @@ namespace ProjectW.MilestonePrototype
                 if (group.Id == PlanningWorkId) continue;
                 if (group.State == WorkState.Complete || group.State == WorkState.Failed) continue;
                 if (group.AwaitingAcceptance || group.RevealDay > Day || group.PortfolioTarget) continue;
+                if (IsCompany && group.CompanyKind == CompanyOpportunityKind.Contract && group.HasDeliverable)
+                {
+                    CheckContractDay(group, report);
+                    continue;
+                }
                 if (Day > group.SoftDeadline && !group.SoftDeadlineMissed)
                 {
                     group.SoftDeadlineMissed = true;
@@ -5423,6 +5484,7 @@ namespace ProjectW.MilestonePrototype
                 }
                 if (Day <= group.HardDeadline) continue;
                 group.State = WorkState.Failed;
+                if (IsCompany && group.Warranty) ChangeDeliveryTrust(group, 10);
                 if (IsCompany) FailMarketWork(group);
                 if (!string.IsNullOrEmpty(group.StakeholderRequestId))
                 {
@@ -5467,6 +5529,7 @@ namespace ProjectW.MilestonePrototype
                     StakeholderRequestState stakeholder = StakeholderState(group.StakeholderRequestId);
                     stakeholderDelivered = stakeholder != null && stakeholder.FitScore >= 0;
                 }
+                if (complete && group.LateDays > 0) group.Urgent = group.AllOut = false;
                 if (IsCompany && !complete && group.HasDeliverable)
                     AdvanceCompanyStages(workTasks);
                 if (complete && stakeholderDelivered && workTasks.Any(task => task.Required))
@@ -5846,7 +5909,6 @@ namespace ProjectW.MilestonePrototype
 
         private void ApplyCompetencyAssignments(DayReport report)
         {
-            if (!CompetencyAutoAssignment) return;
             foreach (WorkTask task in Tasks.OrderBy(candidate =>
                          ParentWork(candidate)?.Priority ?? int.MaxValue).ThenBy(candidate => candidate.Id))
             {
@@ -5854,6 +5916,7 @@ namespace ProjectW.MilestonePrototype
                     !string.IsNullOrEmpty(task.StakeholderRequestId) ||
                     task.State != TaskState.Available || !AutomaticDependenciesComplete(task)) continue;
                 if (IsPlanningPipelineTask(task) && !automaticOperationsActive) continue;
+                if (!CompetencyAutoAssignment && !Delegated(task.RequiredRole)) continue;
                 int bestWorker = SelectStaffingWorker(task, false);
                 if (bestWorker < 0 || !AssignPrimary(task, bestWorker)) continue;
                 float bestMultiplier = CompetencyOutputMultiplier(Crew[bestWorker], task);
@@ -5927,6 +5990,7 @@ namespace ProjectW.MilestonePrototype
         private bool IsStaffingCandidate(WorkTask task, int worker)
         {
             if (worker < 0 || worker >= Crew.Count || !Crew[worker].Available) return false;
+            if (Crew[worker].MedicalLeaveDay == Day && ParentWork(task)?.InBreach == true) return false;
             if (IsPlanningPipelineTask(task) && !IsPlanningCapable(worker)) return false;
             CrewOperatingPolicy policy = CrewPolicy(worker);
             bool urgent = ParentWork(task)?.Urgent == true;
@@ -5944,6 +6008,7 @@ namespace ProjectW.MilestonePrototype
             float starter = policy.Mode == CrewOperatingMode.Starter ? 8f : 0f;
             float emergency = policy.Mode == CrewOperatingMode.Emergency && urgent ? 6f : 0f;
             float relationship = RelationshipStaffingPreference(task, worker);
+            if (Crew[worker].Specialty == task.RequiredRole && Delegated(task.RequiredRole)) relationship += 60f;
             switch (StaffingPlan.Style)
             {
                 case OperationsStyle.Continuity:
@@ -5976,7 +6041,7 @@ namespace ProjectW.MilestonePrototype
         private void ApplyPriorityPreemption(DayReport report)
         {
             foreach (WorkGroup work in Groups.Where(group => IsWorkVisible(group) &&
-                         group.Urgent &&
+                         group.Urgent && !group.InBreach &&
                          group.State != WorkState.Complete && group.State != WorkState.Failed)
                          .OrderBy(group => group.Priority).ToList())
             {
@@ -6019,6 +6084,9 @@ namespace ProjectW.MilestonePrototype
                     if (predecessor == null || predecessor.State != WorkState.Complete) return false;
                 }
             }
+            if (task.IntegrationGate)
+                foreach (WorkTask branch in Tasks)
+                    if (branch != task && branch.GroupId == task.GroupId && branch.State != TaskState.Complete) return false;
             if (string.IsNullOrEmpty(task.PrerequisiteId)) return true;
             WorkTask prerequisite = Tasks.FirstOrDefault(candidate => candidate.Id == task.PrerequisiteId);
             return prerequisite != null && prerequisite.State == TaskState.Complete;

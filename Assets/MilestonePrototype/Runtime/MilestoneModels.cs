@@ -57,6 +57,8 @@ namespace ProjectW.MilestonePrototype
         public int Deadline;
         public bool Required;
         public string PrerequisiteId;
+        public bool IntegrationGate;
+        public int SupportDay;
         public int AssignedCharacter = -1;
         public string AssignedEmployeeId;
         public bool IsParallelAssignment;
@@ -160,6 +162,7 @@ namespace ProjectW.MilestonePrototype
         public bool Representative;
         public int EntryAge;
         public bool Accountant;
+        public bool TeamLead;
         public int ExecutiveMode; // 0 normal, 1 weekends, 2 management only
         public bool ManagementOnly => Representative && ExecutiveMode == 2;
         public string PersonnelName => Name + (Representative ? " (대표)" : Accountant ? " (전문 회계인)" : "");
@@ -223,6 +226,11 @@ namespace ProjectW.MilestonePrototype
         public bool PortfolioTarget => CompanyKind == CompanyOpportunityKind.Research && Research == ResearchPath.Foundation;
         public string ReviewTaskId;
         public int DueQuality, ExtensionDay;
+        public int LateDays, Damages, NightPay;
+        public bool InBreach => LateDays > 0 && State != WorkState.Complete && State != WorkState.Failed;
+        public int WarrantyDay, ReferralDay, ReferralExpiry;
+        public bool OffersSupport, Warranty, RiskReported;
+        public int SupportCycle, NextSupportDay, SupportStartDay;
         public bool DeliveryExtended, AcceptedPartial;
         public int ExpectedQuality => CompanyScale >= 3 ? 85 : CompanyScale == 2 ? 70 : 55;
         public int FinalQuality;

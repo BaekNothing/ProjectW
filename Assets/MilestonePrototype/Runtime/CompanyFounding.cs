@@ -192,7 +192,7 @@ namespace ProjectW.MilestonePrototype
                 if (task.GroupId == group.Id && task.LastWorker >= 0 && task.LastWorker < Crew.Count)
                     skill = Crew[task.LastWorker].Competencies[5];
             int channel = group.SalesChannel;
-            int chance = 30 + skill * 5 + Math.Min(15, Company.Portfolio[field] * 3 + Company.Clients[field] * 4)
+            int chance = 30 + (RepresentativeIndex >= 0 && Crew[RepresentativeIndex].ManagementOnly ? 10 : 0) + skill * 5 + Math.Min(15, Company.Portfolio[field] * 3 + Company.Clients[field] * 4)
                 + (channel == 2 ? 20 : channel == 1 ? 12 : 0) + (100 - Company.Competition[field]) / 4 + Math.Min(10, Company.Connections * 2);
             int demand = Math.Max(60, Math.Min(200, Company.Market[field]));
             Company.Pending = new CompanyOpportunity { Id = "lead-" + (++Company.OpportunitySequence),
@@ -630,6 +630,7 @@ namespace ProjectW.MilestonePrototype
             {
                 scroll.Add(Text(game.Company.SalesReport, "body"));
                 scroll.Add(Text($"시장 수요 {offer.MarketDemand} · 예상 {offer.PlannedDurationDays}일 · 요구 생산력 {offer.RequiredCapacity}", "body"));
+                scroll.Add(Text("표준 견적 기준 · " + game.OfferForecast(offer), "body"));
                 scroll.Add(Text("견적은 한 번만 제출합니다. 수주하면 업무 일정에 계약이 추가되며 대금은 납품 후 매월 24일에 받습니다. 투입 목표를 높여도 계약 납기는 그대로입니다.", "body"));
                 for (int tier = -1; tier <= 1; tier++)
                 {

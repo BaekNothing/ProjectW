@@ -157,6 +157,7 @@ namespace ProjectW.MilestonePrototype
     [Serializable]
     public sealed class CompanyState
     {
+        public int MissedCount, MissedValue;
         public int RunId;
         public bool ChoosingTeam;
         public bool ChoosingPolicy;

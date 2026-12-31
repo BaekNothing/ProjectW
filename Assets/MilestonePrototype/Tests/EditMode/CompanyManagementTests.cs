@@ -529,11 +529,158 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
-        public void TwoUnfinishedStagesStillFail()
+        public void TwoUnfinishedStagesForceDelivery()
         {
             var game = DueContract(2);
             Assert.That(game.PendingDelivery, Is.Null);
-            Assert.That(game.Groups[0].State, Is.EqualTo(WorkState.Failed));
+            var work = game.Groups[0];
+            Assert.That(work.InBreach && work.AllOut && work.Urgent, Is.True);
+            Assert.That(work.Damages, Is.EqualTo(MilestoneSimulation.DailyDamages(work.RewardCredits, 1)));
+            Assert.That(game.ConfigureWorkFocus(work.Id, false, false), Is.False);
+            game = Reload(game);
+            work = game.Groups[0];
+            Assert.That(work.LateDays, Is.EqualTo(1));
+            game.AcknowledgeNews();
+            game.SetCompetencyAutoAssignment(false);
+            Assert.That(game.CanAdvanceDay, Is.True);
+            var report = game.AdvanceDay();
+            Assert.That(work.NightPay, Is.Positive, string.Join(" / ", report.Lines));
+            Assert.That(work.LateDays, Is.EqualTo(2));
+            Assert.That(game.TerminateContract(work), Is.True);
+            Assert.That(game.TerminateContract(work), Is.False);
+            Assert.That(work.State, Is.EqualTo(WorkState.Failed));
+            Assert.That(game.Company.PendingContracts, Is.Zero);
+        }
+
+        [Test]
+        public void EmergencySupportAndHireSurviveReloadAndDeliverOnce()
+        {
+            var game = DueContract(2);
+            game.AcknowledgeNews();
+            var task = game.Tasks[game.Tasks.Count - 2];
+            Assert.That(game.OrderSupport(task), Is.True);
+            Assert.That(game.OrderSupport(task), Is.False);
+            int employees = game.ActiveEmployees;
+            Assert.That(game.HireImmediately(task), Is.True);
+            Assert.That(game.ActiveEmployees, Is.EqualTo(employees + 1));
+            game = Reload(game);
+            Assert.That(game.OrderSupport(game.Tasks[game.Tasks.Count - 2]), Is.False);
+            foreach (var member in game.Crew) member.DailyOutput = 1000;
+            for (int i = 0; i < 5 && game.Groups[0].InBreach; i++)
+            {
+                game.AcknowledgeNews();
+                game.AdvanceDay();
+            }
+            var work = game.Groups[0];
+            Assert.That(work.State, Is.EqualTo(WorkState.Complete));
+            Assert.That(work.AllOut || work.Urgent || work.InBreach, Is.False);
+            Assert.That(game.Company.PendingContracts, Is.EqualTo(work.RewardCredits));
+            Assert.That(game.TerminateContract(work), Is.False);
+        }
+
+        [Test]
+        public void SavedAftercareAndDelegationDoNotReplaceMarketOffers()
+        {
+            var game = DueContract();
+            Assert.That(game.ResolveDelivery(game.PendingDelivery, false), Is.True);
+            var source = game.Groups[0];
+            source.WarrantyDay = source.ReferralDay = game.Day + 1;
+            source.ReferralExpiry = game.Day + 3;
+            source.OffersSupport = true;
+            Assert.That(game.ToggleLead(game.Crew[1]), Is.True);
+            game = Reload(game);
+            Assert.That(game.Delegated(game.Crew[1].Specialty), Is.True);
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(game.Groups[1].Warranty, Is.True);
+            game.GrantFirstClientOpportunity();
+            var pending = game.Company.Pending;
+            Assert.That(game.DecideReferral(game.Groups[0], true), Is.True);
+            Assert.That(game.DecideReferral(game.Groups[0], true), Is.False);
+            Assert.That(game.Company.Pending, Is.SameAs(pending));
+            Assert.That(game.Groups[2].ClientId, Is.EqualTo(game.Groups[0].ClientId));
+        }
+
+        [Test]
+        public void ExtendedOverrunCostsCashOnHolidaysAndLongDelayDoesNotRestoreClient()
+        {
+            var game = DueContract();
+            var work = game.PendingDelivery;
+            Assert.That(game.ResolveDelivery(work, true), Is.True);
+            work.HardDeadline = game.Day;
+            game.Company.RetreatDay = game.Day + 1;
+            game.Company.NextRivalDay = 1000;
+            var last = game.Tasks[game.Tasks.Count - 1];
+            last.RequiredWork = 500;
+            last.Deadline = game.Day;
+            game.Client(work.ClientId).Active = true;
+            game.Company.Clients[work.CompanyIndustry] = 1;
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(work.LateDays, Is.EqualTo(1));
+            int cash = game.Resources;
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(work.NightPay, Is.Zero);
+            Assert.That(game.Resources, Is.EqualTo(cash - MilestoneSimulation.DailyDamages(work.RewardCredits, 2)));
+            for (int i = 0; i < 13; i++)
+            {
+                game.AcknowledgeNews();
+                game.AdvanceDay();
+            }
+            Assert.That(work.LateDays, Is.EqualTo(15));
+            Assert.That(game.Client(work.ClientId).Active, Is.False);
+            Assert.That(work.Damages, Is.EqualTo(MilestoneSimulation.TotalDamages(work.RewardCredits, 15)));
+            foreach (var worker in game.Crew) worker.DailyOutput = 10000;
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(work.RewardClaimed, Is.True);
+            Assert.That(game.Client(work.ClientId).Active, Is.False);
+        }
+
+        [Test]
+        public void ReferralExpiresWithoutBlockingTimeAndCountsOnce()
+        {
+            var game = DueContract();
+            game.ResolveDelivery(game.PendingDelivery, false);
+            var work = game.Groups[0];
+            work.ReferralDay = work.ReferralExpiry = game.Day;
+            work.WarrantyDay = 0;
+            var offer = game.Referral(work);
+            game.AcknowledgeNews();
+            game.AdvanceDay();
+            Assert.That(game.Referral(work), Is.Null);
+            Assert.That(game.Company.MissedValue, Is.EqualTo(offer.Reward));
+            Assert.That(game.DecideReferral(work, true), Is.False);
+            game.AdvanceDay();
+            Assert.That(game.Company.MissedCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ContractPreviewLeavesNoTasksAndIntegrationWaitsForEveryBranch()
+        {
+            var game = Venture();
+            SeedProduct(game);
+            game.GrantFirstClientOpportunity();
+            game.Company.Pending.Scale = 3;
+            game.Company.Pending.PlannedDurationDays = 120;
+            Assert.That(game.OfferForecast(game.Company.Pending), Does.Contain("구현"));
+            Assert.That(game.Groups, Is.Empty);
+            Assert.That(game.Tasks, Is.Empty);
+            game.DecideCompanyOpportunity(true);
+            var gate = game.Tasks[game.Tasks.Count - 1];
+            Assert.That(gate.IntegrationGate, Is.True);
+            var plan = game.BuildPrioritySchedule();
+            int latest = 0, start = 0;
+            foreach (var item in plan)
+                if (item.TaskId == gate.Id) start = item.StartDay;
+                else latest = Mathf.Max(latest, item.CompletionDay);
+            Assert.That(start, Is.GreaterThan(latest));
+            foreach (var worker in game.Crew) worker.DailyOutput = 1000;
+            for (int i = 0; i < 6 && game.Tasks[0].State != TaskState.Complete; i++) game.AdvanceDay();
+            Assert.That(game.Tasks[1].State, Is.EqualTo(TaskState.Available));
+            Assert.That(game.Tasks[2].State, Is.EqualTo(TaskState.Available));
+            Assert.That(gate.State, Is.EqualTo(TaskState.Locked));
         }
 
         [Test]
@@ -1092,6 +1239,35 @@ namespace ProjectW.MilestonePrototype.Tests
                 var buttons = tree.Q<VisualElement>("modal-host").Query<Button>().ToList();
                 Assert.That(buttons.Exists(b => b.text == "이 단계에 적용"), Is.True);
                 Assert.That(buttons.Exists(b => b.text == "+10%" && b.enabledSelf), Is.True);
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void BreachDeskOffersRecoveryAndGuardsTermination()
+        {
+            var host = new GameObject("Contract crisis UI");
+            try
+            {
+                var ui = host.AddComponent<ProjectWUiController>();
+                var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(
+                    "Assets/MilestonePrototype/RemoteAssets/UI/StudioUI/ProjectWRoot.uxml").CloneTree();
+                var game = Reload(DueContract(2));
+                game.AcknowledgeNews();
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                var type = typeof(ProjectWUiController);
+                type.GetField("game", flags).SetValue(ui, game);
+                type.GetField("root", flags).SetValue(ui, tree);
+                type.GetField("appRoot", flags).SetValue(ui, tree.Q<VisualElement>("app-root"));
+                type.GetMethod("BindShell", flags).Invoke(ui, null);
+                tree.Q<VisualElement>("desktop-screen").style.display = DisplayStyle.Flex;
+                type.GetMethod("OpenManagement", flags).Invoke(ui, new object[] { "dashboard" });
+                var buttons = tree.Query<Button>().ToList();
+                Assert.That(buttons.Exists(b => b.text == "배상 해지 검토"), Is.True);
+                Assert.That(buttons.Exists(b => b.text != null && b.text.Contains("외부 지원")), Is.True);
+                type.GetMethod("ConfirmTermination", flags).Invoke(ui, new object[] { game.Groups[0] });
+                Assert.That(tree.Query<Button>().ToList().Exists(b => b.text == "해지 확정"), Is.True);
+                Assert.That(game.Groups[0].InBreach, Is.True);
             }
             finally { Object.DestroyImmediate(host); }
         }

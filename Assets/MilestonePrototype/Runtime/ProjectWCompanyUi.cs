@@ -158,6 +158,7 @@ namespace ProjectW.MilestonePrototype
             desk.Add(cash);
             desk.Add(BuildDecisionNote());
             pageContent.Add(desk);
+            AddContractDesk();
 
             pageContent.Add(Text("현재 경영상태", "section-title"));
             var grid = Box("metric-grid");
@@ -613,6 +614,8 @@ namespace ProjectW.MilestonePrototype
                 scroll.Add(Text($"규모 {opportunity.Scale}단계 · 기본 {opportunity.PlannedDurationDays}일 · 투입 목표 {game.Company.ProjectEffort}%", "body"));
                 scroll.Add(Text($"요구 생산력  {opportunity.RequiredCapacity}", "body"));
             }
+            if (opportunity.Kind == CompanyOpportunityKind.Contract)
+                scroll.Add(Text(game.OfferForecast(opportunity), "body"));
             scroll.Add(Text("비용  " + MilestoneSimulation.Woon(opportunity.Cost), "summary-title"));
             scroll.Add(Text("보상/조달  " + MilestoneSimulation.Woon(opportunity.Reward), "summary-title"));
             if (!string.IsNullOrEmpty(opportunity.SponsorAttribution)) scroll.Add(Text("협업 콘텐츠 · " + opportunity.SponsorAttribution, "caption"));
@@ -697,6 +700,83 @@ namespace ProjectW.MilestonePrototype
                 markets.Add(market);
             }
             pageContent.Add(markets);
+        }
+
+        private void AddContractDesk()
+        {
+            var summary = Section("계약과 인력", game.Workload());
+            TaskScheduleEstimate[] plan = null;
+            summary.Add(Text(game.MissedSummary, "muted"));
+            CompanyAction(summary, "인력 채용", ShowRecruitmentPopup);
+            pageContent.Add(summary);
+            for (int i = 0; i < game.Groups.Count; i++)
+            {
+                WorkGroup work = game.Groups[i];
+                var offer = game.Referral(work);
+                if (offer != null)
+                {
+                    var proposal = Section(work.OffersSupport ? "유상 유지보수 · 30일마다 3회 (회당 금액)" : "추가 개발", work.Name);
+                    proposal.Add(Text(game.Date(offer.Expires) + "까지 · " + MilestoneSimulation.Woon(offer.Reward), "summary-title"));
+                    proposal.Add(Text(game.OfferForecast(offer), "body"));
+                    void Reply(bool accept)
+                    {
+                        if (game.DecideReferral(work, accept)) SaveAndRefresh("overview");
+                    }
+                    var actions = Box("button-row");
+                    CompanyAction(actions, "수락", () => Reply(true));
+                    CompanyAction(actions, "거절", () => Reply(false));
+                    proposal.Add(actions);
+                    pageContent.Add(proposal);
+                }
+                if (work.NextSupportDay > game.Day && game.Client(work.ClientId)?.Active == true)
+                    summary.Add(Text(work.Name + " · 다음 유지보수 " + game.Date(work.NextSupportDay), "muted"));
+                if (!work.InBreach)
+                {
+                    if (work.RiskReported && work.State != WorkState.Complete && work.State != WorkState.Failed)
+                        summary.Add(Text("납기 위험 · " + work.Name + " · " + game.ContractForecast(work, plan ??= game.BuildPrioritySchedule()), "warning-text"));
+                    continue;
+                }
+                var card = Section("계약 불이행 · " + work.LateDays + "일째", work.Name);
+                card.Add(Text("누적 지체상금 " + MilestoneSimulation.Woon(work.Damages) +
+                    " · 야근 수당 " + MilestoneSimulation.Woon(work.NightPay), "warning-text"));
+                card.Add(Text(game.ContractForecast(work, plan ??= game.BuildPrioritySchedule()), "body"));
+                card.Add(Text("최우선 · 야근 산출 +30%, 피로 +5, 불만 +3 · 15일째 거래 중단", "muted"));
+                foreach (WorkTask task in game.Tasks)
+                {
+                    if (task.GroupId != work.Id || !game.CrisisActionAvailable(task)) continue;
+                    card.Add(Text(task.Name + " · " + RoleLabel(task.RequiredRole) + " · " +
+                        (task.AssignedCharacter < 0 ? "미배정" : game.Crew[task.AssignedCharacter].Name) +
+                        $" · 잔여 {task.RemainingWork:0.#}인일", "body"));
+                    var actions = Box("button-row");
+                    CompanyAction(actions, task.SupportDay == game.Day ? "오늘 지원 예약됨" :
+                        "외부 지원 1인일 · " + MilestoneSimulation.Woon(game.SupportCost),
+                        () => { if (game.OrderSupport(task)) SaveAndRefresh("overview"); },
+                        task.SupportDay != game.Day && !game.IsCompanyHoliday(game.Day) && game.Resources >= game.SupportCost);
+                    CompanyAction(actions, "즉시 채용 · " + MilestoneSimulation.Woon(game.UrgentHiringCost),
+                        () => { if (game.HireImmediately(task)) SaveAndRefresh("overview"); },
+                        game.CanHireImmediately(task));
+                    card.Add(actions);
+                }
+                CompanyAction(card, "자금 조달 검토", () => { financeView = 2; OpenManagement("finance"); });
+                CompanyAction(card, "배상 해지 검토", () => ConfirmTermination(work));
+                pageContent.Add(card);
+            }
+        }
+
+        private void ConfirmTermination(WorkGroup work)
+        {
+            var overlay = Box("modal-overlay");
+            var dialog = CreatePopupLayout("배상 해지", work.Name, out ScrollView scroll, out VisualElement footer);
+            scroll.Add(Text("즉시 " + MilestoneSimulation.Woon(MilestoneSimulation.TerminationFee(work)) +
+                "을 추가 배상하고 계약 대금을 포기합니다. 거래가 중단되며 이미 낸 비용은 반환되지 않습니다.", "body"));
+            CompanyAction(footer, "해지 확정", () =>
+            {
+                if (!game.TerminateContract(work)) return;
+                ClosePopup(overlay);
+                SaveAndRefresh("overview");
+            });
+            CompanyAction(footer, "취소", () => ClosePopup(overlay));
+            ShowModal(overlay, dialog);
         }
 
         private void ConfirmCompanyEnd(string reason)

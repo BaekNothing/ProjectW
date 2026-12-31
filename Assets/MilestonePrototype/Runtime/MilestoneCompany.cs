@@ -260,7 +260,7 @@ namespace ProjectW.MilestonePrototype
             int maximumScale = Math.Max(1, Math.Min(marketScale,
                 availableCapacity / Math.Max(1, definition.ContractCapacity)));
             if (kind == CompanyOpportunityKind.Contract)
-                maximumScale = Math.Min(maximumScale, 1 + Company.Research[industry].Performance);
+                maximumScale = Math.Min(3, 1 + Company.Research[industry].Performance);
             int accessibleScale = ProjectScaleFromRoll(Company.Next(100), maximumScale);
             int plannedDuration = ProjectDurationDays(accessibleScale, definition.WorkDays, Company.Next(100));
             if (kind == CompanyOpportunityKind.Service) plannedDuration = Math.Max(45, plannedDuration);
@@ -429,6 +429,7 @@ namespace ProjectW.MilestonePrototype
             {
                 if (accept) return SubmitQuote(0);
                 Company.Pending = null;
+                MissContract(opportunity);
                 SalesResult(CompanyOpportunityName(opportunity) + " · 입찰 포기");
                 return true;
             }
@@ -436,6 +437,7 @@ namespace ProjectW.MilestonePrototype
             if (!accept || Day > opportunity.Expires)
             {
                 Company.Pending = null;
+                MissContract(opportunity);
                 RecordCompanyEvent(name + " 거절");
                 return true;
             }
@@ -484,7 +486,7 @@ namespace ProjectW.MilestonePrototype
             return total;
         }
 
-        private void CreateCompanyWork(CompanyOpportunity opportunity, string name)
+        private WorkGroup CreateCompanyWork(CompanyOpportunity opportunity, string name, bool preview = false)
         {
             CompanyIndustry industry = CompanyRules.Industries[opportunity.Industry];
             string id = opportunity.Id;
@@ -501,8 +503,8 @@ namespace ProjectW.MilestonePrototype
                 CompanyKind = opportunity.Kind, CompanyIndustry = opportunity.Industry, ClientId = opportunity.ClientId,
                 CompanyScale = Math.Max(1, opportunity.Scale), CompanyPlannedDurationDays = duration,
                 SoftDeadline = Day + duration + buffer, HardDeadline = Day + duration + buffer + Math.Max(7, duration / 2),
-                RewardCredits = opportunity.Reward, SoftPenaltyCredits = opportunity.Reward / 10,
-                HardPenaltyCredits = opportunity.Reward / 4, Required = false,
+                RewardCredits = opportunity.Reward, SoftPenaltyCredits = contract ? 0 : opportunity.Reward / 10,
+                HardPenaltyCredits = contract ? 0 : opportunity.Reward / 4, Required = false,
                 PredecessorIds = Array.Empty<string>(), State = WorkState.Available, Priority = Groups.Count };
             Groups.Add(group);
             string[] stages = opportunity.Kind == CompanyOpportunityKind.Research ? industry.ResearchStages :
@@ -520,23 +522,38 @@ namespace ProjectW.MilestonePrototype
             // Nominal spans budget the work only. Dependencies determine actual start dates.
             int saving = opportunity.Kind == CompanyOpportunityKind.Research ? 0 :
                 Company.Technology[opportunity.Industry] / 3 + (contract ? asset.Productivity : 0);
+            bool split = contract && opportunity.Scale >= 2 && stages.Length >= 3;
             for (int i = 0; i < stages.Length; i++)
             {
+                bool branch = split && i > 0 && i < stages.Length - 1;
                 int role = roles != null && i < roles.Length ? roles[i] : (i == 0 ? (int)WorkRole.Management : i == stages.Length - 1 ? (int)WorkRole.Analysis : (int)WorkRole.Tech);
                 int competency = competencies != null && i < competencies.Length ? competencies[i] : (role == (int)WorkRole.Tech ? 0 : role == (int)WorkRole.Analysis ? 1 : 5);
                 int effort = StageWork(duration, stages.Length, i);
+                if (branch) effort *= opportunity.Scale;
+                if (split && i == stages.Length - 1 && opportunity.Scale >= 3)
+                    Tasks.Add(new WorkTask { Id = id + "-infra", GroupId = id, Name = "인프라 구축",
+                        Required = true, RequiredRole = WorkRole.Tech, RequiredCompetencies = new[] { 0 },
+                        MinimumCompetencies = new[] { 3 }, TargetEffort = Company.ProjectEffort,
+                        StageOpenDay = Day + 1, StageTargetDay = Day + duration * 3 / 4,
+                        Deadline = group.HardDeadline, PrerequisiteId = id + "-0",
+                        RequiredWork = StageWork(duration, stages.Length, 1) * 2, State = TaskState.Locked });
                 Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i],
+                    IntegrationGate = split && i == stages.Length - 1,
                     TargetEffort = opportunity.Effort > 0 ? opportunity.Effort : Company.ProjectEffort,
-                    StageOpenDay = Day + i,
+                    StageOpenDay = Day + (branch ? 1 : i),
                     StageTargetDay = Day + (i + 1) * duration / stages.Length - 1, GroupId = id,
                     Required = true, RequiredRole = (WorkRole)role,
                     RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
                     RequiredWork = Math.Max(duration >= 36 ? (effort + 1) / 2 : 1, effort - saving),
-                    Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (i - 1),
+                    Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (branch ? 0 : i - 1),
                     Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
             }
-            UpdateResearchDeadline(group);
-            RefreshStates();
+            if (!preview)
+            {
+                UpdateResearchDeadline(group);
+                RefreshStates();
+            }
+            return group;
         }
 
         // Remove saved calendar gates too. Keep a one-day handoff and all explicit reservations.
@@ -545,7 +562,17 @@ namespace ProjectW.MilestonePrototype
             for (int i = 1; i < stages.Count; i++)
             {
                 WorkTask stage = stages[i], previous = stages[i - 1];
-                if (stage.StartedDay > 0 || stage.PrerequisiteId != previous.Id) continue;
+                if (stage.StartedDay > 0 || stage.State == TaskState.Complete) continue;
+                if (stage.IntegrationGate)
+                {
+                    int last = 0;
+                    foreach (WorkTask input in stages)
+                        if (input != stage) last = Math.Max(last, Math.Max(input.CompletedDay, input.StageOpenDay));
+                    stage.StageOpenDay = last + 1;
+                    continue;
+                }
+                if (stage.PrerequisiteId == stages[0].Id) previous = stages[0];
+                if (stage.PrerequisiteId != previous.Id) continue;
                 stage.StageOpenDay = Math.Max(previous.CompletedDay, previous.StageOpenDay) + 1;
             }
         }
@@ -762,7 +789,7 @@ namespace ProjectW.MilestonePrototype
             if (group.CompanyKind == CompanyOpportunityKind.Contract)
             {
                 if (group.AcceptedPartial && group.FinalQuality < group.ExpectedQuality) ChangeDeliveryTrust(group, 15);
-                else if (!group.DeliveryExtended || group.FinalQuality >= group.ExpectedQuality) ChangeDeliveryTrust(group, -5);
+                else if (group.LateDays == 0 && (!group.DeliveryExtended || group.FinalQuality >= group.ExpectedQuality)) ChangeDeliveryTrust(group, -5);
                 DeliverContract(group);
                 ResearchAsset product = Company.Research[industry];
                 product.Contracts++;
@@ -894,6 +921,7 @@ namespace ProjectW.MilestonePrototype
             if (Company.InsolventSince > 0 && Day - Company.InsolventSince >= CompanyRules.InsolvencyGraceDays)
                 EndCompany("부도");
             if (IsLost) return;
+            AdvanceClientWork();
             ReviewMilestones();
             ReviewFunding();
             FinancialNews();

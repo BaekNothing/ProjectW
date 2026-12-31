@@ -710,8 +710,9 @@ namespace ProjectW.MilestonePrototype
                 {
                     int delta = game.NextSettlement().SettlementDelta;
                     string sign = delta > 0 ? "+" : "";
-                    settlementLabel.EnableInClassList("is-deficit", delta < 0);
-                    settlementLabel.text = $"{game.Date(game.NextPayrollDay)} 예상 {sign}{MilestoneSimulation.Woon(delta)} · {game.CashRunway()}";
+                    string crisis = game.CrisisSummary();
+                    settlementLabel.EnableInClassList("is-deficit", delta < 0 || crisis.Length > 0);
+                    settlementLabel.text = crisis.Length > 0 ? crisis : $"{game.Date(game.NextPayrollDay)} 예상 {sign}{MilestoneSimulation.Woon(delta)} · {game.CashRunway()}";
                 }
             }
             nextDayButton.SetEnabled(!game.IsLost && !popupPaused &&
@@ -1269,6 +1270,13 @@ namespace ProjectW.MilestonePrototype
                     ? $"예상 {projection.EndDayExclusive - 1 - task.Deadline}일 지연"
                     : "예상 범위 내"));
             scroll.Add(metrics);
+            if (game.IsCompany && work != null && work.HasDeliverable &&
+                work.CompanyKind == CompanyOpportunityKind.Contract && !work.RewardClaimed && work.State != WorkState.Failed)
+            {
+                scroll.Add(Text(game.ContractForecast(work, game.BuildPrioritySchedule()), "body"));
+                if (work.InBreach)
+                    CompanyAction(scroll, "계약 불이행 · 비상 대응", () => { ClosePopup(overlay); OpenManagement("dashboard"); });
+            }
 
             var assignment = Section("배치", owner);
             assignment.Add(Text($"필요 역할  {RoleLabel(task.RequiredRole)} · " +
@@ -1281,7 +1289,11 @@ namespace ProjectW.MilestonePrototype
                 ? null
                 : game.Tasks.FirstOrDefault(item => item.Id == task.PrerequisiteId);
             var dependency = Section("선행 조건",
-                prerequisite == null ? "없음" : prerequisite.Name);
+                task.IntegrationGate ? "구현 작업 전체 완료 후 검수" : prerequisite == null ? "없음" : prerequisite.Name);
+            if (task.IntegrationGate)
+                foreach (WorkTask input in game.Tasks)
+                    if (input.GroupId == task.GroupId && input != task && input != prerequisite)
+                        dependency.Add(Text(input.Name + " · " + StateLabel(input.State), "body"));
             if (prerequisite != null)
                 dependency.Add(Text($"{StateLabel(prerequisite.State)} · " +
                                     $"진척 {prerequisite.Completion * 100f:0}%", "body"));
@@ -1503,6 +1515,12 @@ namespace ProjectW.MilestonePrototype
             CrewMember crew = game.Crew[crewIndex];
             CrewOperatingPolicy policy = game.CrewPolicy(crewIndex);
             var card = Section(crew.PersonnelName, $"{crew.Personality} · {RoleLabel(crew.Specialty)} 담당");
+            if (game.IsCompany && !crew.Representative && !crew.Departed)
+            {
+                card.Add(Text("팀장에게 위임하면 전체 자동 배정을 꺼도 해당 직무를 팀원 우선으로 배정합니다.", "caption"));
+                CompanyAction(card, RoleLabel(crew.Specialty) + (crew.TeamLead ? " 팀장 위임 해제" : " 팀장으로 지정"),
+                    () => { if (game.ToggleLead(crew)) SaveAndRefresh("crew"); });
+            }
             if (game.IsCompany && crew.Representative && !crew.Departed)
             {
                 string health = crew.Health <= 20 ? "위험" : crew.Health <= 40 ? "주의" : crew.Health <= 70 ? "회복 필요" : "양호";
@@ -1515,6 +1533,7 @@ namespace ProjectW.MilestonePrototype
                         crew.ExecutiveMode == executiveMode, () => { if (game.SetExecutiveMode(executiveMode)) SaveAndRefresh("crew"); });
                 }
                 card.Add(modes);
+                card.Add(Text("경영 전담 시 신규 영업 상담 완료 시점의 기본 수주율 +10%p (상한 적용)", "caption"));
                 int allowance = game.CurrentBaseSalary(crew);
                 card.Add(Text($"대표 월 수당 · {MilestoneSimulation.Woon(allowance)} · 매월 24일 지급", "summary-title"));
                 var pay = Box("management-actions");
@@ -3166,7 +3185,7 @@ namespace ProjectW.MilestonePrototype
             scroll.Add(Text(work.DueQuality < work.ExpectedQuality ? "기대 미달로 이 분야 견적 수주율 −15%p" : "기대 충족 · 납기 지연 없음", "muted"));
             scroll.Add(Text($"연장 협상 · {game.Date(work.ExtensionDay)}까지 작업을 계속하고 완성본으로 다시 평가합니다.", "body"));
             scroll.Add(Text($"목표 투입 {last.EffortPercent}% · 납기일과 동일한 품질 보정 {work.QualityAdjustment:+#;-#;0}% 적용", "muted"));
-            scroll.Add(Text("지연으로 이 분야 견적 수주율 −10%p · 기대 충족 시 5%p 회복 · 연장 기한 초과 시 계약 실패", "muted"));
+            scroll.Add(Text("지연으로 이 분야 견적 수주율 −10%p · 기대 충족 시 5%p 회복 · 연장 기한 초과 시 강제 야근 및 매일 0.5~3% 지체상금", "muted"));
             void Decide(bool extend)
             {
                 if (!game.ResolveDelivery(work, extend)) return;
@@ -3945,7 +3964,7 @@ namespace ProjectW.MilestonePrototype
 
         private string WorkCloser(List<WorkTask> tasks, WorkGroup work)
         {
-            if (work.State == WorkState.Failed) return "마감 실패";
+            if (work.State == WorkState.Failed) return work.LateDays > 0 ? "배상 해지" : "마감 실패";
             int latest = 0;
             string actor = work.State == WorkState.Complete ? "SYSTEM" : "진행 중";
             foreach (WorkTask task in tasks)
@@ -3960,6 +3979,9 @@ namespace ProjectW.MilestonePrototype
 
         private static string WorkHistoryEvaluation(WorkGroup work, int endDay)
         {
+            if (work.LateDays > 0)
+                return (work.InBreach ? "비상근무" : work.State == WorkState.Failed ? "배상 해지" : "지연 납품") +
+                    " · " + work.LateDays + "일 · 지체상금 " + MilestoneSimulation.Woon(work.Damages);
             if (work.State == WorkState.Failed) return "하드 마감 초과 · 미완료 종료";
             if (work.State != WorkState.Complete) return "진행 중 · 결과 평가 대기";
             if (work.PortfolioTarget) return "기초 연구 완료";
