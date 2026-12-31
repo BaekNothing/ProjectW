@@ -137,6 +137,65 @@ namespace ProjectW.MilestonePrototype.Tests
         private sealed class PopupTestWindow : EditorWindow { }
 
         [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator PopupButtonReleaseRequiresNewPressBeforeScrolling()
+        {
+            if (UnityEngine.SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                yield break;
+            var window = UnityEngine.ScriptableObject.CreateInstance<PopupTestWindow>();
+            try
+            {
+                window.ShowUtility();
+                var dialog = ProjectWUiController.CreatePopupLayout("Test", "", out var body, out _);
+                window.rootVisualElement.Add(dialog);
+                body.style.height = 120;
+                int clicks = 0;
+                int moves = 0;
+                var button = new Button(() => clicks++);
+                button.style.height = 50;
+                button.RegisterCallback<PointerMoveEvent>(_ => moves++, TrickleDown.TrickleDown);
+                body.Add(button);
+                body.Add(new VisualElement { style = { height = 600 } });
+                yield return null;
+                yield return null;
+
+                var touch = new UnityEngine.Touch { fingerId = 0, position = button.worldBound.center,
+                    phase = UnityEngine.TouchPhase.Began };
+                void Send(EventBase evt)
+                {
+                    using (evt)
+                    {
+                        evt.target = button;
+                        button.SendEvent(evt);
+                    }
+                }
+                Send(PointerDownEvent.GetPooled(touch, UnityEngine.EventModifiers.None));
+                touch.phase = UnityEngine.TouchPhase.Ended;
+                Send(PointerUpEvent.GetPooled(touch, UnityEngine.EventModifiers.None));
+                Assert.That(clicks, Is.EqualTo(1));
+                var offset = body.scrollOffset;
+                touch.position += UnityEngine.Vector2.up * 80;
+                touch.phase = UnityEngine.TouchPhase.Moved;
+                Send(PointerMoveEvent.GetPooled(touch, UnityEngine.EventModifiers.None));
+                Assert.That(moves, Is.Zero);
+                Assert.That(body.scrollOffset, Is.EqualTo(offset));
+
+                touch.position = button.worldBound.center;
+                touch.phase = UnityEngine.TouchPhase.Began;
+                Send(PointerDownEvent.GetPooled(touch, UnityEngine.EventModifiers.None));
+                touch.phase = UnityEngine.TouchPhase.Moved;
+                touch.position += UnityEngine.Vector2.up * 20;
+                Send(PointerMoveEvent.GetPooled(touch, UnityEngine.EventModifiers.None));
+                Assert.That(moves, Is.EqualTo(1));
+                touch.phase = UnityEngine.TouchPhase.Canceled;
+                Send(PointerCancelEvent.GetPooled(touch, UnityEngine.EventModifiers.None));
+                touch.phase = UnityEngine.TouchPhase.Moved;
+                Send(PointerMoveEvent.GetPooled(touch, UnityEngine.EventModifiers.None));
+                Assert.That(moves, Is.EqualTo(1));
+            }
+            finally { window.Close(); }
+        }
+
+        [UnityEngine.TestTools.UnityTest]
         public System.Collections.IEnumerator PopupWrapsAndScrollsWithoutMovingActions()
         {
             var dialog = ProjectWUiController.CreatePopupLayout("사업 기회", "실시간 콘텐츠 기술 연구",

@@ -9,6 +9,7 @@ using UnityEngine.AddressableAssets;
 using UnityEngine.AddressableAssets.ResourceLocators;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.UIElements;
+using PointerType = UnityEngine.UIElements.PointerType;
 
 namespace ProjectW.MilestonePrototype
 {
@@ -482,7 +483,7 @@ namespace ProjectW.MilestonePrototype
             header.Add(clear);
             notificationPanel.Add(header);
 
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            var scroll = CreatePopupScroll();
             scroll.AddToClassList("notification-history-body");
             scroll.style.flexGrow = 1f;
             if (notifications.Count == 0) scroll.Add(Empty("아직 도착한 알림이 없습니다."));
@@ -3509,13 +3510,41 @@ namespace ProjectW.MilestonePrototype
             pageTitle.text = title;
         }
 
+        private static ScrollView CreatePopupScroll()
+        {
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            // A touch ID can be reused at a distant position before the next down.
+            // Observe releases before a button click can replace the row or open another popup.
+            int activeTouch = -1;
+            scroll.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.pointerType == PointerType.touch && evt.isPrimary)
+                    activeTouch = evt.pointerId;
+            }, TrickleDown.TrickleDown);
+            scroll.RegisterCallback<PointerUpEvent>(evt =>
+            {
+                if (evt.pointerId == activeTouch) activeTouch = -1;
+            }, TrickleDown.TrickleDown);
+            scroll.RegisterCallback<PointerCancelEvent>(evt =>
+            {
+                if (evt.pointerId == activeTouch) activeTouch = -1;
+            }, TrickleDown.TrickleDown);
+            scroll.RegisterCallback<PointerMoveEvent>(evt =>
+            {
+                if (evt.pointerType != PointerType.touch || !evt.isPrimary) return;
+                if (evt.pointerId != activeTouch || evt.pressedButtons == 0)
+                    evt.StopPropagation();
+            }, TrickleDown.TrickleDown);
+            return scroll;
+        }
+
         // All popup-wide actions belong to the footer. Item controls stay with their rows.
         public static VisualElement CreatePopupLayout(string title, string subtitle,
             out ScrollView body, out VisualElement footer)
         {
             var dialog = Section(title, null);
             dialog.AddToClassList("popup-window");
-            body = new ScrollView(ScrollViewMode.Vertical);
+            body = CreatePopupScroll();
             body.AddToClassList("popup-body");
             body.style.flexGrow = 1f;
             if (!string.IsNullOrEmpty(subtitle)) body.Add(Text(subtitle, "muted"));
