@@ -751,7 +751,7 @@ namespace ProjectW.MilestonePrototype
         {
         }
 
-        public MilestoneSimulation(TaskSystemData data, int seed = 731, int foundingSize = 0)
+        public MilestoneSimulation(TaskSystemData data, int seed = 731, int foundingSize = 0, int purpose = 0)
         {
             TaskSystemDataLoader.Validate(data);
             random = data.Company == null ? new Random(seed) : new CompanyRandom(seed);
@@ -803,7 +803,7 @@ namespace ProjectW.MilestonePrototype
             if (!IsCompany) EnsurePlanningPipeline();
             int initialEmployees = IsCompany ? Math.Min(data.Crew.Length, CompanyRules.InitialEmployees) : data.Crew.Length;
             if (IsCompany && foundingSize > 0)
-                FoundCompany(new FoundingPlan(seed, foundingSize, Company.Market.Length));
+                FoundCompany(new FoundingPlan(seed, foundingSize, Company.Market.Length, purpose));
             else
                 for (int i = 0; i < initialEmployees; i++) Crew.Add(CloneCrewDefinition(data.Crew[i]));
             NormalizeCrewIds();

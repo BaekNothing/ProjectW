@@ -220,8 +220,31 @@ namespace ProjectW.MilestonePrototype
         public bool CanSellCompany => IsCompany && !IsLost && BusinessPhase == 4 && Company.Payable == 0 && CompanyValue >= 5000;
         public bool CanListCompany => CanSellCompany && CompanyValue >= 10000 && ActiveEmployees >= 6 && HasAccountant;
 
+        public const string TeamEnding = "대기업 팀 입사";
+        private bool TeamEligible => CompanyYears == 5 && ActiveEmployees >= 1 && ActiveEmployees <= 5;
+        public bool CanJoinTeam => IsCompany && !IsLost && Company.TeamOfferPending && TeamEligible;
+
+        public bool DeclineTeamOffer()
+        {
+            if (!CanJoinTeam) return false;
+            Company.TeamOfferPending = false;
+            RecordCompanyEvent("팀 입사 제안 거절 · 독립 경영 유지");
+            return true;
+        }
+
         private void ReviewMilestones()
         {
+            if (Company.TeamOfferPending && !TeamEligible)
+            {
+                Company.TeamOfferPending = false;
+                RecordCompanyEvent("대기업 팀 입사 제안 만료");
+            }
+            if (!Company.TeamOfferSeen && TeamEligible)
+            {
+                Company.TeamOfferSeen = Company.TeamOfferPending = true;
+                PublishNews("대기업의 팀 입사 제안", "신사업본부에서 대표와 팀원 전원을 한 팀으로 영입하고 싶다고 합니다. " +
+                    "만 6년이 되거나 재직자가 6명으로 늘기 전에 회사의 연대기 · 종료에서 결정하세요.");
+            }
             if (CompanyYears < 10) return;
             if (!Company.DecadeAnnounced)
             {

@@ -6,11 +6,21 @@ namespace ProjectW.MilestonePrototype
     // Preview generation never advances the campaign's simulation streams.
     internal sealed class FoundingPlan
     {
+        public const int Freelance = 1, Product = 2, Technical = 3;
+        public static int DefaultPurpose(int seed) => Freelance + (seed & int.MaxValue) % 3;
+        public readonly int Purpose, Age;
         public readonly string Title;
+        public static string Label(int purpose) => purpose == Freelance ? "대학 시절 외주" :
+            purpose == Product ? "꿈꾸던 서비스" : "퇴직 후 기술 창업";
+        public static string Focus(int direction) => direction == Freelance ? "외주" :
+            direction == Product ? "서비스" : direction == Technical ? "기술" : "탐색";
+        public static string Benefit(int direction) => direction == Freelance ? "외부 제안 가중치 +50%" :
+            direction == Product ? "내부 기획 가중치 +50% · 출시 가능 시 서비스 85%" :
+            direction == Technical ? "내부 기획 가중치 +50% · 출시 가능 시 연구 65%" : "기본 제안 비중";
         public readonly string[] Roles;
         public readonly int Capital, Share, Field, Boom, Slump, Technology, Clients;
 
-        public FoundingPlan(int seed, int size, int fields)
+        public FoundingPlan(int seed, int size, int fields, int purpose)
         {
             var world = new CompanyRandom(seed);
             Boom = world.Next(10007) % fields;
@@ -18,30 +28,30 @@ namespace ProjectW.MilestonePrototype
             var team = new CompanyRandom(unchecked(seed + size * 1907));
             Field = (world.Next(10037) + size) % fields;
             Share = size == 1 ? 100 : size == 2 ? 60 : 40;
-            // Consecutive run IDs use a fixed stride. Mix beyond the first LCG sample.
-            team.Next(100);
-            team.Next(100);
-            int story = (team.Next(1 << 30) >> 12) % 3;
-            if (size == 1)
+            Purpose = purpose >= Freelance && purpose <= Technical ? purpose : DefaultPurpose(seed);
+            if (Purpose == Freelance)
             {
-                Capital = 50 + team.Next(251);
-                if (story == 0) { Title = "퇴직금으로 시작한 개발자"; Roles = new[] { "개발" }; Technology = 1; }
-                else if (story == 1) { Title = "영업팀장의 독립"; Roles = new[] { "영업" }; Clients = 2; }
-                else { Title = "연구실에서 나온 특허"; Roles = new[] { "연구" }; Technology = 2; }
+                Title = size == 1 ? "수업 사이에 맡던 홈페이지 제작" : size == 2 ? "단골이 생긴 과 동기 둘" : "외주로 독립한 개발 동아리";
+                Roles = size == 1 ? new[] { "개발" } : size == 2 ? new[] { "개발", "영업" } : new[] { "개발", "개발", "디자인" };
+                Age = 23;
+                Capital = 100 * size + team.Next(81);
+                Clients = 2;
             }
-            else if (size == 2)
+            else if (Purpose == Product)
             {
-                Capital = 180 + team.Next(321);
-                if (story == 0) { Title = "전 직장 동료의 제안"; Roles = new[] { "개발", "영업" }; Clients = 1; }
-                else if (story == 1) { Title = "제품을 꿈꾸는 두 사람"; Roles = new[] { "기획", "개발" }; Technology = 1; }
-                else { Title = "기술 연구소 분사"; Roles = new[] { "연구", "개발" }; Technology = 2; }
+                Title = size == 1 ? "혼자 만든 앱의 첫 사업화" : size == 2 ? "제품을 꿈꾸는 두 사람" : "사이드 프로젝트의 독립";
+                Roles = size == 1 ? new[] { "개발" } : size == 2 ? new[] { "기획", "개발" } : new[] { "기획", "개발", "디자인" };
+                Age = 30;
+                Capital = 140 * size + team.Next(151);
+                Technology = 1;
             }
             else
             {
-                Capital = 300 + team.Next(701);
-                if (story == 0) { Title = "개발자 셋의 동반 퇴사"; Roles = new[] { "개발", "개발", "개발" }; Technology = 2; }
-                else if (story == 1) { Title = "대학 동아리 창업"; Roles = new[] { "개발", "기획", "디자인" }; Capital = 90 + team.Next(91); Technology = 1; }
-                else { Title = "베테랑들의 재도전"; Roles = new[] { "영업", "기획", "개발" }; Clients = 2; }
+                Title = size == 1 ? "퇴직금으로 시작한 개발자" : size == 2 ? "전 직장 연구 동료의 제안" : "베테랑들의 재도전";
+                Roles = size == 1 ? new[] { "개발" } : size == 2 ? new[] { "연구", "개발" } : new[] { "연구", "개발", "영업" };
+                Age = 45;
+                Capital = 200 * size + team.Next(401);
+                Technology = 2;
             }
         }
 
@@ -51,7 +61,7 @@ namespace ProjectW.MilestonePrototype
             {
                 string team = Roles[0];
                 for (int i = 1; i < Roles.Length; i++) team += " / " + Roles[i];
-                return Title + " · " + team + " · 대표 지분 " + Share + "%";
+                return Title + " · " + Label(Purpose) + " · " + team + " · 대표 지분 " + Share + "%";
             }
         }
     }
@@ -61,6 +71,15 @@ namespace ProjectW.MilestonePrototype
         public void PrepareFoundingPolicy()
         {
             Company.ChoosingPolicy = true;
+            if (Company.FoundingPurpose != 0)
+            {
+                bool freelance = Company.FoundingPurpose == FoundingPlan.Freelance;
+                Company.DefaultEffort = freelance ? 100 : Company.FoundingPurpose == FoundingPlan.Product ? 120 : 140;
+                Company.SalesMode = freelance ? 1 : 0;
+                Company.SalesChannel = 0;
+                Company.SalesTarget = 0;
+                return;
+            }
             var choices = new CompanyRandom(Company.Seed ^ 0x34d72);
             Company.DefaultEffort = 100 + choices.Next(17) * 10;
             int mode = choices.Next(5);
@@ -74,6 +93,8 @@ namespace ProjectW.MilestonePrototype
         private void FoundCompany(FoundingPlan plan)
         {
             Resources = plan.Capital;
+            Company.FoundingPurpose = Company.Direction = plan.Purpose;
+            if (plan.Purpose == FoundingPlan.Product) Company.Research[plan.Field].Commercial = 1;
             Company.FounderShare = plan.Share;
             Company.PrimaryIndustry = plan.Field + 1;
             Company.Experience[plan.Field] = 1;
@@ -100,6 +121,7 @@ namespace ProjectW.MilestonePrototype
                 if (template == null) member.Id = "founder-" + i;
                 member.Specialty = specialty;
                 member.FoundingMember = true;
+                member.EntryAge = plan.Age + i;
                 member.Representative = i == 0;
                 member.Memo = (i == 0 ? "대표" : "공동창업자") + " · " + role;
                 member.Competencies[(int)specialty] = Math.Max(6, member.Competencies[(int)specialty]);
@@ -107,6 +129,21 @@ namespace ProjectW.MilestonePrototype
                 if (role == "기획") { member.Competencies[2] = 7; member.Competencies[1] = 6; member.Competencies[5] = 5; }
                 Crew.Add(member);
             }
+        }
+
+        private void RecordDirection(int direction)
+        {
+            if (Company.Direction == direction)
+            {
+                Company.DirectionStreak = 0;
+                return;
+            }
+            Company.DirectionStreak = Company.RecentDirection == direction ? Company.DirectionStreak + 1 : 1;
+            Company.RecentDirection = direction;
+            if (Company.DirectionStreak < 3) return;
+            Company.Direction = direction;
+            Company.DirectionStreak = 0;
+            RecordCompanyEvent("기업 경향 전환 · " + FoundingPlan.Focus(direction) + " 중심");
         }
 
         public bool MarketWorkActive(CompanyOpportunityKind kind)
@@ -201,6 +238,13 @@ namespace ProjectW.MilestonePrototype
                 PlannedDurationDays = ProjectDurationDays(1, industry.WorkDays, Company.Next(100)),
                 Reward = Math.Max(1, industry.ContractReward * demand / 100 * (channel == 1 ? 120 : 100) / 100),
                 BidChance = Math.Max(20, Math.Min(90, chance)) };
+            if (channel == 0 && Company.Next(100) < 60)
+            {
+                Company.Pending.SoloJob = true;
+                Company.Pending.RequiredCapacity = 1;
+                Company.Pending.PlannedDurationDays = 10;
+                Company.Pending.Reward = 30 + 10 * Company.Next(4);
+            }
             IdentifyClient(Company.Pending);
             SalesResult(group.Name + " 완료 · 담당 영업 역량 " + skill + " · " + CompanyOpportunityName(Company.Pending));
         }
@@ -354,37 +398,56 @@ namespace ProjectW.MilestonePrototype
                 (fields.Length > 1 ? "    ·    불황  " + fields[slump].Name : ""),
                 out ScrollView scroll, out VisualElement footer);
             scroll.Add(Text("다음 화면에서 함께할 창업자 중 대표를 고릅니다. 창업 멤버는 기본급의 절반을 받습니다. 전문 분야는 경험 1로 시작합니다.", "body"));
-            for (int size = 1; size <= 3; size++)
+            var choices = Box("company-section-tabs");
+            var cards = new VisualElement();
+            scroll.Add(choices);
+            scroll.Add(cards);
+            void Preview(int purpose)
             {
-                int selected = size;
-                var plan = new FoundingPlan(game.Company.Seed, size, fields.Length);
-                var card = Section(size + "인 창업", plan.Summary);
-                card.Add(Text("자본 " + MilestoneSimulation.Woon(plan.Capital) + " · 월 기본급 합계 " +
-                    MilestoneSimulation.Woon(size * (game.InitialBaseSalary / 2)), "body"));
-                card.Add(Text(fields[plan.Field].Name + " 전문 · 기술 " + plan.Technology + "단계 · 거래처 " + plan.Clients + "곳", "body"));
-                CompanyAction(card, size + "인 팀으로 창업", () =>
+                choices.Clear();
+                cards.Clear();
+                for (int i = FoundingPlan.Freelance; i <= FoundingPlan.Technical; i++)
                 {
-                    if (!game.Company.ChoosingTeam) return;
-                    var startup = new MilestoneSimulation(TaskSystemDataLoader.Load(), game.Company.Seed, selected);
-                    startup.Company.RunId = game.Company.RunId;
-                    startup.Company.Name = game.Company.Name;
-                    startup.PrepareFoundingPolicy();
-                    startup.SetAutomaticOperations(automationEnabled);
-                    if (!ProjectWSaveStore.SaveCampaign(CampaignSaveKey, startup.CreateSnapshot()))
+                    int choice = i;
+                    PolicyChoice(choices, FoundingPlan.Label(i), purpose == i, () => Preview(choice));
+                }
+                string story = purpose == FoundingPlan.Freelance ? "재학 중 만난 단골 두 곳과 독립합니다." :
+                    purpose == FoundingPlan.Product ? "전문 분야의 상용화 1단계로 시작해 첫 연구 후 바로 서비스를 개발할 수 있습니다." :
+                    "퇴직금과 실무 기술을 바탕으로 연구를 이어갑니다.";
+                cards.Add(Text(story + " " + FoundingPlan.Benefit(purpose), "body"));
+                for (int size = 1; size <= 3; size++)
+                {
+                    int selected = size;
+                    var plan = new FoundingPlan(game.Company.Seed, size, fields.Length, purpose);
+                    var card = Section(size + "인 창업", plan.Summary);
+                    card.Add(Text(plan.Age + "세부터 · 자본 " + MilestoneSimulation.Woon(plan.Capital) + " · 월 기본급 합계 " +
+                        MilestoneSimulation.Woon(size * (game.InitialBaseSalary / 2)), "body"));
+                    card.Add(Text(fields[plan.Field].Name + " 전문 · 기술 " + plan.Technology + "단계 · 거래처 " + plan.Clients + "곳", "body"));
+                    CompanyAction(card, size + "인 팀으로 창업", () =>
                     {
-                        scroll.Add(Text("저장하지 못했습니다. 저장 공간을 확인하고 다시 선택해 주세요.", "body"));
-                        return;
-                    }
-                    game = startup;
-                    ResetNotificationTracking();
-                    ClosePopup(overlay);
-                    companyOverviewSection = "dashboard";
-                    simulatedDayElapsed = 0f;
-                    lastAutomationUpdateAt = UnityEngine.Time.unscaledTime;
-                    Navigate("codex");
-                });
-                scroll.Add(card);
+                        if (!game.Company.ChoosingTeam) return;
+                        var startup = new MilestoneSimulation(TaskSystemDataLoader.Load(), game.Company.Seed, selected, plan.Purpose);
+                        startup.Company.RunId = game.Company.RunId;
+                        startup.Company.Name = game.Company.Name;
+                        startup.PrepareFoundingPolicy();
+                        startup.SetAutomaticOperations(automationEnabled);
+                        if (!ProjectWSaveStore.SaveCampaign(CampaignSaveKey, startup.CreateSnapshot()))
+                        {
+                            scroll.Add(Text("저장하지 못했습니다. 저장 공간을 확인하고 다시 선택해 주세요.", "body"));
+                            return;
+                        }
+                        game = startup;
+                        ResetNotificationTracking();
+                        ClosePopup(overlay);
+                        companyOverviewSection = "dashboard";
+                        simulatedDayElapsed = 0f;
+                        lastAutomationUpdateAt = UnityEngine.Time.unscaledTime;
+                        Navigate("codex");
+                    });
+                    cards.Add(card);
+                }
             }
+            Preview(FoundingPlan.DefaultPurpose(game.Company.Seed));
             footer.Add(Text("첫 연구를 마친 분야에서 외주와 투자가 열립니다.", "muted"));
             ShowModal(overlay, dialog);
         }
@@ -451,7 +514,7 @@ namespace ProjectW.MilestonePrototype
             int primary = state.PrimaryIndustry, mode = state.SalesMode, target = state.SalesTarget, channel = state.SalesChannel;
             var overlay = Box("modal-overlay");
             var dialog = CreatePopupLayout(initial ? "창업 정책 설정" : "경영 정책",
-                initial ? "무작위 추천 정책입니다. 창업 전 자유롭게 변경하세요." : "주력 분야의 제안과 내부 기획 가중치 +50%  ·  회사에서 언제든 변경 가능",
+                initial ? "창업 목적에 맞춘 추천 정책입니다. 자유롭게 변경하세요." : "주력 분야의 제안과 내부 기획 가중치 +50%  ·  회사에서 언제든 변경 가능",
                 out ScrollView scroll, out VisualElement footer);
             int representative = game.RepresentativeIndex;
             var leaders = Box("company-section-tabs");
@@ -541,6 +604,9 @@ namespace ProjectW.MilestonePrototype
                 desk.Add(Text(SalesTiming(company.SalesMode) + " · 다음 자동 영업 " +
                     game.Date(Math.Max(company.NextSalesDay, game.Day)) + " 이후 · " + Targets[company.SalesTarget], "body"));
             if (!string.IsNullOrEmpty(company.FoundingStory)) desk.Add(Text(company.FoundingStory, "muted"));
+            desk.Add(Text("현재 경향 · " + FoundingPlan.Focus(company.Direction) + " · " + FoundingPlan.Benefit(company.Direction), "body"));
+            desk.Add(Text("납품은 외주, 출시와 상용화는 서비스, 그 외 개량은 기술 실적입니다. 같은 방향으로 3회 연속 성공하면 경향이 바뀝니다." +
+                (company.DirectionStreak > 0 ? " 현재 " + FoundingPlan.Focus(company.RecentDirection) + " " + company.DirectionStreak + "/3" : ""), "muted"));
             if (!string.IsNullOrEmpty(company.SalesReport)) desk.Add(Text(company.SalesReport, "muted"));
             int field = company.PrimaryIndustry - 1;
             if (game.MarketWorkActive(CompanyOpportunityKind.Prospecting))
@@ -556,6 +622,7 @@ namespace ProjectW.MilestonePrototype
                     "곳 · 영업도 직원의 근무 시간을 씁니다.", "body"));
                 if (company.Research[field].TrustPenalty > 0)
                     desk.Add(Text($"납품 신뢰 하락 · 견적 수주율 −{company.Research[field].TrustPenalty}%p · 정상 납품 시 5%p 회복", "muted"));
+                desk.Add(Text("외주 사이트 공고의 60%는 1인 단순 작업입니다. 기본 5인일 · 표준 견적 300만~600만 WN", "muted"));
                 CompanyAction(desk, "플랫폼 탐색 · 1인일 · 무료", () => BeginSales(field, 0));
                 CompanyAction(desk, "기업 방문 · 3인일 · 200,000 WN", () => BeginSales(field, 1), game.Resources >= 2);
                 CompanyAction(desk, "거래처 소개 · 2인일 · 무료", () => BeginSales(field, 2), company.Clients[field] > 0 || company.Connections > 0);
@@ -629,6 +696,7 @@ namespace ProjectW.MilestonePrototype
             else
             {
                 scroll.Add(Text(game.Company.SalesReport, "body"));
+                if (offer.SoloJob) scroll.Add(Text("외주 사이트 · 1인 단순 작업 · 개발 1단계 · 기본 5인일", "body"));
                 scroll.Add(Text($"시장 수요 {offer.MarketDemand} · 예상 {offer.PlannedDurationDays}일 · 요구 생산력 {offer.RequiredCapacity}", "body"));
                 scroll.Add(Text("표준 견적 기준 · " + game.OfferForecast(offer), "body"));
                 scroll.Add(Text("견적은 한 번만 제출합니다. 수주하면 업무 일정에 계약이 추가되며 대금은 납품 후 매월 24일에 받습니다. 투입 목표를 높여도 계약 납기는 그대로입니다.", "body"));

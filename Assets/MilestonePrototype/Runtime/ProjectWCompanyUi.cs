@@ -461,6 +461,16 @@ namespace ProjectW.MilestonePrototype
             }
             var ending = Section("기업의 다음 장", $"창업 {game.CompanyYears}년 경과 · 기업가치 {MilestoneSimulation.Woon(game.CompanyValue)}");
             ending.AddToClassList("desk-note");
+            if (game.CanJoinTeam)
+            {
+                ending.Add(Text("대기업 신사업본부 · 팀 입사 제안", "summary-title"));
+                ending.Add(Text($"대표 포함 {game.ActiveEmployees}명 전원이 같은 팀으로 입사합니다. 수락하면 매각 대금 없이 경영을 마칩니다. 만 6년 또는 재직 6명부터 제안이 만료됩니다.", "body"));
+                CompanyAction(ending, "전원 입사 검토", () => ConfirmCompanyEnd(MilestoneSimulation.TeamEnding));
+                CompanyAction(ending, "거절하고 독립 경영 유지", () =>
+                {
+                    if (game.DeclineTeamOffer()) SaveAndRefresh("overview");
+                });
+            }
             ending.Add(Text("만 10년 이후 연구 실적과 미지급금 없는 상태에서 매각 또는 상장을 선택할 수 있습니다. 계속 경영해도 됩니다.", "body"));
             ending.Add(Text($"재직 {game.ActiveEmployees}명 · 매각 5억 WN · 상장 10억 WN 및 회계인 포함 6명", "body"));
             ending.Add(Text("전문 회계인 채용 조건 · 기업가치 5억 WN, 재직 5명 이상, 사무실 빈자리 1개", "muted"));

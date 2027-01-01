@@ -197,6 +197,8 @@ namespace ProjectW.MilestonePrototype
             string grade = asset.Grade;
             int oldHype = asset.Hype;
             asset.CraftBonus = Math.Min(30, asset.CraftBonus + Math.Max(0, work.FinalQuality - 55) / 3);
+            if (work.Research != ResearchPath.Foundation)
+                RecordDirection(work.Research == ResearchPath.Commercial ? FoundingPlan.Product : FoundingPlan.Technical);
             asset.Revision++;
             asset.LastSuccess = Day;
             asset.Retry = false;

@@ -107,6 +107,7 @@ namespace ProjectW.MilestonePrototype
         public int Cost;
         public int Reward;
         public int Scale = 1;
+        public bool SoloJob;
         public int PlannedDurationDays;
         public int RequiredCapacity;
         public int MarketDemand;
@@ -191,6 +192,8 @@ namespace ProjectW.MilestonePrototype
         public bool LeaveHardRisk;
         public ClientAccount[] Accounts;
         public string FoundingStory;
+        public int FoundingPurpose, Direction, RecentDirection, DirectionStreak;
+        public bool TeamOfferSeen, TeamOfferPending;
         public int[] Clients;
         public int NextRivalDay;
         public int LastStoryDay;

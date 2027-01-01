@@ -232,6 +232,9 @@ namespace ProjectW.MilestonePrototype
                 externalTotal += CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.ExternalOffer);
                 internalTotal += CompanyOpportunityFieldWeight(i, CompanyOpportunitySource.InternalPlan);
             }
+            if (Company.Direction == FoundingPlan.Freelance) externalTotal += externalTotal / 2;
+            else if (Company.Direction == FoundingPlan.Technical || Company.Direction == FoundingPlan.Product)
+                internalTotal += internalTotal / 2;
             if (!guaranteedFirst && Company.Next(Math.Max(1, externalTotal + internalTotal)) >= externalTotal)
                 source = CompanyOpportunitySource.InternalPlan;
             int industry = ChooseOpportunityIndustry(source);
@@ -242,7 +245,9 @@ namespace ProjectW.MilestonePrototype
             else if (source == CompanyOpportunitySource.InternalPlan)
             {
                 bool serviceReady = ServiceReady(industry);
-                kind = serviceReady && roll < 65 ? CompanyOpportunityKind.Service : CompanyOpportunityKind.Research;
+                int serviceChance = Company.Direction == FoundingPlan.Product ? 85 :
+                    Company.Direction == FoundingPlan.Technical ? 35 : 65;
+                kind = serviceReady && roll < serviceChance ? CompanyOpportunityKind.Service : CompanyOpportunityKind.Research;
             }
             else if (roll > 90) kind = CompanyOpportunityKind.Grant;
             else if (roll > 75) kind = CompanyOpportunityKind.Loan;
@@ -403,6 +408,9 @@ namespace ProjectW.MilestonePrototype
                 : Company.UsedCard + ", " + fate;
         }
 
+        private static string SoloTaskName(int clientId) => clientId % 3 == 0 ? "데이터 내보내기 기능 추가" :
+            clientId % 3 == 1 ? "검색 필터 수정" : "알림 메일 자동화";
+
         public string CompanyOpportunityName(CompanyOpportunity opportunity)
         {
             if (!string.IsNullOrEmpty(opportunity.SponsoredName)) return opportunity.SponsoredName;
@@ -416,7 +424,8 @@ namespace ProjectW.MilestonePrototype
                 case CompanyOpportunityKind.Grant: return industry.Name + " 지원사업";
                 case CompanyOpportunityKind.Investment: return "외부 투자 제안";
                 case CompanyOpportunityKind.Loan: return "금융 조달 제안";
-                default: return ClientTitle(opportunity.ClientId, industry.Contract);
+                default: return ClientTitle(opportunity.ClientId, opportunity.SoloJob
+                    ? industry.Name + " · 1인 단순 작업 · " + SoloTaskName(opportunity.ClientId) : industry.Contract);
             }
         }
 
@@ -519,6 +528,12 @@ namespace ProjectW.MilestonePrototype
                     : opportunity.Kind == CompanyOpportunityKind.Service
                         ? new[] { "시장·고객 조사", "제품 설계", "개발", "출시 검증" }
                         : new[] { "고객 요구 분석", "구현", "통합 검수" };
+            if (opportunity.SoloJob)
+            {
+                stages = new[] { SoloTaskName(opportunity.ClientId) };
+                roles = new[] { (int)WorkRole.Tech };
+                competencies = new[] { 0 };
+            }
             // Nominal spans budget the work only. Dependencies determine actual start dates.
             int saving = opportunity.Kind == CompanyOpportunityKind.Research ? 0 :
                 Company.Technology[opportunity.Industry] / 3 + (contract ? asset.Productivity : 0);
@@ -544,7 +559,7 @@ namespace ProjectW.MilestonePrototype
                     StageTargetDay = Day + (i + 1) * duration / stages.Length - 1, GroupId = id,
                     Required = true, RequiredRole = (WorkRole)role,
                     RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
-                    RequiredWork = Math.Max(duration >= 36 ? (effort + 1) / 2 : 1, effort - saving),
+                    RequiredWork = opportunity.SoloJob ? 5 : Math.Max(duration >= 36 ? (effort + 1) / 2 : 1, effort - saving),
                     Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (branch ? 0 : i - 1),
                     Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
             }
@@ -793,6 +808,7 @@ namespace ProjectW.MilestonePrototype
                 DeliverContract(group);
                 ResearchAsset product = Company.Research[industry];
                 product.Contracts++;
+                RecordDirection(FoundingPlan.Freelance);
                 if (product.Contracts == 5) PublishNews("외주업계의 신흥 강자", CompanyRules.Industries[industry].Name + " 분야 5건 납품");
                 Company.Experience[industry] += portfolioGain;
                 Company.Portfolio[industry] += portfolioGain;
@@ -804,6 +820,7 @@ namespace ProjectW.MilestonePrototype
             }
             if (group.CompanyKind == CompanyOpportunityKind.Service)
             {
+                RecordDirection(FoundingPlan.Product);
                 int quality = group.FinalQuality;
                 Company.Services.Add(new CompanyService { Id = group.Id, Industry = industry,
                     LaunchDay = Day, Customers = 10, Quality = Math.Max(20, quality), Stage = CompanyServiceStage.Growth });
@@ -934,6 +951,8 @@ namespace ProjectW.MilestonePrototype
         {
             if (!IsCompany || Company.Ended) return false;
             if (reason == "엑싯" && !CanSellCompany || reason == "주식상장" && !CanListCompany) return false;
+            if (reason == TeamEnding && !CanJoinTeam) return false;
+            Company.TeamOfferPending = false;
             Company.EndReason = reason;
             if (reason == "엑싯") Company.ExitProceeds = CompanyValue * Company.FounderShare / 100;
             Company.Pending = null;

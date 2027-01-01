@@ -1596,6 +1596,84 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void PurposeChangesTermsWithoutChangingTheMarketOrSkippingResearch()
+        {
+            var data = TaskSystemDataLoader.LoadProduction();
+            var students = new MilestoneSimulation(data, 731, 2, 1);
+            var product = new MilestoneSimulation(data, 731, 2, 2);
+            var veterans = new MilestoneSimulation(data, 731, 2, 3);
+            int field = students.FirstResearchField;
+            Assert.That(students.Company.Market, Is.EqualTo(veterans.Company.Market));
+            Assert.That(students.Company.Clients[field], Is.EqualTo(2));
+            Assert.That(veterans.Company.Technology[field], Is.EqualTo(2));
+            Assert.That(veterans.Resources, Is.GreaterThan(students.Resources));
+            Assert.That(veterans.EmployeeAge(veterans.Crew[0]), Is.GreaterThan(students.EmployeeAge(students.Crew[0])));
+            students.PrepareFoundingPolicy();
+            Assert.That(students.Company.SalesMode, Is.EqualTo(1));
+            product = Reload(product);
+            Assert.That(product.Company.Direction, Is.EqualTo(2));
+            Assert.That(product.ServiceReady(field), Is.False);
+            product.Company.Research[field].Revision = 1;
+            Assert.That(product.ServiceReady(field), Is.True);
+        }
+
+        [Test]
+        public void PlatformSoloBidSurvivesReloadAndThirdDeliveryChangesDirection()
+        {
+            var game = new MilestoneSimulation(TaskSystemDataLoader.LoadProduction(), 731, 1, 2);
+            game.Company.CalendarOffset = -4;
+            game.Company.NextOpportunityDay = 100;
+            game.Company.RecentDirection = 1;
+            game.Company.DirectionStreak = 2;
+            SeedProduct(game);
+            game.Crew[0].DailyOutput = 20;
+            Assert.That(game.StartProspecting(0, 0), Is.True);
+            game.Company.RandomState = 4;
+            for (int i = 0; i < 8 && game.Company.Pending == null; i++) game.AdvanceDay();
+            game = Reload(game);
+            Assert.That(game.Company.Pending.SoloJob, Is.True);
+            int price = game.QuotePrice(0);
+            Assert.That(price, Is.InRange(30, 60));
+            game.Company.RandomState = 0;
+            Assert.That(game.SubmitQuote(0), Is.True);
+            Assert.That(game.Tasks.Count, Is.EqualTo(2));
+            Assert.That(game.Tasks[1].RequiredWork, Is.EqualTo(5));
+            for (int i = 0; i < 14 && !game.Groups[1].RewardClaimed; i++) game.AdvanceDay();
+            game = Reload(game);
+            Assert.That(game.Company.Direction, Is.EqualTo(1));
+            Assert.That(game.Company.FoundingPurpose, Is.EqualTo(2));
+            Assert.That(game.Company.PendingContracts, Is.EqualTo(price));
+        }
+
+        [Test]
+        public void TeamOfferIsOptionalAndCannotBeAcceptedAfterRefusalOrExpiry()
+        {
+            var game = Startup(3);
+            Assert.That(game.EndCompany(MilestoneSimulation.TeamEnding), Is.False);
+            var save = game.CreateSnapshot();
+            save.Day = 1830;
+            save.Resources = 5000;
+            save.Company.NextOpportunityDay = 9999;
+            Assert.That(game.Restore(save), Is.True);
+            game.AdvanceDay();
+            Assert.That(Headlines(game), Does.Contain("팀 입사"));
+            game.AcknowledgeNews();
+            var joined = Reload(game);
+            Assert.That(joined.EndCompany(MilestoneSimulation.TeamEnding), Is.True);
+            Assert.That(joined.Company.ExitProceeds, Is.Zero);
+            var refused = Reload(game);
+            Assert.That(refused.DeclineTeamOffer(), Is.True);
+            refused = Reload(refused);
+            refused.AdvanceDay();
+            Assert.That(refused.IsLost, Is.False);
+            Assert.That(refused.EndCompany(MilestoneSimulation.TeamEnding), Is.False);
+            save = game.CreateSnapshot();
+            save.Day = 2200;
+            Assert.That(game.Restore(save), Is.True);
+            Assert.That(game.EndCompany(MilestoneSimulation.TeamEnding), Is.False);
+        }
+
+        [Test]
         public void FoundersShareOneWorldAndKeepTheirTerms()
         {
             var draft = new MilestoneSimulation();
