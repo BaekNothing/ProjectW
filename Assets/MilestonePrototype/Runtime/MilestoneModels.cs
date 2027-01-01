@@ -58,6 +58,17 @@ namespace ProjectW.MilestonePrototype
         public bool Required;
         public string PrerequisiteId;
         public bool IntegrationGate;
+        // Zero retains the full-completion rule for ordinary dependencies.
+        public int PrerequisitePercent;
+
+        public bool CanFollow(WorkTask predecessor) =>
+            predecessor.State == TaskState.Complete || PrerequisitePercent > 0 &&
+            (StartedDay > 0 || AssignedCharacter >= 0 ||
+             predecessor.Progress >= predecessor.EffectiveRequiredWork * PrerequisitePercent / 100f);
+
+        public float WorkUntilHandoff(WorkTask predecessor) => PrerequisitePercent > 0
+            ? Math.Max(0f, predecessor.EffectiveRequiredWork * PrerequisitePercent / 100f - predecessor.Progress)
+            : predecessor.RemainingWork;
         public int SupportDay;
         public int AssignedCharacter = -1;
         public string AssignedEmployeeId;

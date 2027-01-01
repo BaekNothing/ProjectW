@@ -293,8 +293,9 @@ namespace ProjectW.MilestonePrototype
                 Tasks.AddRange(originalTasks);
                 Groups.AddRange(originalGroups);
                 var work = CreateCompanyWork(offer, CompanyOpportunityName(offer), true);
+                int branches = Tasks.Count - originalTasks.Count - 2;
                 return ContractForecast(work, PriorityCalendar(null, -1, 0, 0, false, true)) +
-                    (offer.Scale >= 2 ? "\n구현 동시 투입 권장 " + (Tasks.Count - originalTasks.Count - 2) + "명" : "") +
+                    (branches > 1 ? "\n기획 후 구현 " + branches + "건 병렬 진행 가능 · 모두 완료 후 검수" : "") +
                     "\n연장 전 기준 · 지연 시 매일 0.5~3% 배상 및 강제 야근";
             }
             finally

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace ProjectW.MilestonePrototype
 {
@@ -537,15 +538,15 @@ namespace ProjectW.MilestonePrototype
             // Nominal spans budget the work only. Dependencies determine actual start dates.
             int saving = opportunity.Kind == CompanyOpportunityKind.Research ? 0 :
                 Company.Technology[opportunity.Industry] / 3 + (contract ? asset.Productivity : 0);
-            bool split = contract && opportunity.Scale >= 2 && stages.Length >= 3;
+            bool scaled = contract && opportunity.Scale >= 2 && stages.Length >= 3;
             for (int i = 0; i < stages.Length; i++)
             {
-                bool branch = split && i > 0 && i < stages.Length - 1;
+                bool middle = i > 0 && i < stages.Length - 1;
                 int role = roles != null && i < roles.Length ? roles[i] : (i == 0 ? (int)WorkRole.Management : i == stages.Length - 1 ? (int)WorkRole.Analysis : (int)WorkRole.Tech);
                 int competency = competencies != null && i < competencies.Length ? competencies[i] : (role == (int)WorkRole.Tech ? 0 : role == (int)WorkRole.Analysis ? 1 : 5);
                 int effort = StageWork(duration, stages.Length, i);
-                if (branch) effort *= opportunity.Scale;
-                if (split && i == stages.Length - 1 && opportunity.Scale >= 3)
+                if (scaled && middle) effort *= opportunity.Scale;
+                if (scaled && i == stages.Length - 1 && opportunity.Scale >= 3)
                     Tasks.Add(new WorkTask { Id = id + "-infra", GroupId = id, Name = "인프라 구축",
                         Required = true, RequiredRole = WorkRole.Tech, RequiredCompetencies = new[] { 0 },
                         MinimumCompetencies = new[] { 3 }, TargetEffort = Company.ProjectEffort,
@@ -553,17 +554,18 @@ namespace ProjectW.MilestonePrototype
                         Deadline = group.HardDeadline, PrerequisiteId = id + "-0",
                         RequiredWork = StageWork(duration, stages.Length, 1) * 2, State = TaskState.Locked });
                 Tasks.Add(new WorkTask { Id = id + "-" + i, Name = stages[i],
-                    IntegrationGate = split && i == stages.Length - 1,
                     TargetEffort = opportunity.Effort > 0 ? opportunity.Effort : Company.ProjectEffort,
-                    StageOpenDay = Day + (branch ? 1 : i),
+                    StageOpenDay = Day,
                     StageTargetDay = Day + (i + 1) * duration / stages.Length - 1, GroupId = id,
                     Required = true, RequiredRole = (WorkRole)role,
                     RequiredCompetencies = new[] { competency }, MinimumCompetencies = new[] { 3 },
                     RequiredWork = opportunity.SoloJob ? 5 : Math.Max(duration >= 36 ? (effort + 1) / 2 : 1, effort - saving),
-                    Deadline = group.HardDeadline, PrerequisiteId = i == 0 ? null : id + "-" + (branch ? 0 : i - 1),
+                    Deadline = group.HardDeadline,
                     Risk = RiskLevel.Medium, Importance = ImportanceLevel.Medium, Difficulty = 2, State = TaskState.Available });
             }
-            if (!preview)
+            if (preview)
+                AdvanceCompanyStages(group, Tasks.Where(task => task.GroupId == group.Id).ToList());
+            else
             {
                 UpdateResearchDeadline(group);
                 RefreshStates();
@@ -572,12 +574,19 @@ namespace ProjectW.MilestonePrototype
         }
 
         // Remove saved calendar gates too. Keep a one-day handoff and all explicit reservations.
-        private static void AdvanceCompanyStages(System.Collections.Generic.List<WorkTask> stages)
+        private static void AdvanceCompanyStages(WorkGroup group, System.Collections.Generic.List<WorkTask> stages)
         {
+            bool dependent = group.CompanyKind == CompanyOpportunityKind.Research ||
+                group.CompanyKind == CompanyOpportunityKind.Service;
             for (int i = 1; i < stages.Count; i++)
             {
                 WorkTask stage = stages[i], previous = stages[i - 1];
                 if (stage.StartedDay > 0 || stage.State == TaskState.Complete) continue;
+                // The authored order is planning, production stages, then final review.
+                stage.IntegrationGate = i == stages.Count - 1;
+                stage.PrerequisitePercent = dependent && i > 1 && !stage.IntegrationGate ? 50 : 0;
+                if (!stage.IntegrationGate && !dependent) previous = stages[0];
+                stage.PrerequisiteId = previous.Id;
                 if (stage.IntegrationGate)
                 {
                     int last = 0;
@@ -586,9 +595,8 @@ namespace ProjectW.MilestonePrototype
                     stage.StageOpenDay = last + 1;
                     continue;
                 }
-                if (stage.PrerequisiteId == stages[0].Id) previous = stages[0];
-                if (stage.PrerequisiteId != previous.Id) continue;
-                stage.StageOpenDay = Math.Max(previous.CompletedDay, previous.StageOpenDay) + 1;
+                int earliest = stage.PrerequisitePercent > 0 ? previous.StartedDay : previous.CompletedDay;
+                stage.StageOpenDay = Math.Max(earliest, previous.StageOpenDay) + 1;
             }
         }
 
@@ -613,6 +621,7 @@ namespace ProjectW.MilestonePrototype
             task.TargetEffort = effort;
             task.ReservedThrough = task.ForecastStart = task.ForecastEnd = 0;
             UpdateResearchDeadline(ParentWork(task));
+            RefreshStates();
             BuildPrioritySchedule();
             return true;
         }

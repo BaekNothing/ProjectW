@@ -3661,9 +3661,9 @@ namespace ProjectW.MilestonePrototype
             string reason = rolling
                 ? "막고 있는 일정의 담당자 또는 예상 완료일이 없어 내일로 순연"
                 : dependencyDelay && workerDelay
-                    ? "선행 일정과 담당자 기존 작업이 모두 끝난 뒤 시작"
+                    ? "선행 조건을 충족하고 담당자가 비면 시작"
                     : dependencyDelay
-                        ? "선행 일정이 끝난 뒤 시작"
+                        ? "선행 조건 충족 후 시작"
                         : workerDelay
                             ? "담당자의 기존 일정이 끝난 뒤 시작"
                             : "담당자가 비어 있어 즉시 시작";
@@ -3706,7 +3706,7 @@ namespace ProjectW.MilestonePrototype
             float output = workerIndex >= 0 ? ExpectedDailyOutput(task, workerIndex) : 1f;
             int startDay = Math.Max(Math.Max(Day, task.StageOpenDay), task.ScheduledDay);
             bool rolling = false;
-            bool dependencyDelay = ApplyPreviewDependencyStart(task, ref startDay, ref rolling, 0);
+            bool dependencyDelay = ApplyDependencyStart(task, ref startDay, ref rolling, 0);
             if (workerIndex >= 0)
             {
                 WorkTask current = Tasks.FirstOrDefault(candidate =>
@@ -3741,7 +3741,7 @@ namespace ProjectW.MilestonePrototype
                         ? "예약 담당자와 선행 일정 기준 미리보기"
                         : "예약 담당자의 시작일 기준 미리보기"
                     : dependencyDelay
-                        ? "미배정 · 1일 산출량 기준으로 선행 일정 뒤에 배치"
+                        ? "미배정 · 선행 조건 충족 후 1일 산출량 기준으로 배치"
                         : "미배정 · 1일 산출량 기준 미리보기"
             };
         }
@@ -3853,6 +3853,53 @@ namespace ProjectW.MilestonePrototype
                     StartReason = "완료된 실제 일정"
                 };
 
+            bool TryPriorityDependencyDay(WorkTask task, out int dependencyDay)
+            {
+                dependencyDay = Day;
+                if (task.IntegrationGate)
+                    foreach (WorkTask branch in Tasks)
+                    {
+                        if (branch.GroupId != task.GroupId || branch == task || branch.State == TaskState.Complete) continue;
+                        var finish = FindPriorityEstimate(estimates, estimateCount, branch.Id);
+                        if (finish == null) return false;
+                        dependencyDay = Math.Max(dependencyDay, finish.SuccessorStart);
+                    }
+                if (!string.IsNullOrEmpty(task.PrerequisiteId))
+                {
+                    WorkTask blocker = Tasks.FirstOrDefault(item => item.Id == task.PrerequisiteId);
+                    if (blocker != null && !task.CanFollow(blocker))
+                    {
+                        TaskScheduleEstimate estimate = FindPriorityEstimate(estimates, estimateCount, blocker.Id);
+                        if (estimate == null) return false;
+                        if (task.PrerequisitePercent > 0)
+                        {
+                            // Count productive days to the handoff using the same leave and holiday calendar.
+                            int days = CeilPositive(task.WorkUntilHandoff(blocker) / estimate.ExpectedDailyOutput);
+                            var handoff = new TaskScheduleEstimate { WorkerIndex = estimate.WorkerIndex,
+                                StartDay = estimate.StartDay, DurationDays = days, CompletionDay = estimate.StartDay + days - 1 };
+                            ApplyCalendar(blocker, handoff);
+                            dependencyDay = Math.Max(dependencyDay, handoff.SuccessorStart);
+                        }
+                        else dependencyDay = Math.Max(dependencyDay, estimate.SuccessorStart);
+                    }
+                }
+                WorkGroup group = ParentWork(task);
+                if (group?.PredecessorIds == null) return true;
+                foreach (string predecessorId in group.PredecessorIds)
+                {
+                    WorkGroup predecessor = Groups.FirstOrDefault(item => item.Id == predecessorId);
+                    if (predecessor == null || predecessor.State == WorkState.Complete) continue;
+                    foreach (WorkTask blocker in Tasks.Where(item => item.GroupId == predecessorId &&
+                                 item.Required && item.State != TaskState.Complete))
+                    {
+                        TaskScheduleEstimate estimate = FindPriorityEstimate(estimates, estimateCount, blocker.Id);
+                        if (estimate == null) return false;
+                        dependencyDay = Math.Max(dependencyDay, estimate.SuccessorStart);
+                    }
+                }
+                return true;
+            }
+
             // A parallel successor may already have an owner before its prerequisite finishes.
             bool WaitsForDependency(WorkTask task)
             {
@@ -3903,7 +3950,7 @@ namespace ProjectW.MilestonePrototype
                     if (readyOnly && (task.StageOpenDay > Day || task.ScheduledDay > Day ||
                         !AutomaticDependenciesComplete(task))) continue;
                     int dependencyDay;
-                    if (!TryPriorityDependencyDay(task, estimates, estimateCount, out dependencyDay)) continue;
+                    if (!TryPriorityDependencyDay(task, out dependencyDay)) continue;
                     int worker = task.AssignedCharacter >= 0 ? task.AssignedCharacter :
                         baseline == null ? PriorityScheduleWorker(task, workerFreeDay)
                         : FindPriorityEstimate(baseline, baseline.Length, task.Id)?.WorkerIndex ?? -1;
@@ -3966,45 +4013,6 @@ namespace ProjectW.MilestonePrototype
             for (int index = 0; index < estimateCount; index++)
                 compactEstimates[index] = estimates[index];
             return compactEstimates;
-        }
-
-        private bool TryPriorityDependencyDay(
-            WorkTask task, TaskScheduleEstimate[] estimates, int estimateCount, out int dependencyDay)
-        {
-            dependencyDay = Day;
-            if (task.IntegrationGate)
-                foreach (WorkTask branch in Tasks)
-                {
-                    if (branch.GroupId != task.GroupId || branch == task || branch.State == TaskState.Complete) continue;
-                    var finish = FindPriorityEstimate(estimates, estimateCount, branch.Id);
-                    if (finish == null) return false;
-                    dependencyDay = Math.Max(dependencyDay, finish.SuccessorStart);
-                }
-            if (!string.IsNullOrEmpty(task.PrerequisiteId))
-            {
-                WorkTask blocker = Tasks.FirstOrDefault(item => item.Id == task.PrerequisiteId);
-                if (blocker != null && blocker.State != TaskState.Complete)
-                {
-                    TaskScheduleEstimate estimate = FindPriorityEstimate(estimates, estimateCount, blocker.Id);
-                    if (estimate == null) return false;
-                    dependencyDay = Math.Max(dependencyDay, estimate.SuccessorStart);
-                }
-            }
-            WorkGroup group = ParentWork(task);
-            if (group?.PredecessorIds == null) return true;
-            foreach (string predecessorId in group.PredecessorIds)
-            {
-                WorkGroup predecessor = Groups.FirstOrDefault(item => item.Id == predecessorId);
-                if (predecessor == null || predecessor.State == WorkState.Complete) continue;
-                foreach (WorkTask blocker in Tasks.Where(item => item.GroupId == predecessorId &&
-                             item.Required && item.State != TaskState.Complete))
-                {
-                    TaskScheduleEstimate estimate = FindPriorityEstimate(estimates, estimateCount, blocker.Id);
-                    if (estimate == null) return false;
-                    dependencyDay = Math.Max(dependencyDay, estimate.SuccessorStart);
-                }
-            }
-            return true;
         }
 
         internal static TaskScheduleEstimate FindPriorityEstimate(
@@ -4249,7 +4257,12 @@ namespace ProjectW.MilestonePrototype
 
         private bool ApplyDependencyStart(WorkTask task, ref int startDay, ref bool rolling, int depth)
         {
-            if (depth > Tasks.Count) return false;
+            if (depth > Tasks.Count)
+            {
+                rolling = true;
+                startDay = Math.Max(startDay, Day + 1);
+                return false;
+            }
             bool delayed = false;
             if (task.IntegrationGate)
                 foreach (WorkTask other in Tasks)
@@ -4262,10 +4275,10 @@ namespace ProjectW.MilestonePrototype
             if (!string.IsNullOrEmpty(task.PrerequisiteId))
             {
                 WorkTask blocker = Tasks.FirstOrDefault(candidate => candidate.Id == task.PrerequisiteId);
-                if (blocker != null && blocker.State != TaskState.Complete)
+                if (blocker != null && !task.CanFollow(blocker))
                 {
                     delayed = true;
-                    ApplyBlockerCompletion(blocker, ref startDay, ref rolling, depth + 1);
+                    ApplyBlockerCompletion(blocker, ref startDay, ref rolling, depth + 1, task);
                 }
             }
 
@@ -4284,9 +4297,9 @@ namespace ProjectW.MilestonePrototype
             return delayed;
         }
 
-        private void ApplyBlockerCompletion(WorkTask blocker, ref int startDay, ref bool rolling, int depth)
+        private void ApplyBlockerCompletion(WorkTask blocker, ref int startDay, ref bool rolling, int depth, WorkTask successor = null)
         {
-            int completion = EstimatePreviewCompletion(blocker, depth);
+            int completion = EstimatePreviewCompletion(blocker, depth, successor);
             if (completion > 0)
                 startDay = Math.Max(startDay, completion + 1);
             else
@@ -4296,70 +4309,12 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
-        private bool ApplyPreviewDependencyStart(
-            WorkTask task, ref int startDay, ref bool rolling, int depth)
-        {
-            if (depth > Tasks.Count)
-            {
-                rolling = true;
-                startDay = Math.Max(startDay, Day + 1);
-                return false;
-            }
-
-            bool delayed = false;
-            if (task.IntegrationGate)
-                foreach (WorkTask other in Tasks)
-                    if (other != task && other.GroupId == task.GroupId && other.Id != task.PrerequisiteId &&
-                        other.State != TaskState.Complete)
-                    {
-                        delayed = true;
-                        ApplyBlockerCompletion(other, ref startDay, ref rolling, depth + 1);
-                    }
-            if (!string.IsNullOrEmpty(task.PrerequisiteId))
-            {
-                WorkTask blocker = Tasks.FirstOrDefault(candidate => candidate.Id == task.PrerequisiteId);
-                if (blocker != null && blocker.State != TaskState.Complete)
-                {
-                    delayed = true;
-                    int completion = EstimatePreviewCompletion(blocker, depth + 1);
-                    if (completion > 0) startDay = Math.Max(startDay, completion + 1);
-                    else
-                    {
-                        rolling = true;
-                        startDay = Math.Max(startDay, Day + 1);
-                    }
-                }
-            }
-
-            WorkGroup group = ParentWork(task);
-            if (group?.PredecessorIds == null) return delayed;
-            foreach (string predecessorId in group.PredecessorIds)
-            {
-                WorkGroup predecessorGroup = Groups.FirstOrDefault(candidate => candidate.Id == predecessorId);
-                if (predecessorGroup == null || predecessorGroup.State == WorkState.Complete) continue;
-                delayed = true;
-                foreach (WorkTask blocker in Tasks.Where(candidate =>
-                             candidate.GroupId == predecessorId && candidate.Required &&
-                             candidate.State != TaskState.Complete))
-                {
-                    int completion = EstimatePreviewCompletion(blocker, depth + 1);
-                    if (completion > 0) startDay = Math.Max(startDay, completion + 1);
-                    else
-                    {
-                        rolling = true;
-                        startDay = Math.Max(startDay, Day + 1);
-                    }
-                }
-            }
-            return delayed;
-        }
-
-        private int EstimatePreviewCompletion(WorkTask task, int depth)
+        private int EstimatePreviewCompletion(WorkTask task, int depth, WorkTask successor = null)
         {
             if (task.State == TaskState.Complete) return task.CompletedDay;
             if (depth > Tasks.Count) return 0;
             if (task.AssignedCharacter >= 0 && task.AssignedCharacter < Crew.Count)
-                return EstimateAssignedCompletion(task, depth + 1);
+                return EstimateAssignedCompletion(task, depth + 1, successor);
 
             int workerIndex = task.ScheduledWorker >= 0 && task.ScheduledWorker < Crew.Count
                 ? task.ScheduledWorker
@@ -4367,13 +4322,14 @@ namespace ProjectW.MilestonePrototype
             float output = workerIndex >= 0 ? ExpectedDailyOutput(task, workerIndex) : 1f;
             int startDay = Math.Max(Math.Max(Day, task.StageOpenDay), task.ScheduledDay);
             bool rolling = false;
-            ApplyPreviewDependencyStart(task, ref startDay, ref rolling, depth + 1);
+            ApplyDependencyStart(task, ref startDay, ref rolling, depth + 1);
             if (rolling) return 0;
-            int duration = CeilPositive(task.RemainingWork / output);
+            float work = successor == null ? task.RemainingWork : successor.WorkUntilHandoff(task);
+            int duration = CeilPositive(work / output);
             return startDay + Math.Max(0, duration - 1);
         }
 
-        private int EstimateAssignedCompletion(WorkTask task, int depth)
+        private int EstimateAssignedCompletion(WorkTask task, int depth, WorkTask successor = null)
         {
             if (task.State == TaskState.Complete) return task.CompletedDay;
             if (task.AssignedCharacter < 0 || task.AssignedCharacter >= Crew.Count ||
@@ -4385,7 +4341,8 @@ namespace ProjectW.MilestonePrototype
             ApplyDependencyStart(task, ref startDay, ref rolling, depth + 1);
             if (rolling) return 0;
             float output = ExpectedDailyOutput(task, task.AssignedCharacter);
-            int duration = CeilPositive(task.RemainingWork / output);
+            float work = successor == null ? task.RemainingWork : successor.WorkUntilHandoff(task);
+            int duration = CeilPositive(work / output);
             return startDay + Math.Max(0, duration - 1);
         }
 
@@ -5055,7 +5012,7 @@ namespace ProjectW.MilestonePrototype
                 ? balance.LowOutputMultiplier
                 : outcome == TaskOutcome.GreatSuccess ? balance.HighOutputMultiplier : 1f;
             float progress = baseOutput * outputMultiplier * workdayMultiplier;
-            if (prerequisite != null && prerequisite.State != TaskState.Complete)
+            if (prerequisite != null && !task.CanFollow(prerequisite))
             {
                 float progressLimit = task.EffectiveRequiredWork * balance.PrerequisiteProgressLimit;
                 progress = Math.Max(0f, Math.Min(progress, progressLimit - task.Progress));
@@ -5531,7 +5488,7 @@ namespace ProjectW.MilestonePrototype
                 }
                 if (complete && group.LateDays > 0) group.Urgent = group.AllOut = false;
                 if (IsCompany && !complete && group.HasDeliverable)
-                    AdvanceCompanyStages(workTasks);
+                    AdvanceCompanyStages(group, workTasks);
                 if (complete && stakeholderDelivered && workTasks.Any(task => task.Required))
                 {
                     group.State = WorkState.Complete;
@@ -5837,6 +5794,14 @@ namespace ProjectW.MilestonePrototype
                          candidate.ScheduledDay > 0 && candidate.ScheduledDay <= Day).ToList())
             {
                 int worker = task.ScheduledWorker;
+                if (IsCompany && ParentWork(task)?.HasDeliverable == true &&
+                    task.State != TaskState.Complete && task.State != TaskState.Failed)
+                {
+                    // A reservation sets the earliest start. Keep its owner through a late handoff.
+                    if (task.State == TaskState.Locked || !AutomaticDependenciesComplete(task)) continue;
+                    if (task.PrerequisitePercent > 0 && Tasks.Any(input => input.Id == task.PrerequisiteId &&
+                        input.AssignedCharacter == worker && input.State != TaskState.Complete)) continue;
+                }
                 if (worker >= 0 && worker < Crew.Count) Crew[worker].RestScheduled = false;
                 bool assigned = worker >= 0 && worker < Crew.Count && AssignPrimary(task, worker);
                 report.Lines.Add(assigned
@@ -6089,7 +6054,7 @@ namespace ProjectW.MilestonePrototype
                     if (branch != task && branch.GroupId == task.GroupId && branch.State != TaskState.Complete) return false;
             if (string.IsNullOrEmpty(task.PrerequisiteId)) return true;
             WorkTask prerequisite = Tasks.FirstOrDefault(candidate => candidate.Id == task.PrerequisiteId);
-            return prerequisite != null && prerequisite.State == TaskState.Complete;
+            return prerequisite != null && task.CanFollow(prerequisite);
         }
 
         private bool WorkerCanTakePrimary(int worker)

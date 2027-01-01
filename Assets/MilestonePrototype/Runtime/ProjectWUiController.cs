@@ -1058,7 +1058,9 @@ namespace ProjectW.MilestonePrototype
                     ? $"{game.Crew[task.ScheduledWorker].Name} · 예약"
                     : AutomaticOwner(task);
             string status = task.State == TaskState.Locked && !string.IsNullOrEmpty(task.PrerequisiteId)
-                ? "선행 대기" : StateLabel(task.State);
+                ? task.IntegrationGate ? "전체 완료 대기" : task.PrerequisitePercent > 0
+                    ? "선행 " + task.PrerequisitePercent + "% 대기" : "선행 대기"
+                : StateLabel(task.State);
             if (game.IsCompany && owner == "미배정" && estimate != null && estimate.WorkerIndex >= 0 &&
                 estimate.WorkerIndex < game.Crew.Count && terminalDay == 0 && task.State != TaskState.Complete)
                 owner = game.Crew[estimate.WorkerIndex].Name + " 예상";
@@ -1289,12 +1291,14 @@ namespace ProjectW.MilestonePrototype
                 ? null
                 : game.Tasks.FirstOrDefault(item => item.Id == task.PrerequisiteId);
             var dependency = Section("선행 조건",
-                task.IntegrationGate ? "구현 작업 전체 완료 후 검수" : prerequisite == null ? "없음" : prerequisite.Name);
+                task.IntegrationGate ? "앞선 모든 작업 완료 후 착수" : prerequisite == null ? "없음" :
+                prerequisite.Name + (task.PrerequisitePercent > 0
+                    ? " · " + task.PrerequisitePercent + "% 도달 후 병렬 착수" : " · 완료 후 착수"));
             if (task.IntegrationGate)
                 foreach (WorkTask input in game.Tasks)
-                    if (input.GroupId == task.GroupId && input != task && input != prerequisite)
-                        dependency.Add(Text(input.Name + " · " + StateLabel(input.State), "body"));
-            if (prerequisite != null)
+                    if (input.GroupId == task.GroupId && input != task)
+                        dependency.Add(Text($"{input.Name} · {StateLabel(input.State)} · {input.Completion * 100f:0}%", "body"));
+            if (prerequisite != null && !task.IntegrationGate)
                 dependency.Add(Text($"{StateLabel(prerequisite.State)} · " +
                                     $"진척 {prerequisite.Completion * 100f:0}%", "body"));
             scroll.Add(dependency);

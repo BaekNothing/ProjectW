@@ -656,6 +656,131 @@ namespace ProjectW.MilestonePrototype.Tests
             Assert.That(game.Company.MissedCount, Is.EqualTo(1));
         }
 
+        [TestCase(CompanyOpportunityKind.Contract)]
+        [TestCase(CompanyOpportunityKind.Grant)]
+        [TestCase(CompanyOpportunityKind.Maintenance)]
+        public void IndependentMiddleStagesRunTogetherAndJoinAtReview(CompanyOpportunityKind kind)
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 0;
+            SeedProduct(game);
+            game.GrantFirstClientOpportunity();
+            game.Company.Pending.Kind = kind;
+            game.Company.Pending.Scale = 1;
+            Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            var plan = game.BuildPrioritySchedule();
+            Assert.That(plan[1].StartDay, Is.EqualTo(plan[2].StartDay));
+            Assert.That(plan[1].WorkerIndex, Is.Not.EqualTo(plan[2].WorkerIndex));
+            Assert.That(plan[3].StartDay, Is.GreaterThan(Mathf.Max(plan[1].CompletionDay, plan[2].CompletionDay)));
+            // Restore a linear plan from an earlier campaign without losing its reservation.
+            game.Tasks[2].PrerequisiteId = game.Tasks[1].Id;
+            game.Tasks[3].IntegrationGate = false;
+            Assert.That(game.Schedule(game.Tasks[2].Id, 1, 2), Is.True);
+            game = Reload(game);
+            Assert.That(game.Tasks[2].ScheduledDay, Is.EqualTo(2));
+            Assert.That(game.Tasks[2].PrerequisiteId, Is.EqualTo(game.Tasks[0].Id));
+            Assert.That(game.Tasks[3].IntegrationGate, Is.True);
+            game.Crew[0].DailyOutput = 100;
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.Tasks[1].State, Is.EqualTo(TaskState.Available));
+            Assert.That(game.Tasks[2].State, Is.EqualTo(TaskState.Available));
+            game.Tasks[1].RequiredWork = 1000;
+            game.Crew[1].DailyOutput = 100;
+            game.AdvanceDay();
+            Assert.That(game.Tasks[1].StartedDay, Is.EqualTo(2));
+            Assert.That(game.Tasks[2].CompletedDay, Is.EqualTo(2));
+            Assert.That(game.Tasks[3].State, Is.EqualTo(TaskState.Locked));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HalfProgressOpensSuccessorAndReviewStillWaitsForSlowerStage(bool service)
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 0;
+            if (service)
+            {
+                SeedProduct(game);
+                game.Company.Research[0].Commercial = 1;
+                Assert.That(game.PlanService(0), Is.True);
+                Assert.That(game.DecideCompanyOpportunity(true), Is.True);
+            }
+            else Assert.That(game.StartResearch(0, ResearchPath.Foundation), Is.True);
+            game.Crew[0].DailyOutput = 100;
+            Assert.That(game.Assign(game.Tasks[0].Id, 0), Is.True);
+            game.AdvanceDay();
+            game.Tasks[1].RequiredWork = 10;
+            game.Tasks[1].ContextCostDays = 2;
+            game.Tasks[1].TargetEffort = 180;
+            game.Tasks[1].StartedDay = 2;
+            game.Tasks[1].Progress = 9.99f;
+            var snapshot = game.CreateSnapshot();
+            snapshot.Day = 3;
+            Assert.That(game.Restore(snapshot), Is.True);
+            Assert.That(game.Tasks[2].State, Is.EqualTo(TaskState.Locked));
+            game.Tasks[1].Progress = 10;
+            game = Reload(game);
+            Assert.That(game.Tasks[2].State, Is.EqualTo(TaskState.Available));
+            game.Crew[1].DailyOutput = .1f;
+            game.Crew[0].DailyOutput = 100;
+            Assert.That(game.Assign(game.Tasks[1].Id, 1), Is.True);
+            Assert.That(game.Assign(game.Tasks[2].Id, 0), Is.True);
+            game.AdvanceDay();
+            Assert.That(game.Tasks[2].State, Is.EqualTo(TaskState.Complete));
+            Assert.That(game.Tasks[1].State, Is.Not.EqualTo(TaskState.Complete));
+            Assert.That(Reload(game).Tasks[3].State, Is.EqualTo(TaskState.Locked));
+        }
+
+        [Test]
+        public void DelayedHandoffKeepsReservationUntilActualHalfProgress()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 0;
+            game.StartResearch(0, ResearchPath.Foundation);
+            game.Crew[0].DailyOutput = 100;
+            game.Assign(game.Tasks[0].Id, 0);
+            game.AdvanceDay();
+            game.Tasks[1].RequiredWork = 20;
+            game.Crew[1].DailyOutput = 1;
+            Assert.That(game.Assign(game.Tasks[1].Id, 1), Is.True);
+            Assert.That(game.Schedule(game.Tasks[2].Id, 2, 3), Is.True);
+            game.AdvanceDay();
+            game.AdvanceDay();
+            Assert.That(game.Tasks[2].ScheduledWorker, Is.EqualTo(2));
+            Assert.That(game.Tasks[2].StartedDay, Is.Zero);
+            game.Tasks[1].Progress = 9.99f;
+            game.AdvanceDay();
+            Assert.That(game.Tasks[1].Completion, Is.InRange(.5f, .99f));
+            Assert.That(game.Tasks[2].State, Is.EqualTo(TaskState.Available));
+            game = Reload(game);
+            game.AdvanceDay();
+            Assert.That(game.Tasks[2].StartedDay, Is.EqualTo(5));
+            Assert.That(game.Tasks[2].LastWorker, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void HandoffForecastUsesWorkingDaysAndPreservesSingleWorkerCapacity()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 0;
+            game.StartResearch(0, ResearchPath.Foundation);
+            game.Tasks[1].RequiredWork = 20;
+            Assert.That(game.Schedule(game.Tasks[1].Id, 1, 12), Is.True);
+            Assert.That(game.Schedule(game.Tasks[2].Id, 2, 13), Is.True);
+            var before = game.BuildPrioritySchedule();
+            Assert.That(before[2].StartDay, Is.LessThan(before[1].CompletionDay));
+            game.Crew[1].PlannedLeaveStartDay = 15;
+            game.Crew[1].PlannedLeaveDays = 3;
+            var after = game.BuildPrioritySchedule();
+            Assert.That(after[2].StartDay, Is.GreaterThan(before[2].StartDay));
+            Assert.That(game.IsDayOff(after[2].StartDay), Is.False);
+            var solo = Startup(1);
+            solo.StartResearch(0, ResearchPath.Foundation);
+            var plan = solo.BuildPrioritySchedule();
+            Assert.That(plan[2].StartDay, Is.GreaterThan(plan[1].CompletionDay));
+        }
+
         [Test]
         public void ContractPreviewLeavesNoTasksAndIntegrationWaitsForEveryBranch()
         {
