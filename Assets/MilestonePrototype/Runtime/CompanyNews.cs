@@ -78,7 +78,31 @@ namespace ProjectW.MilestonePrototype
             }
         }
 
-        public CashOutlook ForecastCash() => ForecastThrough(Day + 29);
+        public const int ForecastDays = 30;
+        public CashOutlook ForecastCash() => ForecastThrough(Day + ForecastDays - 1);
+
+        public int[] CashTrend()
+        {
+            int today = Math.Min(55, Day - 1);
+            var balances = new int[today + 1 + ForecastDays];
+            int cursor = Company.Ledger.Count - 1;
+            int opening = Resources;
+            if (cursor >= 0)
+            {
+                CompanyLedgerEntry first = Company.Ledger[0];
+                opening = first.Cash - first.Amount - first.Payable;
+            }
+            for (int i = today - 1; i >= 0; i--)
+            {
+                int date = Day - today + i;
+                while (cursor >= 0 && Company.Ledger[cursor].Day > date) cursor--;
+                balances[i] = cursor >= 0 ? Company.Ledger[cursor].Cash : opening;
+            }
+            balances[today] = Resources;
+            // Today's close is still a forecast, including on settlement day.
+            ForecastThrough(Day + ForecastDays - 1, balances);
+            return balances;
+        }
 
         public CashOutlook NextSettlement() => ForecastThrough(NextPayrollDay);
 
@@ -110,7 +134,7 @@ namespace ProjectW.MilestonePrototype
             return amount;
         }
 
-        private CashOutlook ForecastThrough(int end)
+        private CashOutlook ForecastThrough(int end, int[] trend = null)
         {
             var result = new CashOutlook();
             int payroll = TotalPayroll();
@@ -156,6 +180,7 @@ namespace ProjectW.MilestonePrototype
                     lastSettlement = date;
                     settlement = GameCalendar.SettlementDay(date + 1, CalendarOffset);
                 }
+                if (trend != null) trend[trend.Length - ForecastDays + date - Day] = cash;
                 if (cash <= 0 && result.ShortfallDay == 0) result.ShortfallDay = date;
             }
             foreach (WorkGroup group in Groups)

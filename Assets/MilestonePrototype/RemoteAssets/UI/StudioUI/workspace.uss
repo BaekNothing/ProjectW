@@ -109,11 +109,11 @@
 .finance-axis-label { min-height: 24px; padding-top: 5px; font-size: 12px; color: var(--text-secondary); -unity-text-align: upper-center; white-space: normal; }
 .finance-cash-value { min-height: 30px; padding-left: 2px; padding-right: 2px; font-size: 12px; color: var(--text-primary); -unity-text-align: lower-center; white-space: normal; }
 .finance-cash-bar { width: 42%; min-width: 10px; max-width: 42px; align-self: center; border-radius: 5px 5px 0 0; background-color: var(--accent); }
-.finance-line-values { min-height: 66px; margin-top: 12px; padding-left: 8px; padding-right: 8px; flex-direction: row; }
-.finance-line-value-column { min-width: 0; flex-grow: 1; flex-basis: 0; align-items: stretch; }
+.finance-line-values { flex-wrap: wrap; min-height: 66px; margin-top: 12px; padding-left: 8px; padding-right: 8px; flex-direction: row; }
+.finance-line-value-column { min-width: 150px; margin-bottom: 8px; flex-grow: 1; flex-basis: 0; align-items: stretch; }
 .finance-line-value-column > * { padding-left: 2px; padding-right: 2px; font-size: 12px; -unity-text-align: lower-center; white-space: normal; }
-.finance-line-chart { position: relative; height: 126px; margin-bottom: 20px; border-left-width: 1px; border-bottom-width: 1px; border-color: var(--border-subtle); background-color: var(--surface-raised); overflow: hidden; }
-.finance-line-chart.is-cash { height: 92px; }
+.finance-line-chart { position: relative; height: 144px; margin-top: 10px; border-left-width: 1px; border-bottom-width: 1px; border-color: var(--border-subtle); background-color: var(--surface-raised); overflow: hidden; }
+.finance-dates { flex-direction: row; justify-content: space-between; margin-bottom: 14px; padding-left: 8px; padding-right: 8px; }
 .finance-line-layer { position: absolute; left: 8px; right: 8px; top: 8px; bottom: 8px; color: var(--accent); }
 .finance-line-layer.is-revenue { color: var(--success); }
 .finance-line-layer.is-cost { color: var(--warning); }

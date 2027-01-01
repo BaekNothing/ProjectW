@@ -491,8 +491,6 @@ namespace ProjectW.MilestonePrototype
             int firstDay = Math.Max(1, game.Day - periods * 7 + 1);
             var revenue = new int[periods];
             var costs = new int[periods];
-            var closingCash = new int[periods];
-            var hasCash = new bool[periods];
             foreach (CompanyLedgerEntry entry in game.Company.Ledger)
             {
                 if (entry.Day < firstDay || entry.Day > game.Day) continue;
@@ -502,70 +500,40 @@ namespace ProjectW.MilestonePrototype
                     revenue[period] += entry.Amount;
                 else if (entry.Amount < 0 && entry.Category != "대출 상환" && entry.Category != "미지급액 상환")
                     costs[period] -= entry.Amount;
-                closingCash[period] = entry.Cash;
-                hasCash[period] = true;
             }
-            int previousCash = game.Company.Ledger.Count > 0 ? game.Company.Ledger[0].Cash : game.Resources;
-            int maximum = 1;
-            int maximumCash = 1;
-            for (int i = 0; i < periods; i++)
-            {
-                if (!hasCash[i]) closingCash[i] = previousCash;
-                previousCash = closingCash[i];
-                maximum = Math.Max(maximum, Math.Max(revenue[i], costs[i]));
-                maximumCash = Math.Max(maximumCash, Math.Max(0, closingCash[i]));
-            }
-            closingCash[periods - 1] = game.Resources;
-            maximumCash = Math.Max(maximumCash, Math.Max(0, game.Resources));
 
-            var chart = Section("최근 8주 재무 추이", "선은 주간 영업 매출·비용과 주말 현금 잔액의 변화를 나타냅니다. 두 차트는 서로 다른 축을 사용합니다.");
+            int[] balances = game.CashTrend();
+            int today = balances.Length - MilestoneSimulation.ForecastDays - 1;
+            int endDay = game.Day + MilestoneSimulation.ForecastDays - 1;
+            var chart = Section("현금 잔액 추이", "실선은 현재까지의 잔액, 점선은 오늘 마감부터 30일간의 예상 잔액입니다. 미완료 계약 잔금은 제외합니다.");
             var legend = Box("finance-chart-legend");
-            legend.Add(Badge("매출", "success"));
-            legend.Add(Badge("비용", "warning"));
+            legend.Add(Badge($"오늘 {game.Date(game.Day)} · {MilestoneSimulation.Woon(game.Resources)}", "accent"));
+            int forecast = balances[balances.Length - 1];
+            legend.Add(Badge($"{game.Date(endDay)} 예상 · {MilestoneSimulation.Woon(forecast)}", forecast < 0 ? "error" : "neutral"));
             chart.Add(legend);
+            var plot = Box("finance-line-chart");
+            var line = new FinancialLineChartElement(balances, today);
+            line.AddToClassList("finance-line-layer");
+            plot.Add(line);
+            chart.Add(plot);
+            var dates = Box("finance-dates");
+            dates.Add(Text(today == 0 ? "현재" : game.Date(firstDay), "finance-axis-label"));
+            dates.Add(Text(game.Date(endDay), "finance-axis-label"));
+            chart.Add(dates);
 
+            chart.Add(Text("주간 매출 · 비용", "eyebrow"));
             var flowValues = Box("finance-line-values");
             for (int i = 0; i < periods; i++)
             {
                 int start = firstDay + i * 7;
                 int end = Math.Min(game.Day, start + 6);
                 var values = Box("finance-line-value-column");
-                values.Add(Text(MilestoneSimulation.Woon(revenue[i]), "finance-value-success"));
-                values.Add(Text(MilestoneSimulation.Woon(costs[i]), "finance-value-warning"));
+                values.Add(Text("매출 " + MilestoneSimulation.Woon(revenue[i]), "finance-value-success"));
+                values.Add(Text("비용 " + MilestoneSimulation.Woon(costs[i]), "finance-value-warning"));
                 values.Add(Text($"{game.Date(start)}–{game.Date(end)}", "finance-axis-label"));
                 flowValues.Add(values);
             }
             chart.Add(flowValues);
-            var flowChart = Box("finance-line-chart");
-            var revenueLine = new FinancialLineChartElement(revenue, maximum);
-            revenueLine.AddToClassList("finance-line-layer");
-            revenueLine.AddToClassList("is-revenue");
-            var costLine = new FinancialLineChartElement(costs, maximum);
-            costLine.AddToClassList("finance-line-layer");
-            costLine.AddToClassList("is-cost");
-            flowChart.Add(revenueLine);
-            flowChart.Add(costLine);
-            chart.Add(flowChart);
-
-            chart.Add(Text("주말 현금 잔액", "eyebrow"));
-            var cashValues = Box("finance-line-values");
-            for (int i = 0; i < periods; i++)
-            {
-                int start = firstDay + i * 7;
-                int end = Math.Min(game.Day, start + 6);
-                var column = Box("finance-line-value-column");
-                column.Add(Text(MilestoneSimulation.Woon(closingCash[i]), "finance-cash-value"));
-                column.Add(Text($"{game.Date(start)}–{game.Date(end)}", "finance-axis-label"));
-                cashValues.Add(column);
-            }
-            chart.Add(cashValues);
-            var cashChart = Box("finance-line-chart");
-            cashChart.AddToClassList("is-cash");
-            var cashLine = new FinancialLineChartElement(closingCash, maximumCash);
-            cashLine.AddToClassList("finance-line-layer");
-            cashLine.AddToClassList("is-cash");
-            cashChart.Add(cashLine);
-            chart.Add(cashChart);
             return chart;
         }
 

@@ -965,6 +965,23 @@ namespace ProjectW.MilestonePrototype.Tests
         }
 
         [Test]
+        public void CashTrendSeparatesCurrentCashFromSettlementAndPrincipal()
+        {
+            var game = Venture();
+            game.Company.CalendarOffset = 19;
+            Assert.That(game.NextPayrollDay, Is.EqualTo(game.Day));
+            game.Company.Debt = game.Company.LoanBalances[0] = game.Resources + 100;
+            game.Company.LoanDates[0] = game.Day + 1;
+            int[] balances = game.CashTrend();
+            Assert.That(balances.Length, Is.EqualTo(31));
+            Assert.That(balances[0], Is.EqualTo(game.Resources));
+            Assert.That(balances[1], Is.EqualTo(game.NextSettlement().Balance));
+            Assert.That(balances[2], Is.EqualTo(balances[1] - game.Company.Debt));
+            Assert.That(balances[2], Is.Negative);
+            Assert.That(balances[30], Is.EqualTo(game.ForecastCash().Balance));
+        }
+
+        [Test]
         public void RunwayUsesConfirmedReceiptsOnceAndIncludesPrincipal()
         {
             var game = Venture();

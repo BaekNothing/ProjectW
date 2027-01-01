@@ -257,11 +257,18 @@ namespace ProjectW.MilestonePrototype
     {
         private readonly int[] values;
         private readonly int maximum;
+        private readonly int minimum;
+        private readonly int today;
 
-        public FinancialLineChartElement(int[] values, int maximum)
+        public FinancialLineChartElement(int[] values, int today)
         {
             this.values = values ?? new int[0];
-            this.maximum = Math.Max(1, maximum);
+            this.today = today;
+            foreach (int value in this.values)
+            {
+                minimum = Math.Min(minimum, value);
+                maximum = Math.Max(maximum, value);
+            }
             pickingMode = PickingMode.Ignore;
             generateVisualContent += Draw;
         }
@@ -270,7 +277,7 @@ namespace ProjectW.MilestonePrototype
         {
             float width = resolvedStyle.width;
             float height = resolvedStyle.height;
-            if (values.Length == 0 || width <= 1f || height <= 1f) return;
+            if (values.Length < 2 || width <= 1f || height <= 1f) return;
 
             Painter2D painter = context.painter2D;
             painter.lineWidth = BoilingLineGeometry.ScaledStrokeWidth(1.8f);
@@ -279,30 +286,64 @@ namespace ProjectW.MilestonePrototype
             painter.lineJoin = LineJoin.Round;
             painter.BeginPath();
 
-            if (values.Length == 1)
+            if (minimum < 0 && maximum > 0)
             {
-                float y = ValueY(values[0], height);
-                painter.MoveTo(new Vector2(0f, y));
-                painter.LineTo(new Vector2(width, y));
-            }
-            else
-            {
-                for (int index = 0; index < values.Length; index++)
-                {
-                    float x = width * index / (values.Length - 1);
-                    float y = ValueY(values[index], height);
-                    if (index == 0) painter.MoveTo(new Vector2(x, y));
-                    else painter.LineTo(new Vector2(x, y));
-                }
+                float zero = ValueY(0, height);
+                painter.lineWidth = 1f;
+                painter.MoveTo(new Vector2(0f, zero));
+                painter.LineTo(new Vector2(width, zero));
+                painter.Stroke();
+                painter.lineWidth = BoilingLineGeometry.ScaledStrokeWidth(1.8f);
+                painter.BeginPath();
             }
 
+            float step = width / (values.Length - 1);
+            float phase = 0f;
+            float y = ValueY(values[0], height);
+            painter.MoveTo(new Vector2(0f, y));
+            for (int i = 1; i < values.Length; i++)
+            {
+                float nextY = ValueY(values[i], height);
+                if (i <= today)
+                    painter.LineTo(new Vector2(i * step, nextY));
+                else
+                    Dash(painter, (i - 1) * step, y, step, nextY - y, ref phase);
+                y = nextY;
+            }
             painter.Stroke();
+
+            float x = today * step;
+            y = ValueY(values[today], height);
+            painter.lineWidth = 8f;
+            painter.BeginPath();
+            painter.MoveTo(new Vector2(x - .5f, y));
+            painter.LineTo(new Vector2(x + .5f, y));
+            painter.Stroke();
+        }
+
+        private static void Dash(Painter2D painter, float x, float y, float dx, float dy, ref float phase)
+        {
+            // Keep gaps visible across days narrower than a single dash.
+            float length = Math.Max(dx, Math.Abs(dy));
+            float offset = 0f;
+            while (offset < length)
+            {
+                bool ink = phase < 7f;
+                float boundary = ink ? 7f : 12f;
+                float advance = Math.Min(length - offset, boundary - phase);
+                offset += advance;
+                float t = offset / length;
+                var point = new Vector2(x + dx * t, y + dy * t);
+                if (ink) painter.LineTo(point);
+                else painter.MoveTo(point);
+                phase += advance;
+                if (phase >= 12f) phase = 0f;
+            }
         }
 
         private float ValueY(int value, float height)
         {
-            float normalized = Math.Max(0f, Math.Min(1f, value / (float)maximum));
-            return height - normalized * height;
+            return ((float)maximum - value) / Math.Max(1f, (float)maximum - minimum) * height;
         }
     }
 }
